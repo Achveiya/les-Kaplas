@@ -1,0 +1,115 @@
+package fr.kaplas.parkandsee.service;
+
+import fr.kaplas.parkandsee.domain.Parking;
+import fr.kaplas.parkandsee.domain.StatutPlace;
+import fr.kaplas.parkandsee.domain.Zone;
+import fr.kaplas.parkandsee.repository.CompteurPlaces;
+import fr.kaplas.parkandsee.repository.ParkingRepository;
+import fr.kaplas.parkandsee.repository.PlaceRepository;
+import fr.kaplas.parkandsee.repository.ZoneRepository;
+import fr.kaplas.parkandsee.web.dto.DisponibiliteParkingDto;
+import fr.kaplas.parkandsee.web.dto.DisponibiliteZoneDto;
+import fr.kaplas.parkandsee.web.dto.PlaceDto;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** US1 - Localiser une place : disponibilités lues en temps réel depuis le statut des places. */
+@Service
+@Transactional(readOnly = true)
+public class DisponibiliteService {
+
+    private static final double RAYON_TERRE_METRES = 6_371_000;
+
+    private final ParkingRepository parkingRepository;
+    private final ZoneRepository zoneRepository;
+    private final PlaceRepository placeRepository;
+
+    public DisponibiliteService(ParkingRepository parkingRepository, ZoneRepository zoneRepository,
+                                PlaceRepository placeRepository) {
+        this.parkingRepository = parkingRepository;
+        this.zoneRepository = zoneRepository;
+        this.placeRepository = placeRepository;
+    }
+
+    /**
+     * Tous les parkings avec leur nombre de places libres. Si la position du conducteur est fournie,
+     * la distance est calculée et les parkings sont triés du plus proche au plus éloigné.
+     */
+    public List<DisponibiliteParkingDto> listerParkings(Double latitude, Double longitude) {
+        Map<Long, CompteurPlaces> compteurs = indexer(placeRepository.compterParParking(StatutPlace.LIBRE));
+        boolean avecPosition = latitude != null && longitude != null;
+
+        List<DisponibiliteParkingDto> parkings = parkingRepository.findAll().stream()
+                .map(parking -> versDto(parking, compteurs.get(parking.getId()),
+                        avecPosition ? distanceMetres(latitude, longitude, parking) : null))
+                .collect(Collectors.toList());
+
+        if (avecPosition) {
+            parkings.sort(Comparator.comparing(DisponibiliteParkingDto::distanceMetres));
+        }
+        return parkings;
+    }
+
+    /** Les zones d'un parking (par niveau) avec leur nombre de places libres. */
+    public List<DisponibiliteZoneDto> listerZones(Long parkingId) {
+        if (!parkingRepository.existsById(parkingId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Parking introuvable : " + parkingId);
+        }
+        Map<Long, CompteurPlaces> compteurs = indexer(placeRepository.compterParZone(parkingId, StatutPlace.LIBRE));
+
+        return zoneRepository.findByParkingIdOrderByNiveauAscCodeAsc(parkingId).stream()
+                .map(zone -> versDto(zone, compteurs.get(zone.getId())))
+                .toList();
+    }
+
+    /** Les places d'une zone (libres et occupées, pour la carte), éventuellement filtrées par statut. */
+    public List<PlaceDto> listerPlaces(Long zoneId, StatutPlace statut) {
+        if (!zoneRepository.existsById(zoneId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Zone introuvable : " + zoneId);
+        }
+        var places = statut == null
+                ? placeRepository.findByZoneIdOrderByNumeroAsc(zoneId)
+                : placeRepository.findByZoneIdAndStatutOrderByNumeroAsc(zoneId, statut);
+        return places.stream().map(PlaceDto::depuis).toList();
+    }
+
+    private static Map<Long, CompteurPlaces> indexer(List<CompteurPlaces> compteurs) {
+        return compteurs.stream().collect(Collectors.toMap(CompteurPlaces::getCle, Function.identity()));
+    }
+
+    private static DisponibiliteParkingDto versDto(Parking parking, CompteurPlaces compteur, Long distance) {
+        return new DisponibiliteParkingDto(parking.getId(), parking.getNom(), parking.getAdresse(),
+                parking.getLatitude(), parking.getLongitude(), total(compteur), libres(compteur), distance);
+    }
+
+    private static DisponibiliteZoneDto versDto(Zone zone, CompteurPlaces compteur) {
+        return new DisponibiliteZoneDto(zone.getId(), zone.getCode(), zone.getNom(), zone.getNiveau(),
+                total(compteur), libres(compteur));
+    }
+
+    private static long total(CompteurPlaces compteur) {
+        return compteur == null ? 0 : compteur.getTotal();
+    }
+
+    private static long libres(CompteurPlaces compteur) {
+        return compteur == null ? 0 : compteur.getLibres();
+    }
+
+    /** Distance à vol d'oiseau (formule de haversine). */
+    static long distanceMetres(double latitude, double longitude, Parking parking) {
+        double dLat = Math.toRadians(parking.getLatitude() - latitude);
+        double dLon = Math.toRadians(parking.getLongitude() - longitude);
+        double a = Math.pow(Math.sin(dLat / 2), 2)
+                + Math.cos(Math.toRadians(latitude)) * Math.cos(Math.toRadians(parking.getLatitude()))
+                * Math.pow(Math.sin(dLon / 2), 2);
+        return Math.round(2 * RAYON_TERRE_METRES * Math.asin(Math.sqrt(a)));
+    }
+}
