@@ -4,18 +4,28 @@
  *              US3 (dimensions affichées) – Voir les dimensions de la place
  * Responsable : Mélissa Tefit (US1)
  *
- * Récupère les zones du parking choisi (GET /api/parkings/{id}/zones), affiche
- * les places de la première zone (GET /api/zones/{id}/places) sur un plan,
- * et permet de choisir une place libre avant d'enchaîner vers le paiement (US2).
+ * Maquette : https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT → "4. Fiche place (US1 / US3)"
+ *
+ * Récupère le parking (GET /api/parkings/{id} : nom, tarif) et ses zones
+ * (GET /api/parkings/{id}/zones), affiche les places de la zone choisie
+ * (GET /api/zones/{id}/places) sur un plan, et permet de choisir une place
+ * libre avant d'enchaîner vers le paiement (US2).
  */
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { fetchPlaces, fetchZones } from "../api";
+import { fetchParking, fetchPlaces, fetchZones } from "../api";
+import BandeauDemo from "../components/BandeauDemo";
 import { theme } from "../theme";
+
+/** Taille d'une case de place sur le plan, et marge intérieure du plan. */
+const LARGEUR_PLACE = 30;
+const HAUTEUR_PLACE = 34;
+const MARGE_PLAN = 14;
 
 export default function FichePlace() {
   const { parkingId } = useParams();
 
+  const [parking, setParking] = useState(null);
   const [zones, setZones] = useState([]);
   const [zoneId, setZoneId] = useState(null);
   const [places, setPlaces] = useState([]);
@@ -23,22 +33,23 @@ export default function FichePlace() {
   const [loading, setLoading] = useState(true);
   const [erreur, setErreur] = useState(null);
 
-  // 1. Charger les zones du parking, sélectionner la première par défaut.
+  // 1. Charger le parking et ses zones, sélectionner la première zone par défaut.
   useEffect(() => {
     let annule = false;
     setLoading(true);
     setErreur(null);
 
-    fetchZones(parkingId)
-      .then((data) => {
+    Promise.all([fetchParking(parkingId), fetchZones(parkingId)])
+      .then(([parkingData, zonesData]) => {
         if (annule) return;
-        setZones(data);
-        setZoneId(data[0]?.id ?? null);
-        if (data.length === 0) setLoading(false);
+        setParking(parkingData);
+        setZones(zonesData);
+        setZoneId(zonesData[0]?.id ?? null);
+        if (zonesData.length === 0) setLoading(false);
       })
       .catch(() => {
         if (!annule) {
-          setErreur("Impossible de charger les zones de ce parking.");
+          setErreur("Impossible de charger ce parking.");
           setLoading(false);
         }
       });
@@ -74,143 +85,124 @@ export default function FichePlace() {
 
   const placeActive = useMemo(() => places.find((p) => p.id === placeId) ?? null, [places, placeId]);
   const zoneActive = useMemo(() => zones.find((z) => z.id === zoneId) ?? null, [zones, zoneId]);
-
-  if (loading) {
-    return <Conteneur><Message>Chargement du plan de la zone...</Message></Conteneur>;
-  }
-  if (erreur) {
-    return <Conteneur><Message isErreur>{erreur}</Message></Conteneur>;
-  }
+  const hauteurPlan = useMemo(
+    () => Math.max(120, ...places.map((p) => (p.positionY ?? 0) + HAUTEUR_PLACE)) + 2 * MARGE_PLAN + 20,
+    [places]
+  );
 
   return (
-    <Conteneur>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+    <div
+      style={{
+        maxWidth: 480,
+        margin: "0 auto",
+        padding: "16px 16px 110px",
+        minHeight: "100dvh",
+        boxSizing: "border-box",
+        background: theme.surface,
+        fontFamily: "-apple-system, Segoe UI, Roboto, Arial, sans-serif",
+      }}
+    >
+      {/* En-tête */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
         <Link to="/" aria-label="Retour à la carte" style={boutonRetour}>
           <BackIcon />
         </Link>
-        <div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: theme.ink }}>Choisir une place</div>
-          <div style={{ fontSize: 12.5, color: theme.muted }}>{zoneActive?.nom ?? "Zone"}</div>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 16, fontWeight: 700, color: theme.ink }}>{parking?.nom ?? "Choisir une place"}</div>
+          {zoneActive && (
+            <div style={{ fontSize: 12.5, color: theme.muted, marginTop: 1 }}>
+              Niveau {zoneActive.niveau} · Zone {zoneActive.code}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Sélecteur de zone, si le parking en a plusieurs */}
-      {zones.length > 1 && (
-        <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-          {zones.map((z) => {
-            const actif = z.id === zoneId;
-            return (
-              <button
-                key={z.id}
-                onClick={() => setZoneId(z.id)}
-                style={{
-                  cursor: "pointer",
-                  padding: "8px 14px",
-                  borderRadius: 999,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  background: actif ? theme.accent : theme.surface,
-                  color: actif ? "#FFFFFF" : theme.ink,
-                  border: `1px solid ${actif ? theme.accent : theme.borderStrong}`,
-                }}
-              >
-                {z.nom} · {z.nbPlacesLibres}/{z.nbPlaces}
-              </button>
-            );
-          })}
-        </div>
+      <BandeauDemo style={{ marginBottom: 12 }} />
+
+      {erreur && <Message isErreur>{erreur}</Message>}
+      {!erreur && loading && places.length === 0 && <Message>Chargement du plan de la zone...</Message>}
+      {!erreur && !loading && zones.length === 0 && <Message>Ce parking n'a pas encore de zone.</Message>}
+
+      {!erreur && zones.length > 0 && (
+        <>
+          {/* Sélecteur de zone, si le parking en a plusieurs */}
+          {zones.length > 1 && (
+            <div style={{ display: "flex", gap: 8, marginBottom: 12, overflowX: "auto" }}>
+              {zones.map((z) => {
+                const actif = z.id === zoneId;
+                return (
+                  <button
+                    key={z.id}
+                    onClick={() => setZoneId(z.id)}
+                    aria-pressed={actif}
+                    style={{
+                      flexShrink: 0,
+                      cursor: "pointer",
+                      padding: "8px 14px",
+                      borderRadius: 999,
+                      fontSize: 13,
+                      fontWeight: 700,
+                      background: actif ? theme.accent : theme.surface,
+                      color: actif ? "#FFFFFF" : theme.ink,
+                      border: `1px solid ${actif ? theme.accent : theme.borderStrong}`,
+                    }}
+                  >
+                    Niveau {z.niveau} · Zone {z.code} · {z.nbPlacesLibres} libres
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Plan de la zone */}
+          <div
+            style={{
+              position: "relative",
+              height: hauteurPlan,
+              borderRadius: 16,
+              background: theme.map,
+              overflow: "hidden",
+              opacity: loading ? 0.6 : 1,
+            }}
+          >
+            {places.map((p) => (
+              <CasePlace key={p.id} place={p} active={p.id === placeId} onClick={() => setPlaceId(p.id)} />
+            ))}
+          </div>
+
+          {/* Détail de la place choisie */}
+          {placeActive ? (
+            <DetailPlace place={placeActive} zone={zoneActive} tarifHoraire={parking?.tarifHoraire} />
+          ) : (
+            !loading && (
+              <div style={{ marginTop: 14 }}>
+                <Message>Aucune place libre dans cette zone pour le moment.</Message>
+              </div>
+            )
+          )}
+        </>
       )}
 
-      {/* Plan de la zone */}
-      <div
-        style={{
-          position: "relative",
-          height: 180,
-          borderRadius: 14,
-          background: "#E7EDF2",
-          overflow: "hidden",
-        }}
-      >
-        {places.map((p) => {
-          const libre = p.statut === "LIBRE";
-          const active = p.id === placeId;
-          return (
-            <button
-              key={p.id}
-              disabled={!libre}
-              onClick={() => setPlaceId(p.id)}
-              aria-label={`Place ${p.numero}, ${libre ? "libre" : "occupée"}, type ${p.type}`}
-              style={{
-                cursor: libre ? "pointer" : "not-allowed",
-                position: "absolute",
-                left: MARGE_PLAN + p.positionX,
-                top: MARGE_PLAN + p.positionY,
-                width: 26,
-                height: 34,
-                borderRadius: 5,
-                background: !libre ? "#D0D6DD" : active ? theme.accent : "#FFFFFF",
-                border: `2px solid ${!libre ? "#C7CDD5" : active ? theme.accent : "#AFC8EE"}`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 9,
-                fontWeight: 700,
-                color: !libre ? "#8B95A1" : active ? "#FFFFFF" : theme.accent,
-              }}
-            >
-              {p.numero}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Détail de la place choisie */}
-      {placeActive ? (
+      {/* Action principale, fixée en bas de l'écran */}
+      {placeActive && (
         <div
           style={{
-            marginTop: 14,
-            padding: 16,
-            borderRadius: 14,
-            border: `1px solid ${theme.border}`,
-            display: "flex",
-            flexDirection: "column",
-            gap: 12,
+            position: "fixed",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            padding: "12px 16px calc(16px + env(safe-area-inset-bottom, 0px))",
+            background: theme.surface,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: theme.ink }}>Place {placeActive.numero}</div>
-            <span
-              style={{
-                padding: "5px 10px",
-                borderRadius: 999,
-                background: theme.successBg,
-                color: "#16803D",
-                fontSize: 12,
-                fontWeight: 700,
-              }}
-            >
-              Libre
-            </span>
-          </div>
-
-          <div style={{ display: "flex", gap: 10 }}>
-            <Badge>{formatType(placeActive.type)}</Badge>
-            <Badge>{zoneActive?.nom}</Badge>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
-            <Stat label="Longueur" value={`${placeActive.longueur.toFixed(1)} m`} />
-            <Stat label="Largeur" value={`${placeActive.largeur.toFixed(1)} m`} />
-            <Stat label="Hauteur max" value={placeActive.hauteurMax ? `${placeActive.hauteurMax.toFixed(1)} m` : "—"} />
-          </div>
-
           <Link
             to={`/paiement?placeId=${placeActive.id}`}
             style={{
               display: "block",
+              maxWidth: 448,
+              margin: "0 auto",
               textAlign: "center",
-              marginTop: 4,
-              padding: 15,
+              padding: 16,
               borderRadius: 12,
               background: theme.accent,
               color: "#FFFFFF",
@@ -222,17 +214,107 @@ export default function FichePlace() {
             Choisir cette place
           </Link>
         </div>
-      ) : (
-        <Message>Aucune place libre dans cette zone pour le moment.</Message>
       )}
-    </Conteneur>
+    </div>
   );
 }
 
-function Conteneur({ children }) {
+function CasePlace({ place, active, onClick }) {
+  const libre = place.statut === "LIBRE";
+  const couleurs = !libre
+    ? { fond: theme.placeOccupee, bord: theme.placeOccupeeBorder, texte: theme.placeOccupeeText }
+    : active
+      ? { fond: theme.accent, bord: theme.accent, texte: "#FFFFFF" }
+      : { fond: theme.surface, bord: theme.placeLibreBorder, texte: theme.accent };
+
   return (
-    <div style={{ maxWidth: 480, margin: "0 auto", padding: 16, fontFamily: "-apple-system, Segoe UI, Roboto, Arial, sans-serif" }}>
-      {children}
+    <button
+      disabled={!libre}
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label={`Place ${place.numero}, ${libre ? "libre" : "occupée"}, type ${formatType(place.type)}`}
+      style={{
+        cursor: libre ? "pointer" : "not-allowed",
+        position: "absolute",
+        left: MARGE_PLAN + (place.positionX ?? 0),
+        top: MARGE_PLAN + (place.positionY ?? 0),
+        width: LARGEUR_PLACE,
+        height: HAUTEUR_PLACE,
+        padding: 0,
+        borderRadius: 5,
+        background: couleurs.fond,
+        border: `2px solid ${couleurs.bord}`,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: 9,
+        fontWeight: 700,
+        color: couleurs.texte,
+      }}
+    >
+      {place.numero}
+    </button>
+  );
+}
+
+function DetailPlace({ place, zone, tarifHoraire }) {
+  return (
+    <div
+      style={{
+        marginTop: 14,
+        padding: 16,
+        borderRadius: 16,
+        border: `1px solid ${theme.border}`,
+        display: "flex",
+        flexDirection: "column",
+        gap: 12,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ fontSize: 18, fontWeight: 700, color: theme.ink }}>Place {place.numero}</div>
+        <span
+          style={{
+            padding: "5px 10px",
+            borderRadius: 999,
+            background: theme.successBg,
+            color: theme.successText,
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          Libre
+        </span>
+      </div>
+
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <Badge>{formatType(place.type)}</Badge>
+        {zone && (
+          <Badge>
+            Zone {zone.code} · Niveau {zone.niveau}
+          </Badge>
+        )}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+        <Stat label="Longueur" value={formatMetres(place.longueur)} />
+        <Stat label="Largeur" value={formatMetres(place.largeur)} />
+        <Stat label="Hauteur max" value={place.hauteurMax ? formatMetres(place.hauteurMax) : "—"} />
+      </div>
+
+      {tarifHoraire != null && (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "baseline",
+            paddingTop: 12,
+            borderTop: `1px solid ${theme.border}`,
+          }}
+        >
+          <span style={{ fontSize: 13.5, color: theme.muted }}>Tarif</span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: theme.ink }}>{formatTarif(tarifHoraire)} / h</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -256,7 +338,7 @@ function Message({ children, isErreur }) {
 
 function Badge({ children }) {
   return (
-    <div style={{ padding: "5px 10px", borderRadius: 8, background: "#F3F5F8", color: theme.muted, fontSize: 12, fontWeight: 600 }}>
+    <div style={{ padding: "5px 10px", borderRadius: 8, background: theme.chip, color: theme.muted, fontSize: 12, fontWeight: 700 }}>
       {children}
     </div>
   );
@@ -264,29 +346,26 @@ function Badge({ children }) {
 
 function Stat({ label, value }) {
   return (
-    <div style={{ textAlign: "center", padding: "10px 4px", borderRadius: 10, background: "#F7F9FA" }}>
+    <div style={{ textAlign: "center", padding: "10px 4px", borderRadius: 10, background: theme.stat }}>
       <div style={{ fontSize: 15, fontWeight: 700, color: theme.ink }}>{value}</div>
-      <div style={{ fontSize: 11, color: "#8B95A1" }}>{label}</div>
+      <div style={{ fontSize: 11, color: theme.placeOccupeeText, marginTop: 2 }}>{label}</div>
     </div>
   );
 }
 
 function BackIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={theme.ink} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={theme.ink} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <polyline points="15 18 9 12 15 6" />
     </svg>
   );
 }
 
-/** Marge intérieure du plan, pour que les places en position 0 ne collent pas au bord. */
-const MARGE_PLAN = 14;
-
 const boutonRetour = {
-  width: 36,
-  height: 36,
+  width: 38,
+  height: 38,
   borderRadius: 10,
-  background: "#F3F5F8",
+  background: theme.chip,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
@@ -296,4 +375,15 @@ const boutonRetour = {
 function formatType(type) {
   const noms = { STANDARD: "Standard", PMR: "PMR", ELECTRIQUE: "Électrique", MOTO: "Moto" };
   return noms[type] ?? type;
+}
+
+const formatDecimal = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+const formatEuros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+
+function formatMetres(valeur) {
+  return `${formatDecimal.format(valeur)} m`;
+}
+
+function formatTarif(valeur) {
+  return formatEuros.format(valeur);
 }

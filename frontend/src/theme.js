@@ -14,6 +14,21 @@ export const theme = {
   warning: "#D97706",
   danger: "#DC2626",
   disabled: "#94A3B8",
+  // Fond de carte / plan, cases de places et favoris (maquette écrans 3 et 4)
+  map: "#E7EDF2",
+  road: "#FFFFFF",
+  placeLibreBorder: "#AFC8EE",
+  placeOccupee: "#D0D6DD",
+  placeOccupeeBorder: "#C7CDD5",
+  placeOccupeeText: "#8B95A1",
+  chip: "#F3F5F8",
+  stat: "#F7F9FA",
+  successText: "#16803D",
+  star: "#F5B301",
+  // Bandeau d'avertissement (même orange que l'alerte d'expiration de la maquette US4)
+  warningBg: "#FEF3E2",
+  warningBorder: "#F8D9A8",
+  warningText: "#9A4B05",
 };
 
 export function disponibiliteColor(nbLibres, nbTotal) {

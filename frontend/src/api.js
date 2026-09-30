@@ -3,12 +3,13 @@
 // Backend : mvn spring-boot:run -Dspring-boot.run.profiles=local (voir docs/modele-donnees-us1.md).
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
-// Jeu de données de secours : sert uniquement si le backend n'est pas lancé,
-// pour que l'écran reste utilisable en démo (Daily, présentation) sans serveur.
+// Jeu de données de secours : sert uniquement si le backend n'est pas lancé (pas de réponse
+// ou erreur 5xx), pour que l'écran reste utilisable en démo (Daily, présentation) sans serveur.
+// Un bandeau le signale alors à l'écran.
 // Reprend le jeu de données de test du backend (DonneesDeTest.java).
 const MOCK_PARKINGS = [
-  { id: 1, nom: "Parking Gare Centrale", adresse: "1 place de la Gare, Noisy-le-Grand", latitude: 48.8429, longitude: 2.553, nbPlaces: 18, nbPlacesLibres: 13, distanceMetres: 180 },
-  { id: 2, nom: "Parking Hôtel de Ville", adresse: "12 rue de la Mairie, Noisy-le-Grand", latitude: 48.8487, longitude: 2.5523, nbPlaces: 6, nbPlacesLibres: 4, distanceMetres: 640 },
+  { id: 1, nom: "Parking Gare Centrale", adresse: "1 place de la Gare, Noisy-le-Grand", latitude: 48.8429, longitude: 2.553, tarifHoraire: 2.4, nbPlaces: 18, nbPlacesLibres: 13, distanceMetres: 180 },
+  { id: 2, nom: "Parking Hôtel de Ville", adresse: "12 rue de la Mairie, Noisy-le-Grand", latitude: 48.8487, longitude: 2.5523, tarifHoraire: 1.8, nbPlaces: 6, nbPlacesLibres: 4, distanceMetres: 640 },
 ];
 
 const MOCK_ZONES = {
@@ -34,25 +35,74 @@ const MOCK_PLACES = {
   ],
 };
 
+// Mode démo : vrai quand la dernière réponse vient des données de secours (backend injoignable).
+// Les écrans l'affichent avec <BandeauDemo /> (src/components/BandeauDemo.jsx).
+let modeDemo = false;
+const abonnesModeDemo = new Set();
+
+function signalerModeDemo(actif) {
+  if (modeDemo === actif) return;
+  modeDemo = actif;
+  abonnesModeDemo.forEach((abonne) => abonne());
+}
+
+export function estEnModeDemo() {
+  return modeDemo;
+}
+
+/** S'abonne aux changements du mode démo ; renvoie la fonction de désabonnement. */
+export function abonnerModeDemo(abonne) {
+  abonnesModeDemo.add(abonne);
+  return () => abonnesModeDemo.delete(abonne);
+}
+
 async function getJson(path) {
   const res = await fetch(`${API_BASE_URL}${path}`);
+  if (res.status >= 400 && res.status < 500) {
+    // Le backend a répondu (ex. 404 parking inconnu) : c'est une vraie erreur, pas une panne.
+    const erreur = new Error(`Erreur API ${res.status} sur ${path}`);
+    erreur.reponseBackend = true;
+    throw erreur;
+  }
   if (!res.ok) {
     throw new Error(`Erreur API ${res.status} sur ${path}`);
   }
+  signalerModeDemo(false);
   return res.json();
 }
 
-/** US1 - GET /api/parkings?lat=&lon= : parkings avec leur nombre de places libres. */
-export async function fetchParkings({ lat, lon } = {}) {
+/** Backend injoignable : bascule sur les données de démonstration et active le bandeau. */
+function secours(err, path, donnees) {
+  if (err.reponseBackend) throw err;
+  console.warn(`API ${path} indisponible, utilisation des données de démonstration.`, err);
+  signalerModeDemo(true);
+  return donnees;
+}
+
+/**
+ * US1 - GET /api/parkings?lat=&lon=&type= : parkings avec leur nombre de places libres.
+ * Avec `type` (PMR, ELECTRIQUE...), seules les places de ce type sont comptées.
+ */
+export async function fetchParkings({ lat, lon, type } = {}) {
   try {
     const params = new URLSearchParams();
     if (lat != null) params.set("lat", lat);
     if (lon != null) params.set("lon", lon);
+    if (type) params.set("type", type);
     const query = params.toString() ? `?${params.toString()}` : "";
     return await getJson(`/api/parkings${query}`);
   } catch (err) {
-    console.warn("API /api/parkings indisponible, utilisation des données de démonstration.", err);
-    return MOCK_PARKINGS;
+    return secours(err, "/api/parkings", MOCK_PARKINGS);
+  }
+}
+
+/** GET /api/parkings/{id} : un parking (nom, adresse, tarif horaire, places libres). */
+export async function fetchParking(parkingId) {
+  try {
+    return await getJson(`/api/parkings/${parkingId}`);
+  } catch (err) {
+    return secours(err, `/api/parkings/${parkingId}`,
+      MOCK_PARKINGS.find((pk) => String(pk.id) === String(parkingId)) ?? MOCK_PARKINGS[0]);
   }
 }
 
@@ -61,8 +111,7 @@ export async function fetchZones(parkingId) {
   try {
     return await getJson(`/api/parkings/${parkingId}/zones`);
   } catch (err) {
-    console.warn(`API /api/parkings/${parkingId}/zones indisponible, utilisation des données de démonstration.`, err);
-    return MOCK_ZONES[parkingId] ?? [];
+    return secours(err, `/api/parkings/${parkingId}/zones`, MOCK_ZONES[parkingId] ?? []);
   }
 }
 
@@ -72,7 +121,6 @@ export async function fetchPlaces(zoneId, statut) {
     const query = statut ? `?statut=${statut}` : "";
     return await getJson(`/api/zones/${zoneId}/places${query}`);
   } catch (err) {
-    console.warn(`API /api/zones/${zoneId}/places indisponible, utilisation des données de démonstration.`, err);
-    return MOCK_PLACES[zoneId] ?? MOCK_PLACES[1];
+    return secours(err, `/api/zones/${zoneId}/places`, MOCK_PLACES[zoneId] ?? MOCK_PLACES[1]);
   }
 }

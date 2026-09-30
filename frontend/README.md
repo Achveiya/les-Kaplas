@@ -14,14 +14,14 @@ Les appels `/api/...` sont relayés par Vite vers le backend sur `http://localho
 `cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=local` (voir `docs/modele-donnees-us1.md`).
 **Si le backend n'est pas lancé, les écrans US1 (`/` et `/fiche-place/:id`)
 affichent automatiquement des données de démonstration** (voir `src/api.js`)
-pour que la démo reste possible sans serveur. Attention : le basculement est silencieux
-(seul un avertissement apparaît dans la console du navigateur), donc pour tester avec les
-vraies données, vérifier que le backend tourne bien.
+pour que la démo reste possible sans serveur. Un bandeau orange « Données de démonstration »
+le signale alors à l'écran (`src/components/BandeauDemo.jsx`, réutilisable dans les autres écrans
+avec `<BandeauDemo />`). Les erreurs 4xx du backend (ex. parking inconnu) ne basculent pas en démo.
 
 ## Écrans codés (US1 — Mélissa Tefit)
 
-- `src/pages/CarteRecherche.jsx` — recherche + liste des parkings avec disponibilité (`/`)
-- `src/pages/FichePlace.jsx` — plan de zone, choix d'une place, dimensions (`/fiche-place/:parkingId`)
+- `src/pages/CarteRecherche.jsx` — carte des parkings avec disponibilité, recherche, filtres (`/`)
+- `src/pages/FichePlace.jsx` — plan de zone, choix d'une place, dimensions, tarif (`/fiche-place/:parkingId`)
 
 ## Écrans à coder par le reste de l'équipe
 
