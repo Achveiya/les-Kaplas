@@ -9,11 +9,15 @@
  * schématique d'après sa latitude/longitude, avec le nombre de places libres.
  * Filtres : places libres, PMR / Électrique (l'API ne compte alors que ce type de place).
  * "Choisir" mène à la fiche place, "Voir la zone" au plan du parking (US6).
+ *
+ * Mise en page : téléphone / tablette = carte plein écran (maquette) ;
+ * ordinateur (≥ 900 px) = liste des parkings à gauche, carte à droite.
  */
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchParkings } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
+import useEstBureau from "../hooks/useEstBureau";
 import { theme, disponibiliteColor } from "../theme";
 
 const FILTRES_TYPE = [
@@ -21,15 +25,20 @@ const FILTRES_TYPE = [
   { type: "ELECTRIQUE", label: "Électrique" },
 ];
 
-/** Au zoom 1, les parkings tiennent dans ce rayon autour du centre (zone visible entre la recherche et la fiche). */
-const RAYON_CADRAGE_PX = 110;
-const ZOOM_MIN = 0.5;
+/** Au zoom 1, les parkings tiennent dans ce rayon (px) autour du centre de la carte. */
+const RAYON_CADRAGE_MOBILE = 110;
+const RAYON_CADRAGE_BUREAU = 220;
+/** Échelle la plus fine au zoom 1 : évite de zoomer à l'extrême quand il n'y a qu'un parking. */
+const METRES_PAR_PIXEL_MIN = 2;
+/** Au-delà de cette distance des parkings, la position du conducteur n'entre pas dans le cadrage initial. */
+const DISTANCE_CADRAGE_CONDUCTEUR_M = 3000;
+const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 4;
-/** Hauteur (en % de l'écran) du centre de la carte : plus haut que le milieu, la fiche parking occupant le bas. */
-const CENTRE_Y = "44%";
 const CLE_FAVORIS = "parkandsee.favoris";
+const POLICE = "-apple-system, Segoe UI, Roboto, Arial, sans-serif";
 
 export default function CarteRecherche() {
+  const estBureau = useEstBureau();
   const [parkings, setParkings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [erreur, setErreur] = useState(null);
@@ -80,10 +89,6 @@ export default function CarteRecherche() {
   // La sélection suit les filtres : par défaut le premier parking (le plus proche si la position est connue).
   const selection = parkingsFiltres.find((pk) => pk.id === selectionId) ?? parkingsFiltres[0] ?? null;
 
-  const metresParPixel = useMemo(() => cadrage(parkings, position), [parkings, position]);
-  // Au chargement, la carte cadre tous les parkings ; elle se recentre ensuite sur le choix du conducteur.
-  const origine = centre ?? moyenne(parkings) ?? position;
-
   function choisirParking(pk) {
     setSelectionId(pk.id);
     setCentre(coords(pk));
@@ -103,23 +108,240 @@ export default function CarteRecherche() {
     ecrireFavoris(suivants);
   }
 
+  const recherchePanneau = (
+    <PanneauRecherche
+      recherche={recherche}
+      onRecherche={setRecherche}
+      afficherFiltres={afficherFiltres}
+      onBasculerFiltres={() => setAfficherFiltres((v) => !v)}
+      placesLibresSeulement={placesLibresSeulement}
+      onPlacesLibres={() => setPlacesLibresSeulement((v) => !v)}
+      typePlace={typePlace}
+      onTypePlace={(type) => setTypePlace(typePlace === type ? null : type)}
+      avecOmbre={!estBureau}
+    />
+  );
+
+  const etat = loading ? (
+    <EtatMessage>Recherche des parkings à proximité...</EtatMessage>
+  ) : erreur ? (
+    <EtatMessage isErreur>{erreur}</EtatMessage>
+  ) : !selection ? (
+    <EtatMessage>Aucun parking ne correspond à votre recherche.</EtatMessage>
+  ) : null;
+
+  const carte = (
+    <Carte
+      parkings={parkingsFiltres}
+      tousLesParkings={parkings}
+      selection={selection}
+      position={position}
+      centre={centre}
+      zoom={zoom}
+      onZoom={setZoom}
+      onChoisir={choisirParking}
+      onRecentrer={recentrer}
+      rayonCadrage={estBureau ? RAYON_CADRAGE_BUREAU : RAYON_CADRAGE_MOBILE}
+      centreY={estBureau ? "50%" : "44%"}
+      basControles={estBureau ? 24 : 290}
+    />
+  );
+
+  if (estBureau) {
+    return (
+      <div style={{ display: "flex", height: "100dvh", fontFamily: POLICE, background: theme.bg }}>
+        <aside
+          style={{
+            width: 400,
+            flexShrink: 0,
+            display: "flex",
+            flexDirection: "column",
+            background: theme.surface,
+            borderRight: `1px solid ${theme.border}`,
+            boxShadow: "4px 0 16px rgba(18,21,28,0.04)",
+            zIndex: 1,
+          }}
+        >
+          <div style={{ padding: "24px 24px 16px" }}>
+            <h1 style={{ fontSize: 22, fontWeight: 800, color: theme.ink, margin: "0 0 16px" }}>Trouver une place</h1>
+            {recherchePanneau}
+          </div>
+          <div style={{ flex: 1, overflowY: "auto", padding: "0 24px 24px" }}>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: theme.muted, margin: "4px 0 10px" }}>
+              {parkingsFiltres.length} parking{parkingsFiltres.length > 1 ? "s" : ""}
+            </div>
+            {etat}
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {!loading &&
+                !erreur &&
+                parkingsFiltres.map((pk) => (
+                  <FicheParking
+                    key={pk.id}
+                    parking={pk}
+                    active={selection?.id === pk.id}
+                    onSelection={() => choisirParking(pk)}
+                    favori={favoris.includes(pk.id)}
+                    onFavori={() => basculerFavori(pk.id)}
+                  />
+                ))}
+            </div>
+          </div>
+        </aside>
+        <main style={{ flex: 1, position: "relative" }}>{carte}</main>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ position: "relative", height: "100dvh", fontFamily: POLICE }}>
+      {carte}
+
+      <div style={{ position: "absolute", top: 16, left: 16, right: 16, zIndex: 3, maxWidth: 560, margin: "0 auto" }}>
+        {recherchePanneau}
+      </div>
+
+      {/* Fiche du parking sélectionné + liste */}
+      <div style={{ position: "absolute", left: 16, right: 16, bottom: 16, zIndex: 3, maxWidth: 560, margin: "0 auto" }}>
+        {etat ??
+          (selection && (
+            <FicheParking
+              parking={selection}
+              active
+              favori={favoris.includes(selection.id)}
+              onFavori={() => basculerFavori(selection.id)}
+              flottante
+            />
+          ))}
+
+        {parkingsFiltres.length > 0 && (
+          <div
+            role="list"
+            aria-label="Parkings"
+            style={{ display: "flex", gap: 8, marginTop: 12, overflowX: "auto", paddingBottom: 2 }}
+          >
+            {parkingsFiltres.map((pk) => (
+              <PastilleParking
+                key={pk.id}
+                parking={pk}
+                active={selection?.id === pk.id}
+                onClick={() => choisirParking(pk)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PanneauRecherche({
+  recherche,
+  onRecherche,
+  afficherFiltres,
+  onBasculerFiltres,
+  placesLibresSeulement,
+  onPlacesLibres,
+  typePlace,
+  onTypePlace,
+  avecOmbre,
+}) {
+  return (
+    <>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          background: theme.surface,
+          borderRadius: 14,
+          padding: "10px 10px 10px 14px",
+          border: avecOmbre ? "none" : `1px solid ${theme.borderStrong}`,
+          boxShadow: avecOmbre ? "0 4px 14px rgba(18,21,28,0.10)" : "none",
+        }}
+      >
+        <SearchIcon />
+        <label htmlFor="recherche-adresse" style={visuallyHidden}>
+          Adresse, zone ou parking
+        </label>
+        <input
+          id="recherche-adresse"
+          type="text"
+          placeholder="Adresse, zone, parking..."
+          value={recherche}
+          onChange={(e) => onRecherche(e.target.value)}
+          style={{
+            flexGrow: 1,
+            minWidth: 0,
+            border: "none",
+            outline: "none",
+            fontSize: 15,
+            color: theme.ink,
+            background: "transparent",
+          }}
+        />
+        <button
+          onClick={onBasculerFiltres}
+          aria-label={afficherFiltres ? "Masquer les filtres" : "Afficher les filtres"}
+          aria-pressed={afficherFiltres}
+          style={{ ...boutonIcone, width: 30, height: 30, borderRadius: 8, background: theme.chip, boxShadow: "none" }}
+        >
+          <FilterIcon />
+        </button>
+      </div>
+
+      {afficherFiltres && (
+        <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+          <Chip actif={placesLibresSeulement} onClick={onPlacesLibres} avecOmbre={avecOmbre}>
+            Places libres
+          </Chip>
+          {FILTRES_TYPE.map((f) => (
+            <Chip key={f.type} actif={typePlace === f.type} onClick={() => onTypePlace(f.type)} avecOmbre={avecOmbre}>
+              {f.label}
+            </Chip>
+          ))}
+        </div>
+      )}
+
+      <BandeauDemo style={{ marginTop: 10, boxShadow: avecOmbre ? "0 2px 8px rgba(18,21,28,0.10)" : "none" }} />
+    </>
+  );
+}
+
+/** Carte schématique : repères des parkings, position du conducteur, recentrage et zoom. */
+function Carte({
+  parkings,
+  tousLesParkings,
+  selection,
+  position,
+  centre,
+  zoom,
+  onZoom,
+  onChoisir,
+  onRecentrer,
+  rayonCadrage,
+  centreY,
+  basControles,
+}) {
+  const centreParkings = moyenne(tousLesParkings);
+  // La position du conducteur n'est cadrée que s'il est à proximité (une position IP / VPN peut être à des km).
+  const conducteurProche =
+    position && centreParkings && distanceMetres(position, centreParkings) <= DISTANCE_CADRAGE_CONDUCTEUR_M;
+  const metresParPixel = cadrage(tousLesParkings, conducteurProche ? position : null, rayonCadrage);
+  // Au chargement, la carte cadre tous les parkings ; elle se recentre ensuite sur le choix du conducteur.
+  const origine = centre ?? centreParkings ?? position;
   const versEcran = (point) => projeter(point, origine, metresParPixel / zoom);
 
   return (
     <div
       style={{
-        position: "relative",
-        maxWidth: 480,
-        height: "100dvh",
-        margin: "0 auto",
+        position: "absolute",
+        inset: 0,
         overflow: "hidden",
-        fontFamily: "-apple-system, Segoe UI, Roboto, Arial, sans-serif",
-        ...fondCarte(origine && versEcran(moyenne(parkings) ?? origine), zoom),
+        ...fondCarte(origine && versEcran(centreParkings ?? origine), zoom, centreY),
       }}
     >
-      {/* Parkings */}
       {origine &&
-        parkingsFiltres.map((pk) => {
+        parkings.map((pk) => {
           const { x, y } = versEcran(coords(pk));
           return (
             <Repere
@@ -128,185 +350,55 @@ export default function CarteRecherche() {
               actif={selection?.id === pk.id}
               x={x}
               y={y}
-              onClick={() => choisirParking(pk)}
+              centreY={centreY}
+              onClick={() => onChoisir(pk)}
             />
           );
         })}
 
-      {/* Position du conducteur */}
-      {origine && position && <PointUtilisateur {...versEcran(position)} />}
+      {origine && position && <PointUtilisateur {...versEcran(position)} centreY={centreY} />}
 
-      {/* Recherche + filtres */}
-      <div style={{ position: "absolute", top: 16, left: 16, right: 16, zIndex: 3 }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            background: theme.surface,
-            borderRadius: 14,
-            padding: "10px 10px 10px 14px",
-            boxShadow: "0 4px 14px rgba(18,21,28,0.10)",
-          }}
-        >
-          <SearchIcon />
-          <label htmlFor="recherche-adresse" style={visuallyHidden}>
-            Adresse, zone ou parking
-          </label>
-          <input
-            id="recherche-adresse"
-            type="text"
-            placeholder="Adresse, zone, parking..."
-            value={recherche}
-            onChange={(e) => setRecherche(e.target.value)}
-            style={{
-              flexGrow: 1,
-              minWidth: 0,
-              border: "none",
-              outline: "none",
-              fontSize: 15,
-              color: theme.ink,
-              background: "transparent",
-            }}
-          />
-          <button
-            onClick={() => setAfficherFiltres((v) => !v)}
-            aria-label={afficherFiltres ? "Masquer les filtres" : "Afficher les filtres"}
-            aria-pressed={afficherFiltres}
-            style={{ ...boutonIcone, width: 30, height: 30, borderRadius: 8, background: theme.chip, boxShadow: "none" }}
-          >
-            <FilterIcon />
-          </button>
-        </div>
-
-        {afficherFiltres && (
-          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-            <Chip actif={placesLibresSeulement} onClick={() => setPlacesLibresSeulement((v) => !v)}>
-              Places libres
-            </Chip>
-            {FILTRES_TYPE.map((f) => (
-              <Chip
-                key={f.type}
-                actif={typePlace === f.type}
-                onClick={() => setTypePlace(typePlace === f.type ? null : f.type)}
-              >
-                {f.label}
-              </Chip>
-            ))}
-          </div>
-        )}
-
-        <BandeauDemo style={{ marginTop: 10, boxShadow: "0 2px 8px rgba(18,21,28,0.10)" }} />
-      </div>
-
-      {/* Recentrer + zoom */}
       <div
         style={{
           position: "absolute",
           right: 16,
-          bottom: 290,
+          bottom: basControles,
           zIndex: 2,
           display: "flex",
           flexDirection: "column",
           gap: 10,
         }}
       >
-        <button onClick={recentrer} aria-label="Centrer sur ma position" style={boutonIcone}>
+        <button onClick={onRecentrer} aria-label="Centrer sur ma position" style={boutonIcone}>
           <LocateIcon />
         </button>
         <div style={{ ...boutonIcone, flexDirection: "column", height: "auto", padding: 0 }}>
-          <button
-            onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z * 1.5))}
-            aria-label="Zoomer"
-            style={boutonZoom}
-          >
+          <button onClick={() => onZoom((z) => Math.min(ZOOM_MAX, z * 1.5))} aria-label="Zoomer" style={boutonZoom}>
             +
           </button>
-          <button
-            onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z / 1.5))}
-            aria-label="Dézoomer"
-            style={boutonZoom}
-          >
+          <button onClick={() => onZoom((z) => Math.max(ZOOM_MIN, z / 1.5))} aria-label="Dézoomer" style={boutonZoom}>
             −
           </button>
         </div>
-      </div>
-
-      {/* Fiche du parking sélectionné + liste */}
-      <div style={{ position: "absolute", left: 16, right: 16, bottom: 16, zIndex: 3 }}>
-        {loading && <EtatMessage>Recherche des parkings à proximité...</EtatMessage>}
-        {!loading && erreur && <EtatMessage isErreur>{erreur}</EtatMessage>}
-        {!loading && !erreur && !selection && (
-          <EtatMessage>Aucun parking ne correspond à votre recherche.</EtatMessage>
-        )}
-        {!loading && !erreur && selection && (
-          <FicheParking
-            parking={selection}
-            favori={favoris.includes(selection.id)}
-            onFavori={() => basculerFavori(selection.id)}
-          />
-        )}
-
-        {parkingsFiltres.length > 0 && (
-          <div
-            role="list"
-            aria-label="Parkings"
-            style={{ display: "flex", gap: 8, marginTop: 12, overflowX: "auto", paddingBottom: 2 }}
-          >
-            {parkingsFiltres.map((pk) => {
-              const actif = selection?.id === pk.id;
-              return (
-                <button
-                  key={pk.id}
-                  role="listitem"
-                  onClick={() => choisirParking(pk)}
-                  aria-current={actif}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    flexShrink: 0,
-                    cursor: "pointer",
-                    padding: "10px 14px",
-                    borderRadius: 999,
-                    border: "none",
-                    background: actif ? theme.ink : theme.surface,
-                    color: actif ? "#FFFFFF" : theme.ink,
-                    fontSize: 13,
-                    fontWeight: 700,
-                    boxShadow: "0 2px 8px rgba(18,21,28,0.10)",
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: "50%",
-                      background: disponibiliteColor(pk.nbPlacesLibres, pk.nbPlaces),
-                    }}
-                  />
-                  {pk.nom}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
     </div>
   );
 }
 
-function FicheParking({ parking, favori, onFavori }) {
+function FicheParking({ parking, active, onSelection, favori, onFavori, flottante }) {
   const couleur = disponibiliteColor(parking.nbPlacesLibres, parking.nbPlaces);
   const ratioPct = parking.nbPlaces ? Math.round((parking.nbPlacesLibres / parking.nbPlaces) * 100) : 0;
 
   return (
     <div
+      onClick={onSelection}
       style={{
         background: theme.surface,
         borderRadius: 16,
         padding: 16,
-        boxShadow: "0 8px 24px rgba(18,21,28,0.14)",
+        cursor: onSelection ? "pointer" : "default",
+        border: flottante ? "none" : `${active ? 2 : 1}px solid ${active ? theme.accent : theme.border}`,
+        boxShadow: flottante ? "0 8px 24px rgba(18,21,28,0.14)" : "none",
       }}
     >
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
@@ -318,7 +410,10 @@ function FicheParking({ parking, favori, onFavori }) {
           </div>
         </div>
         <button
-          onClick={onFavori}
+          onClick={(e) => {
+            e.stopPropagation();
+            onFavori();
+          }}
           aria-label={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
           aria-pressed={favori}
           style={{ border: "none", background: "transparent", cursor: "pointer", padding: 2, flexShrink: 0 }}
@@ -337,30 +432,69 @@ function FicheParking({ parking, favori, onFavori }) {
         <div style={{ height: "100%", width: `${ratioPct}%`, background: couleur, borderRadius: 999 }} />
       </div>
 
-      <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
-        <Link
-          to={`/plan-parking?parkingId=${parking.id}`}
-          style={{
-            ...boutonAction,
-            background: theme.surface,
-            color: theme.ink,
-            border: `1px solid ${theme.borderStrong}`,
-          }}
-        >
-          Voir la zone
-        </Link>
-        <Link
-          to={`/fiche-place/${parking.id}`}
-          style={{ ...boutonAction, background: theme.accent, color: "#FFFFFF", border: `1px solid ${theme.accent}` }}
-        >
-          Choisir
-        </Link>
-      </div>
+      {active && (
+        <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+          <Link
+            to={`/plan-parking?parkingId=${parking.id}`}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              ...boutonAction,
+              background: theme.surface,
+              color: theme.ink,
+              border: `1px solid ${theme.borderStrong}`,
+            }}
+          >
+            Voir la zone
+          </Link>
+          <Link
+            to={`/fiche-place/${parking.id}`}
+            onClick={(e) => e.stopPropagation()}
+            style={{ ...boutonAction, background: theme.accent, color: "#FFFFFF", border: `1px solid ${theme.accent}` }}
+          >
+            Choisir
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
 
-function Repere({ parking, actif, x, y, onClick }) {
+function PastilleParking({ parking, active, onClick }) {
+  return (
+    <button
+      role="listitem"
+      onClick={onClick}
+      aria-current={active}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        flexShrink: 0,
+        cursor: "pointer",
+        padding: "10px 14px",
+        borderRadius: 999,
+        border: "none",
+        background: active ? theme.ink : theme.surface,
+        color: active ? "#FFFFFF" : theme.ink,
+        fontSize: 13,
+        fontWeight: 700,
+        boxShadow: "0 2px 8px rgba(18,21,28,0.10)",
+      }}
+    >
+      <span
+        style={{
+          width: 8,
+          height: 8,
+          borderRadius: "50%",
+          background: disponibiliteColor(parking.nbPlacesLibres, parking.nbPlaces),
+        }}
+      />
+      {parking.nom}
+    </button>
+  );
+}
+
+function Repere({ parking, actif, x, y, centreY, onClick }) {
   const couleur = disponibiliteColor(parking.nbPlacesLibres, parking.nbPlaces);
   return (
     <button
@@ -369,7 +503,7 @@ function Repere({ parking, actif, x, y, onClick }) {
       style={{
         position: "absolute",
         left: `calc(50% + ${x}px)`,
-        top: `calc(${CENTRE_Y} + ${y}px)`,
+        top: `calc(${centreY} + ${y}px)`,
         transform: `translate(-50%, -100%) scale(${actif ? 1.15 : 1})`,
         transformOrigin: "bottom center",
         zIndex: actif ? 2 : 1,
@@ -377,9 +511,10 @@ function Repere({ parking, actif, x, y, onClick }) {
         background: "transparent",
         padding: 0,
         cursor: "pointer",
+        filter: "drop-shadow(0 2px 3px rgba(18,21,28,0.25))",
       }}
     >
-      <svg width="34" height="42" viewBox="0 0 34 42" aria-hidden="true">
+      <svg width="34" height="42" viewBox="0 0 34 42" aria-hidden="true" style={{ display: "block" }}>
         <path
           d="M17 41C17 41 32 26.5 32 16C32 7.7 25.3 1 17 1C8.7 1 2 7.7 2 16C2 26.5 17 41 17 41Z"
           fill={couleur}
@@ -390,19 +525,23 @@ function Repere({ parking, actif, x, y, onClick }) {
           P
         </text>
       </svg>
+      {/* Pastille du nombre de places : décalée au-dessus à droite du repère, avec un contour blanc pour ne pas se confondre avec lui. */}
       <span
         style={{
           position: "absolute",
-          top: -8,
-          left: 20,
-          minWidth: 18,
+          bottom: "100%",
+          left: "100%",
+          transform: "translate(-45%, 55%)",
+          minWidth: 20,
           padding: "2px 6px",
           borderRadius: 999,
+          border: "2px solid #FFFFFF",
           background: theme.ink,
           color: "#FFFFFF",
           fontSize: 11,
           fontWeight: 700,
           lineHeight: "14px",
+          whiteSpace: "nowrap",
         }}
       >
         {parking.nbPlacesLibres}
@@ -411,14 +550,14 @@ function Repere({ parking, actif, x, y, onClick }) {
   );
 }
 
-function PointUtilisateur({ x, y }) {
+function PointUtilisateur({ x, y, centreY }) {
   return (
     <div
       aria-label="Votre position"
       style={{
         position: "absolute",
         left: `calc(50% + ${x}px)`,
-        top: `calc(${CENTRE_Y} + ${y}px)`,
+        top: `calc(${centreY} + ${y}px)`,
         transform: "translate(-50%, -50%)",
         width: 32,
         height: 32,
@@ -443,7 +582,7 @@ function PointUtilisateur({ x, y }) {
   );
 }
 
-function Chip({ actif, onClick, children }) {
+function Chip({ actif, onClick, avecOmbre, children }) {
   return (
     <button
       onClick={onClick}
@@ -456,8 +595,8 @@ function Chip({ actif, onClick, children }) {
         fontWeight: 700,
         background: actif ? theme.accent : theme.surface,
         color: actif ? "#FFFFFF" : theme.ink,
-        border: "none",
-        boxShadow: "0 2px 8px rgba(18,21,28,0.10)",
+        border: avecOmbre || actif ? `1px solid ${actif ? theme.accent : theme.surface}` : `1px solid ${theme.borderStrong}`,
+        boxShadow: avecOmbre ? "0 2px 8px rgba(18,21,28,0.10)" : "none",
       }}
     >
       {children}
@@ -566,21 +705,36 @@ const boutonAction = {
   textDecoration: "none",
 };
 
-/** Fond de carte schématique : rues blanches qui suivent le déplacement et le zoom. */
-function fondCarte(ancre, zoom) {
-  const pasX = 240 * zoom;
-  const pasY = 210 * zoom;
-  const rue = 22;
+/**
+ * Motif de fond de carte (720 × 600 px au zoom 1), répété à l'infini : petites rues, grands axes,
+ * une avenue en diagonale et deux espaces verts. Purement décoratif : seuls les repères sont géolocalisés.
+ */
+const TUILE_CARTE = { largeur: 720, hauteur: 600 };
+const SVG_TUILE_CARTE = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="600">
+  <g fill="${theme.park}">
+    <rect x="190" y="160" width="74" height="58" rx="10"/>
+    <rect x="550" y="460" width="74" height="58" rx="10"/>
+  </g>
+  <g stroke="${theme.roadSmall}" stroke-width="4">
+    <path d="M90 0V600M270 0V600M450 0V600M630 0V600M0 75H720M0 225H720M0 375H720M0 525H720"/>
+  </g>
+  <g stroke="${theme.road}" stroke-width="12">
+    <path d="M180 0V600M540 0V600M0 150H720M0 450H720"/>
+    <!-- Avenue en diagonale : les deux petits bouts complètent le trait aux coins, pour qu'il reste continu d'une tuile à l'autre -->
+    <path d="M0 600L720 0M-40 33.3L40 -33.3M680 633.3L760 566.7" stroke-width="9"/>
+  </g>
+</svg>`;
+const IMAGE_TUILE_CARTE = `url("data:image/svg+xml,${encodeURIComponent(SVG_TUILE_CARTE)}")`;
+
+/** Fond de carte : le motif suit le déplacement (ancre) et le zoom de la carte. */
+function fondCarte(ancre, zoom, centreY) {
   const x = ancre ? ancre.x : 0;
   const y = ancre ? ancre.y : 0;
   return {
     backgroundColor: theme.map,
-    backgroundImage: [
-      `linear-gradient(90deg, transparent ${pasX / 2 - rue / 2}px, ${theme.road} ${pasX / 2 - rue / 2}px, ${theme.road} ${pasX / 2 + rue / 2}px, transparent ${pasX / 2 + rue / 2}px)`,
-      `linear-gradient(0deg, transparent ${pasY / 2 - rue / 2}px, ${theme.road} ${pasY / 2 - rue / 2}px, ${theme.road} ${pasY / 2 + rue / 2}px, transparent ${pasY / 2 + rue / 2}px)`,
-    ].join(", "),
-    backgroundSize: `${pasX}px ${pasY}px`,
-    backgroundPosition: `calc(50% + ${x}px) calc(${CENTRE_Y} + ${y}px)`,
+    backgroundImage: IMAGE_TUILE_CARTE,
+    backgroundSize: `${TUILE_CARTE.largeur * zoom}px ${TUILE_CARTE.hauteur * zoom}px`,
+    backgroundPosition: `calc(50% + ${x}px) calc(${centreY} + ${y}px)`,
   };
 }
 
@@ -603,18 +757,18 @@ function projeter(point, origine, metresParPixel) {
   return { x: dxMetres / metresParPixel, y: dyMetres / metresParPixel };
 }
 
-/** Échelle qui fait tenir tous les parkings (et le conducteur) autour du centre. */
-function cadrage(parkings, position) {
+function distanceMetres(a, b) {
+  const { x, y } = projeter(a, b, 1);
+  return Math.hypot(x, y);
+}
+
+/** Échelle (mètres par pixel) qui fait tenir tous les parkings, et le conducteur s'il est fourni, dans le rayon donné. */
+function cadrage(parkings, position, rayon) {
   const centre = moyenne(parkings);
   if (!centre) return 10;
   const points = parkings.map(coords).concat(position ? [position] : []);
-  const distanceMax = Math.max(
-    ...points.map((p) => {
-      const { x, y } = projeter(p, centre, 1);
-      return Math.hypot(x, y);
-    })
-  );
-  return Math.max(distanceMax / RAYON_CADRAGE_PX, 1);
+  const distanceMax = Math.max(...points.map((p) => distanceMetres(p, centre)));
+  return Math.max(distanceMax / rayon, METRES_PAR_PIXEL_MIN);
 }
 
 function formatDistance(metres) {

@@ -23,6 +23,10 @@ avec `<BandeauDemo />`). Les erreurs 4xx du backend (ex. parking inconnu) ne bas
 - `src/pages/CarteRecherche.jsx` — carte des parkings avec disponibilité, recherche, filtres (`/`)
 - `src/pages/FichePlace.jsx` — plan de zone, choix d'une place, dimensions, tarif (`/fiche-place/:parkingId`)
 
+Les deux écrans sont responsives : téléphone / tablette = maquettes (usage principal),
+ordinateur (≥ 900 px) = liste des parkings à côté de la carte, plan à côté de la fiche place.
+Le seuil est partagé dans `src/hooks/useEstBureau.js`, réutilisable dans les autres écrans.
+
 ## Écrans à coder par le reste de l'équipe
 
 Voir `src/pages/README.md` : chaque fichier restant contient déjà le commentaire

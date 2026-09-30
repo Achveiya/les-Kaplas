@@ -17,6 +17,8 @@ export const theme = {
   // Fond de carte / plan, cases de places et favoris (maquette écrans 3 et 4)
   map: "#E7EDF2",
   road: "#FFFFFF",
+  roadSmall: "#F4F7FA",
+  park: "#D5E9D8",
   placeLibreBorder: "#AFC8EE",
   placeOccupee: "#D0D6DD",
   placeOccupeeBorder: "#C7CDD5",

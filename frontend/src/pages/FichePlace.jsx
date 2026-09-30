@@ -10,20 +10,27 @@
  * (GET /api/parkings/{id}/zones), affiche les places de la zone choisie
  * (GET /api/zones/{id}/places) sur un plan, et permet de choisir une place
  * libre avant d'enchaîner vers le paiement (US2).
+ *
+ * Mise en page : téléphone / tablette = maquette (bouton fixé en bas) ;
+ * ordinateur (≥ 900 px) = plan à gauche, fiche de la place et bouton à droite.
  */
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { fetchParking, fetchPlaces, fetchZones } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
+import useEstBureau from "../hooks/useEstBureau";
 import { theme } from "../theme";
 
-/** Taille d'une case de place sur le plan, et marge intérieure du plan. */
+/** Taille d'une case de place sur le plan (au format téléphone), et marge intérieure du plan. */
 const LARGEUR_PLACE = 30;
 const HAUTEUR_PLACE = 34;
 const MARGE_PLAN = 14;
+/** Agrandissement du plan sur ordinateur, où la colonne du plan est bien plus large. */
+const ECHELLE_PLAN_BUREAU = 1.6;
 
 export default function FichePlace() {
   const { parkingId } = useParams();
+  const estBureau = useEstBureau();
 
   const [parking, setParking] = useState(null);
   const [zones, setZones] = useState([]);
@@ -85,141 +92,171 @@ export default function FichePlace() {
 
   const placeActive = useMemo(() => places.find((p) => p.id === placeId) ?? null, [places, placeId]);
   const zoneActive = useMemo(() => zones.find((z) => z.id === zoneId) ?? null, [zones, zoneId]);
+  const echellePlan = estBureau ? ECHELLE_PLAN_BUREAU : 1;
   const hauteurPlan = useMemo(
-    () => Math.max(120, ...places.map((p) => (p.positionY ?? 0) + HAUTEUR_PLACE)) + 2 * MARGE_PLAN + 20,
-    [places]
+    () => (Math.max(120, ...places.map((p) => (p.positionY ?? 0) + HAUTEUR_PLACE)) + 2 * MARGE_PLAN + 20) * echellePlan,
+    [places, echellePlan]
+  );
+
+  const boutonChoisir = placeActive && (
+    <Link
+      to={`/paiement?placeId=${placeActive.id}`}
+      style={{
+        display: "block",
+        maxWidth: 448,
+        margin: "0 auto",
+        textAlign: "center",
+        padding: 16,
+        borderRadius: 12,
+        background: theme.accent,
+        color: "#FFFFFF",
+        fontSize: 15,
+        fontWeight: 700,
+        textDecoration: "none",
+      }}
+    >
+      Choisir cette place
+    </Link>
   );
 
   return (
-    <div
-      style={{
-        maxWidth: 480,
-        margin: "0 auto",
-        padding: "16px 16px 110px",
-        minHeight: "100dvh",
-        boxSizing: "border-box",
-        background: theme.surface,
-        fontFamily: "-apple-system, Segoe UI, Roboto, Arial, sans-serif",
-      }}
-    >
-      {/* En-tête */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        <Link to="/" aria-label="Retour à la carte" style={boutonRetour}>
-          <BackIcon />
-        </Link>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 700, color: theme.ink }}>{parking?.nom ?? "Choisir une place"}</div>
-          {zoneActive && (
-            <div style={{ fontSize: 12.5, color: theme.muted, marginTop: 1 }}>
-              Niveau {zoneActive.niveau} · Zone {zoneActive.code}
-            </div>
-          )}
+    <div style={{ minHeight: "100dvh", background: estBureau ? theme.bg : theme.surface }}>
+      <div
+        style={{
+          maxWidth: estBureau ? 1040 : 560,
+          margin: "0 auto",
+          padding: estBureau ? "32px 32px 40px" : "16px 16px 110px",
+          boxSizing: "border-box",
+          fontFamily: "-apple-system, Segoe UI, Roboto, Arial, sans-serif",
+        }}
+      >
+        {/* En-tête */}
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
+          <Link to="/" aria-label="Retour à la carte" style={boutonRetour}>
+            <BackIcon />
+          </Link>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 16, fontWeight: 700, color: theme.ink }}>{parking?.nom ?? "Choisir une place"}</div>
+            {zoneActive && (
+              <div style={{ fontSize: 12.5, color: theme.muted, marginTop: 1 }}>
+                Niveau {zoneActive.niveau} · Zone {zoneActive.code}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
 
-      <BandeauDemo style={{ marginBottom: 12 }} />
+        <BandeauDemo style={{ marginBottom: 12 }} />
 
-      {erreur && <Message isErreur>{erreur}</Message>}
-      {!erreur && loading && places.length === 0 && <Message>Chargement du plan de la zone...</Message>}
-      {!erreur && !loading && zones.length === 0 && <Message>Ce parking n'a pas encore de zone.</Message>}
+        {erreur && <Message isErreur>{erreur}</Message>}
+        {!erreur && loading && places.length === 0 && <Message>Chargement du plan de la zone...</Message>}
+        {!erreur && !loading && zones.length === 0 && <Message>Ce parking n'a pas encore de zone.</Message>}
 
-      {!erreur && zones.length > 0 && (
-        <>
-          {/* Sélecteur de zone, si le parking en a plusieurs */}
-          {zones.length > 1 && (
-            <div style={{ display: "flex", gap: 8, marginBottom: 12, overflowX: "auto" }}>
-              {zones.map((z) => {
-                const actif = z.id === zoneId;
-                return (
-                  <button
-                    key={z.id}
-                    onClick={() => setZoneId(z.id)}
-                    aria-pressed={actif}
-                    style={{
-                      flexShrink: 0,
-                      cursor: "pointer",
-                      padding: "8px 14px",
-                      borderRadius: 999,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      background: actif ? theme.accent : theme.surface,
-                      color: actif ? "#FFFFFF" : theme.ink,
-                      border: `1px solid ${actif ? theme.accent : theme.borderStrong}`,
-                    }}
-                  >
-                    Niveau {z.niveau} · Zone {z.code} · {z.nbPlacesLibres} libres
-                  </button>
-                );
-              })}
+        {!erreur && zones.length > 0 && (
+          <>
+            {/* Sélecteur de zone, si le parking en a plusieurs */}
+            {zones.length > 1 && (
+              <div style={{ display: "flex", gap: 8, marginBottom: 12, overflowX: "auto" }}>
+                {zones.map((z) => {
+                  const actif = z.id === zoneId;
+                  return (
+                    <button
+                      key={z.id}
+                      onClick={() => setZoneId(z.id)}
+                      aria-pressed={actif}
+                      style={{
+                        flexShrink: 0,
+                        cursor: "pointer",
+                        padding: "8px 14px",
+                        borderRadius: 999,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        background: actif ? theme.accent : theme.surface,
+                        color: actif ? "#FFFFFF" : theme.ink,
+                        border: `1px solid ${actif ? theme.accent : theme.borderStrong}`,
+                      }}
+                    >
+                      Niveau {z.niveau} · Zone {z.code} · {z.nbPlacesLibres} libres
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div
+              style={
+                estBureau
+                  ? { display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(320px, 1fr)", gap: 24, alignItems: "start" }
+                  : undefined
+              }
+            >
+              {/* Plan de la zone */}
+              <div
+                style={{
+                  position: "relative",
+                  height: hauteurPlan,
+                  borderRadius: 16,
+                  border: estBureau ? `1px solid ${theme.border}` : "none",
+                  background: theme.map,
+                  overflow: "hidden",
+                  opacity: loading ? 0.6 : 1,
+                }}
+              >
+                {places.map((p) => (
+                  <CasePlace
+                    key={p.id}
+                    place={p}
+                    active={p.id === placeId}
+                    echelle={echellePlan}
+                    onClick={() => setPlaceId(p.id)}
+                  />
+                ))}
+              </div>
+
+              {/* Détail de la place choisie */}
+              <div>
+                {placeActive ? (
+                  <>
+                    <DetailPlace
+                      place={placeActive}
+                      zone={zoneActive}
+                      tarifHoraire={parking?.tarifHoraire}
+                      style={{ marginTop: estBureau ? 0 : 14, background: theme.surface }}
+                    />
+                    {estBureau && <div style={{ marginTop: 16 }}>{boutonChoisir}</div>}
+                  </>
+                ) : (
+                  !loading && (
+                    <div style={{ marginTop: estBureau ? 0 : 14 }}>
+                      <Message>Aucune place libre dans cette zone pour le moment.</Message>
+                    </div>
+                  )
+                )}
+              </div>
             </div>
-          )}
+          </>
+        )}
 
-          {/* Plan de la zone */}
+        {/* Action principale, fixée en bas de l'écran (téléphone / tablette) */}
+        {placeActive && !estBureau && (
           <div
             style={{
-              position: "relative",
-              height: hauteurPlan,
-              borderRadius: 16,
-              background: theme.map,
-              overflow: "hidden",
-              opacity: loading ? 0.6 : 1,
+              position: "fixed",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              padding: "12px 16px calc(16px + env(safe-area-inset-bottom, 0px))",
+              background: theme.surface,
             }}
           >
-            {places.map((p) => (
-              <CasePlace key={p.id} place={p} active={p.id === placeId} onClick={() => setPlaceId(p.id)} />
-            ))}
+            {boutonChoisir}
           </div>
-
-          {/* Détail de la place choisie */}
-          {placeActive ? (
-            <DetailPlace place={placeActive} zone={zoneActive} tarifHoraire={parking?.tarifHoraire} />
-          ) : (
-            !loading && (
-              <div style={{ marginTop: 14 }}>
-                <Message>Aucune place libre dans cette zone pour le moment.</Message>
-              </div>
-            )
-          )}
-        </>
-      )}
-
-      {/* Action principale, fixée en bas de l'écran */}
-      {placeActive && (
-        <div
-          style={{
-            position: "fixed",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            padding: "12px 16px calc(16px + env(safe-area-inset-bottom, 0px))",
-            background: theme.surface,
-          }}
-        >
-          <Link
-            to={`/paiement?placeId=${placeActive.id}`}
-            style={{
-              display: "block",
-              maxWidth: 448,
-              margin: "0 auto",
-              textAlign: "center",
-              padding: 16,
-              borderRadius: 12,
-              background: theme.accent,
-              color: "#FFFFFF",
-              fontSize: 15,
-              fontWeight: 700,
-              textDecoration: "none",
-            }}
-          >
-            Choisir cette place
-          </Link>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
 
-function CasePlace({ place, active, onClick }) {
+function CasePlace({ place, active, echelle, onClick }) {
   const libre = place.statut === "LIBRE";
   const couleurs = !libre
     ? { fond: theme.placeOccupee, bord: theme.placeOccupeeBorder, texte: theme.placeOccupeeText }
@@ -236,10 +273,10 @@ function CasePlace({ place, active, onClick }) {
       style={{
         cursor: libre ? "pointer" : "not-allowed",
         position: "absolute",
-        left: MARGE_PLAN + (place.positionX ?? 0),
-        top: MARGE_PLAN + (place.positionY ?? 0),
-        width: LARGEUR_PLACE,
-        height: HAUTEUR_PLACE,
+        left: (MARGE_PLAN + (place.positionX ?? 0)) * echelle,
+        top: (MARGE_PLAN + (place.positionY ?? 0)) * echelle,
+        width: LARGEUR_PLACE * echelle,
+        height: HAUTEUR_PLACE * echelle,
         padding: 0,
         borderRadius: 5,
         background: couleurs.fond,
@@ -247,7 +284,7 @@ function CasePlace({ place, active, onClick }) {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        fontSize: 9,
+        fontSize: 9 * echelle,
         fontWeight: 700,
         color: couleurs.texte,
       }}
@@ -257,17 +294,17 @@ function CasePlace({ place, active, onClick }) {
   );
 }
 
-function DetailPlace({ place, zone, tarifHoraire }) {
+function DetailPlace({ place, zone, tarifHoraire, style }) {
   return (
     <div
       style={{
-        marginTop: 14,
         padding: 16,
         borderRadius: 16,
         border: `1px solid ${theme.border}`,
         display: "flex",
         flexDirection: "column",
         gap: 12,
+        ...style,
       }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
