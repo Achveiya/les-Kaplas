@@ -63,6 +63,7 @@ class DisponibiliteControllerTest {
         place(zoneA, "A03", StatutPlace.LIBRE);
         place(zoneB, "B01", StatutPlace.HORS_SERVICE);
         place(zoneLoin, "A01", StatutPlace.LIBRE);
+        place(zoneLoin, "A02", StatutPlace.LIBRE, TypePlace.PMR);
     }
 
     @Test
@@ -82,6 +83,27 @@ class DisponibiliteControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].nom").value(contains("Loin", "Proche", "Vide")))
                 .andExpect(jsonPath("$[0].distanceMetres").value(13));
+    }
+
+    @Test
+    void neCompteQueLesPlacesDuTypeDemande() throws Exception {
+        mockMvc.perform(get("/api/parkings").param("type", "PMR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.nom == 'Loin')].nbPlaces").value(contains(1)))
+                .andExpect(jsonPath("$[?(@.nom == 'Loin')].nbPlacesLibres").value(contains(1)))
+                .andExpect(jsonPath("$[?(@.nom == 'Proche')].nbPlacesLibres").value(contains(0)));
+    }
+
+    @Test
+    void renvoieUnParkingAvecSonTarif() throws Exception {
+        mockMvc.perform(get("/api/parkings/{id}", proche.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nom").value("Proche"))
+                .andExpect(jsonPath("$.tarifHoraire").value(1))
+                .andExpect(jsonPath("$.nbPlaces").value(4))
+                .andExpect(jsonPath("$.nbPlacesLibres").value(2));
+
+        mockMvc.perform(get("/api/parkings/{id}", 999_999)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -123,7 +145,11 @@ class DisponibiliteControllerTest {
     }
 
     private void place(Zone zone, String numero, StatutPlace statut) {
-        Place place = new Place(zone, numero, TypePlace.STANDARD, 5.0, 2.5, null);
+        place(zone, numero, statut, TypePlace.STANDARD);
+    }
+
+    private void place(Zone zone, String numero, StatutPlace statut, TypePlace type) {
+        Place place = new Place(zone, numero, type, 5.0, 2.5, null);
         place.setStatut(statut);
         placeRepository.save(place);
     }

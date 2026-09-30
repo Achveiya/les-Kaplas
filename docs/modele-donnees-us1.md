@@ -96,11 +96,12 @@ Le code se trouve dans `backend/src/main/java/fr/kaplas/parkandsee/domain/`. Le 
 
 | Méthode | URL | Rôle |
 |---|---|---|
-| GET | `/api/parkings?lat=&lon=` | Parkings avec `nbPlaces` / `nbPlacesLibres`. Si `lat` et `lon` sont fournis, ajoute `distanceMetres` et trie du plus proche au plus loin |
+| GET | `/api/parkings?lat=&lon=&type=` | Parkings avec `tarifHoraire`, `nbPlaces` / `nbPlacesLibres`. Si `lat` et `lon` sont fournis, ajoute `distanceMetres` et trie du plus proche au plus loin. Avec `type` (`PMR`, `ELECTRIQUE`...), seules les places de ce type sont comptées |
+| GET | `/api/parkings/{parkingId}` | Un parking (nom, adresse, tarif horaire, places libres) |
 | GET | `/api/parkings/{parkingId}/zones` | Zones du parking (triées par niveau) avec leurs places libres |
 | GET | `/api/zones/{zoneId}/places?statut=LIBRE` | Places de la zone (numéro, type, statut, dimensions, position). `statut` est facultatif |
 
-Erreurs : `404` si le parking ou la zone n'existe pas, `400` si le statut est invalide.
+Erreurs : `404` si le parking ou la zone n'existe pas, `400` si le statut ou le type est invalide.
 
 Exemple de réponse de `GET /api/zones/1/places?statut=LIBRE` :
 
