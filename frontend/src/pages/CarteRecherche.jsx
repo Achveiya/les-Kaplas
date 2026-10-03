@@ -5,16 +5,18 @@
  *
  * Maquette : https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT → "3. Carte + recherche (US1)"
  *
- * Appelle GET /api/parkings (voir src/api.js) et place chaque parking sur une carte
- * schématique d'après sa latitude/longitude, avec le nombre de places libres.
+ * Appelle GET /api/parkings (voir src/api.js) et place chaque parking sur une vraie carte
+ * (Leaflet, fond OpenStreetMap) d'après sa latitude/longitude, avec le nombre de places libres.
  * Filtres : places libres, PMR / Électrique (l'API ne compte alors que ce type de place).
  * "Choisir" mène à la fiche place, "Voir la zone" au plan du parking (US6).
  *
  * Mise en page : téléphone / tablette = carte plein écran (maquette) ;
  * ordinateur (≥ 900 px) = liste des parkings à gauche, carte à droite.
  */
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import { fetchParkings } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
 import useEstBureau from "../hooks/useEstBureau";
@@ -25,19 +27,26 @@ const FILTRES_TYPE = [
   { type: "ELECTRIQUE", label: "Électrique" },
 ];
 
-/** Au zoom 1, les parkings tiennent dans ce rayon (px) autour du centre de la carte. */
-const RAYON_CADRAGE_MOBILE = 110;
-const RAYON_CADRAGE_BUREAU = 220;
-/** Échelle la plus fine au zoom 1 : évite de zoomer à l'extrême quand il n'y a qu'un parking. */
-const METRES_PAR_PIXEL_MIN = 2;
-/** Au-delà de cette distance des parkings, la position du conducteur n'entre pas dans le cadrage initial. */
+/** Fond de carte : tuiles OpenStreetMap (gratuites, sans clé d'API). */
+const TUILES_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+/** Mention légale exigée par OpenStreetMap : elle doit rester visible sur la carte. */
+const TUILES_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
+/** Vue affichée tant que les parkings ne sont pas chargés : la France entière. */
+const VUE_INITIALE = { centre: [46.6, 2.4], zoom: 6 };
+/** Zoom le plus serré du cadrage automatique : évite de zoomer à l'extrême quand il n'y a qu'un parking. */
+const ZOOM_MAX_CADRAGE = 17;
+/** Zoom minimal quand la carte se centre sur un parking ou sur le conducteur. */
+const ZOOM_MIN_CENTRAGE = 15;
+/** Au-delà de cette distance des parkings, la position du conducteur n'entre pas dans le cadrage. */
 const DISTANCE_CADRAGE_CONDUCTEUR_M = 3000;
+/** Espace (px) à laisser libre autour des repères : sur téléphone, la recherche et la fiche recouvrent la carte. */
+const MARGES_CARTE_MOBILE = { haut: 190, bas: 300, cotes: 48 };
+const MARGES_CARTE_BUREAU = { haut: 72, bas: 48, cotes: 64 };
 /** Vitesse de marche moyenne, pour estimer le temps à pied jusqu'au parking. */
 const VITESSE_MARCHE_M_PAR_MIN = 80;
 /** Au-delà, on n'affiche que la distance : personne ne fait une heure de marche vers un parking. */
 const TEMPS_MARCHE_MAX_MIN = 60;
-const ZOOM_MIN = 0.25;
-const ZOOM_MAX = 4;
 const CLE_FAVORIS = "parkandsee.favoris";
 const POLICE = "-apple-system, Segoe UI, Roboto, Arial, sans-serif";
 
@@ -53,7 +62,6 @@ export default function CarteRecherche() {
   const [afficherFiltres, setAfficherFiltres] = useState(true);
   const [selectionId, setSelectionId] = useState(null);
   const [centre, setCentre] = useState(null);
-  const [zoom, setZoom] = useState(1);
   const [favoris, setFavoris] = useState(lireFavoris);
 
   // Position du conducteur : demandée une fois au chargement.
@@ -137,17 +145,14 @@ export default function CarteRecherche() {
   const carte = (
     <Carte
       parkings={parkingsFiltres}
-      tousLesParkings={parkings}
       selection={selection}
       position={position}
       centre={centre}
-      zoom={zoom}
-      onZoom={setZoom}
       onChoisir={choisirParking}
       onRecentrer={recentrer}
-      rayonCadrage={estBureau ? RAYON_CADRAGE_BUREAU : RAYON_CADRAGE_MOBILE}
-      centreY={estBureau ? "50%" : "44%"}
+      marges={estBureau ? MARGES_CARTE_BUREAU : MARGES_CARTE_MOBILE}
       basControles={estBureau ? 24 : 290}
+      basAttribution={estBureau ? 0 : 282}
     />
   );
 
@@ -311,56 +316,155 @@ function PanneauRecherche({
   );
 }
 
-/** Carte schématique : repères des parkings, position du conducteur, recentrage et zoom. */
-function Carte({
-  parkings,
-  tousLesParkings,
-  selection,
-  position,
-  centre,
-  zoom,
-  onZoom,
-  onChoisir,
-  onRecentrer,
-  rayonCadrage,
-  centreY,
-  basControles,
-}) {
-  const centreParkings = moyenne(tousLesParkings);
-  // La position du conducteur n'est cadrée que s'il est à proximité (une position IP / VPN peut être à des km).
+/** Carte Leaflet (fond OpenStreetMap) : repères des parkings, position du conducteur, recentrage et zoom. */
+function Carte({ parkings, selection, position, centre, onChoisir, onRecentrer, marges, basControles, basAttribution }) {
+  const conteneurRef = useRef(null);
+  const carteRef = useRef(null);
+  const reperesRef = useRef(new Map());
+  const pointConducteurRef = useRef(null);
+  const dejaCadreeRef = useRef(false);
+  const [fondIndisponible, setFondIndisponible] = useState(false);
+  // Les écouteurs Leaflet sont posés une seule fois : ils lisent toujours la dernière version de ces valeurs.
+  const onChoisirRef = useRef(onChoisir);
+  onChoisirRef.current = onChoisir;
+  const margesRef = useRef(marges);
+  margesRef.current = marges;
+
+  // Création de la carte, une seule fois ; elle est détruite quand l'écran est quitté.
+  useEffect(() => {
+    const carte = L.map(conteneurRef.current, { zoomControl: false, attributionControl: false, minZoom: 3 }).setView(
+      VUE_INITIALE.centre,
+      VUE_INITIALE.zoom
+    );
+    L.control
+      .attribution({ position: "bottomleft", prefix: '<a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>' })
+      .addTo(carte);
+    const tuiles = L.tileLayer(TUILES_URL, { attribution: TUILES_ATTRIBUTION, maxZoom: 19 }).addTo(carte);
+    tuiles.on("tileerror", () => setFondIndisponible(true));
+    tuiles.on("tileload", () => setFondIndisponible(false));
+    carteRef.current = carte;
+    return () => {
+      carte.remove();
+      carteRef.current = null;
+      reperesRef.current = new Map();
+      pointConducteurRef.current = null;
+      dejaCadreeRef.current = false;
+    };
+  }, []);
+
+  // Repères : un par parking affiché, mis à jour quand la disponibilité ou la sélection change.
+  useEffect(() => {
+    const reperes = reperesRef.current;
+    const idsAffiches = new Set(parkings.map((pk) => pk.id));
+    for (const [id, repere] of reperes) {
+      if (!idsAffiches.has(id)) {
+        repere.remove();
+        reperes.delete(id);
+      }
+    }
+    for (const pk of parkings) {
+      const actif = selection?.id === pk.id;
+      const apparence = `${disponibiliteColor(pk.nbPlacesLibres, pk.nbPlaces)}|${pk.nbPlacesLibres}`;
+      let repere = reperes.get(pk.id);
+      if (!repere) {
+        repere = L.marker([pk.latitude, pk.longitude], { icon: iconeRepere(pk), riseOnHover: true }).addTo(carteRef.current);
+        repere.on("click", () => onChoisirRef.current(repere.parking));
+        reperes.set(pk.id, repere);
+      } else {
+        repere.setLatLng([pk.latitude, pk.longitude]);
+        if (repere.apparence !== apparence) repere.setIcon(iconeRepere(pk));
+      }
+      repere.parking = pk;
+      repere.apparence = apparence;
+      repere.setZIndexOffset(actif ? 1000 : 0);
+      const element = repere.getElement();
+      element.classList.toggle("actif", actif);
+      const pluriel = pk.nbPlacesLibres > 1 ? "s" : "";
+      element.setAttribute("aria-label", `${pk.nom}, ${pk.nbPlacesLibres} place${pluriel} libre${pluriel}`);
+      element.setAttribute("aria-current", actif);
+    }
+  }, [parkings, selection?.id]);
+
+  // Point bleu : position du conducteur.
+  useEffect(() => {
+    if (!position) {
+      pointConducteurRef.current?.remove();
+      pointConducteurRef.current = null;
+    } else if (pointConducteurRef.current) {
+      pointConducteurRef.current.setLatLng([position.lat, position.lon]);
+    } else {
+      pointConducteurRef.current = L.marker([position.lat, position.lon], {
+        icon: ICONE_CONDUCTEUR,
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: -1000,
+      }).addTo(carteRef.current);
+    }
+  }, [position]);
+
+  // Cadrage automatique sur les parkings affichés ; il est refait quand la recherche ou les filtres changent la liste.
+  const limites = parkings.length > 0 ? L.latLngBounds(parkings.map((pk) => [pk.latitude, pk.longitude])) : null;
+  // Le conducteur n'est cadré que s'il est à proximité (une position IP / VPN peut être à des km).
   const conducteurProche =
-    position && centreParkings && distanceMetres(position, centreParkings) <= DISTANCE_CADRAGE_CONDUCTEUR_M;
-  const metresParPixel = cadrage(tousLesParkings, conducteurProche ? position : null, rayonCadrage);
-  // Au chargement, la carte cadre tous les parkings ; elle se recentre ensuite sur le choix du conducteur.
-  const origine = centre ?? centreParkings ?? position;
-  const versEcran = (point) => projeter(point, origine, metresParPixel / zoom);
+    position != null &&
+    limites != null &&
+    limites.getCenter().distanceTo([position.lat, position.lon]) <= DISTANCE_CADRAGE_CONDUCTEUR_M;
+  const parkingsCadres = parkings.map((pk) => pk.id).join(",");
+  useEffect(() => {
+    if (!limites) return;
+    if (conducteurProche) limites.extend([position.lat, position.lon]);
+    const { haut, bas, cotes } = margesRef.current;
+    carteRef.current.fitBounds(limites, {
+      paddingTopLeft: [cotes, haut],
+      paddingBottomRight: [cotes, bas],
+      maxZoom: ZOOM_MAX_CADRAGE,
+      animate: dejaCadreeRef.current,
+    });
+    dejaCadreeRef.current = true;
+  }, [parkingsCadres, conducteurProche]);
+
+  // Centrage sur le parking choisi ou sur le conducteur, au milieu de la partie de la carte laissée libre par les panneaux.
+  useEffect(() => {
+    if (!centre) return;
+    const carte = carteRef.current;
+    const { haut, bas } = margesRef.current;
+    const zoom = Math.max(carte.getZoom(), ZOOM_MIN_CENTRAGE);
+    const cible = carte.unproject(carte.project([centre.lat, centre.lon], zoom).add([0, (bas - haut) / 2]), zoom);
+    carte.flyTo(cible, zoom, { duration: 0.5 });
+  }, [centre]);
 
   return (
-    <div
-      style={{
-        position: "absolute",
-        inset: 0,
-        overflow: "hidden",
-        ...fondCarte(origine && versEcran(centreParkings ?? origine), zoom, centreY),
-      }}
-    >
-      {origine &&
-        parkings.map((pk) => {
-          const { x, y } = versEcran(coords(pk));
-          return (
-            <Repere
-              key={pk.id}
-              parking={pk}
-              actif={selection?.id === pk.id}
-              x={x}
-              y={y}
-              centreY={centreY}
-              onClick={() => onChoisir(pk)}
-            />
-          );
-        })}
+    <div style={{ position: "absolute", inset: 0, zIndex: 0, overflow: "hidden", background: theme.map }}>
+      <style>{STYLES_CARTE}</style>
+      <div
+        ref={conteneurRef}
+        className="carte-parkings"
+        aria-label="Carte des parkings"
+        style={{ position: "absolute", inset: 0, zIndex: 0, background: theme.map, "--bas-attribution": `${basAttribution}px` }}
+      />
 
-      {origine && position && <PointUtilisateur {...versEcran(position)} centreY={centreY} />}
+      {fondIndisponible && (
+        <div
+          role="status"
+          style={{
+            position: "absolute",
+            left: "50%",
+            top: marges.haut,
+            transform: "translateX(-50%)",
+            zIndex: 2,
+            padding: "8px 14px",
+            borderRadius: 999,
+            background: theme.surface,
+            color: theme.muted,
+            fontSize: 12.5,
+            fontWeight: 600,
+            whiteSpace: "nowrap",
+            boxShadow: "0 2px 8px rgba(18,21,28,0.12)",
+          }}
+        >
+          Fond de carte indisponible (connexion internet requise)
+        </div>
+      )}
 
       <div
         style={{
@@ -377,10 +481,10 @@ function Carte({
           <LocateIcon />
         </button>
         <div style={{ ...boutonIcone, flexDirection: "column", height: "auto", padding: 0 }}>
-          <button onClick={() => onZoom((z) => Math.min(ZOOM_MAX, z * 1.5))} aria-label="Zoomer" style={boutonZoom}>
+          <button onClick={() => carteRef.current.zoomIn()} aria-label="Zoomer" style={boutonZoom}>
             +
           </button>
-          <button onClick={() => onZoom((z) => Math.max(ZOOM_MIN, z / 1.5))} aria-label="Dézoomer" style={boutonZoom}>
+          <button onClick={() => carteRef.current.zoomOut()} aria-label="Dézoomer" style={boutonZoom}>
             −
           </button>
         </div>
@@ -474,8 +578,15 @@ function FicheParking({ parking, active, onSelection, favori, onFavori, flottant
 }
 
 function PastilleParking({ parking, active, onClick }) {
+  const boutonRef = useRef(null);
+  // La pastille du parking sélectionné reste visible dans la liste défilante (ex. sélection depuis la carte).
+  useEffect(() => {
+    if (active) boutonRef.current.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+  }, [active]);
+
   return (
     <button
+      ref={boutonRef}
       role="listitem"
       onClick={onClick}
       aria-current={active}
@@ -508,93 +619,107 @@ function PastilleParking({ parking, active, onClick }) {
   );
 }
 
-function Repere({ parking, actif, x, y, centreY, onClick }) {
+/** Repère d'un parking : le « P » coloré selon la disponibilité et la pastille du nombre de places libres. */
+function iconeRepere(parking) {
   const couleur = disponibiliteColor(parking.nbPlacesLibres, parking.nbPlaces);
-  return (
-    <button
-      onClick={onClick}
-      aria-label={`${parking.nom}, ${parking.nbPlacesLibres} places libres`}
-      style={{
-        position: "absolute",
-        left: `calc(50% + ${x}px)`,
-        top: `calc(${centreY} + ${y}px)`,
-        transform: `translate(-50%, -100%) scale(${actif ? 1.15 : 1})`,
-        transformOrigin: "bottom center",
-        zIndex: actif ? 2 : 1,
-        border: "none",
-        background: "transparent",
-        padding: 0,
-        cursor: "pointer",
-        filter: "drop-shadow(0 2px 3px rgba(18,21,28,0.25))",
-      }}
-    >
-      <svg width="34" height="42" viewBox="0 0 34 42" aria-hidden="true" style={{ display: "block" }}>
-        <path
-          d="M17 41C17 41 32 26.5 32 16C32 7.7 25.3 1 17 1C8.7 1 2 7.7 2 16C2 26.5 17 41 17 41Z"
-          fill={couleur}
-          stroke="#FFFFFF"
-          strokeWidth="2"
-        />
-        <text x="17" y="21" textAnchor="middle" fontSize="14" fontWeight="800" fill="#FFFFFF" fontFamily="Arial, sans-serif">
-          P
-        </text>
+  return L.divIcon({
+    className: "repere-parking",
+    iconSize: [34, 42],
+    iconAnchor: [17, 42],
+    html: `<div class="repere-corps">
+      <svg width="34" height="42" viewBox="0 0 34 42" aria-hidden="true">
+        <path d="M17 41C17 41 32 26.5 32 16C32 7.7 25.3 1 17 1C8.7 1 2 7.7 2 16C2 26.5 17 41 17 41Z" fill="${couleur}" stroke="#FFFFFF" stroke-width="2"/>
+        <text x="17" y="21" text-anchor="middle" font-size="14" font-weight="800" fill="#FFFFFF" font-family="Arial, sans-serif">P</text>
       </svg>
-      {/* Pastille du nombre de places : décalée au-dessus à droite du repère, avec un contour blanc pour ne pas se confondre avec lui. */}
-      <span
-        style={{
-          position: "absolute",
-          bottom: "100%",
-          left: "100%",
-          transform: "translate(-45%, 55%)",
-          minWidth: 20,
-          padding: "2px 6px",
-          borderRadius: 999,
-          border: "2px solid #FFFFFF",
-          background: theme.ink,
-          color: "#FFFFFF",
-          fontSize: 11,
-          fontWeight: 700,
-          lineHeight: "14px",
-          whiteSpace: "nowrap",
-        }}
-      >
-        {parking.nbPlacesLibres}
-      </span>
-    </button>
-  );
+      <span class="repere-places">${Number(parking.nbPlacesLibres)}</span>
+    </div>`,
+  });
 }
 
-function PointUtilisateur({ x, y, centreY }) {
-  return (
-    <div
-      aria-label="Votre position"
-      style={{
-        position: "absolute",
-        left: `calc(50% + ${x}px)`,
-        top: `calc(${centreY} + ${y}px)`,
-        transform: "translate(-50%, -50%)",
-        width: 32,
-        height: 32,
-        borderRadius: "50%",
-        background: "rgba(29,111,224,0.18)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <div
-        style={{
-          width: 14,
-          height: 14,
-          borderRadius: "50%",
-          background: theme.accent,
-          border: "3px solid #FFFFFF",
-          boxShadow: "0 1px 4px rgba(18,21,28,0.25)",
-        }}
-      />
-    </div>
-  );
-}
+/** Point bleu de la position du conducteur, avec un halo qui pulse doucement. */
+const ICONE_CONDUCTEUR = L.divIcon({
+  className: "point-conducteur",
+  iconSize: [32, 32],
+  iconAnchor: [16, 16],
+  html: '<span class="point-halo"></span><span class="point-centre" role="img" aria-label="Votre position"></span>',
+});
+
+/** Styles de ce que Leaflet dessine lui-même (repères, point du conducteur, mention légale) : hors de portée des styles en ligne. */
+const STYLES_CARTE = `
+  .carte-parkings { font-family: inherit; }
+  .carte-parkings:focus-visible { outline: 2px solid ${theme.accent}; outline-offset: -2px; }
+
+  /* Fond légèrement adouci : les repères et les panneaux ressortent mieux sur les couleurs vives d'OpenStreetMap. */
+  .carte-parkings .leaflet-tile-pane { filter: saturate(0.82) contrast(0.96) brightness(1.02); }
+
+  .carte-parkings .leaflet-bottom.leaflet-left { bottom: var(--bas-attribution, 0px); }
+  .carte-parkings .leaflet-control-attribution {
+    margin: 0 0 8px 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.88);
+    color: ${theme.muted};
+    font-size: 10.5px;
+    line-height: 16px;
+    box-shadow: 0 1px 3px rgba(18, 21, 28, 0.10);
+  }
+  .carte-parkings .leaflet-control-attribution a { color: ${theme.muted}; }
+
+  .repere-parking { background: none; border: none; }
+  .repere-parking:focus-visible { outline: 2px solid ${theme.accent}; outline-offset: 6px; border-radius: 10px; }
+  .repere-corps {
+    position: relative;
+    transform-origin: bottom center;
+    transition: transform 0.18s ease;
+    filter: drop-shadow(0 2px 3px rgba(18, 21, 28, 0.28));
+  }
+  .repere-corps svg { display: block; }
+  .repere-parking:hover .repere-corps { transform: scale(1.07); }
+  .repere-parking.actif .repere-corps { transform: scale(1.18); }
+  /* Pastille du nombre de places : au-dessus à droite du repère, avec un contour blanc pour ne pas se confondre avec lui. */
+  .repere-places {
+    position: absolute;
+    bottom: 100%;
+    left: 100%;
+    transform: translate(-45%, 55%);
+    min-width: 20px;
+    box-sizing: border-box;
+    padding: 2px 6px;
+    border-radius: 999px;
+    border: 2px solid #FFFFFF;
+    background: ${theme.ink};
+    color: #FFFFFF;
+    font: 700 11px/14px ${POLICE};
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .point-conducteur { display: flex; align-items: center; justify-content: center; }
+  .point-halo {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: rgba(29, 111, 224, 0.22);
+    animation: point-conducteur-halo 2.4s ease-out infinite;
+  }
+  .point-centre {
+    position: relative;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: ${theme.accent};
+    border: 3px solid #FFFFFF;
+    box-shadow: 0 1px 4px rgba(18, 21, 28, 0.3);
+  }
+  @keyframes point-conducteur-halo {
+    0% { transform: scale(0.6); opacity: 1; }
+    100% { transform: scale(1.5); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .repere-corps { transition: none; }
+    .point-halo { animation: none; }
+  }
+`;
 
 function Chip({ actif, onClick, avecOmbre, children }) {
   return (
@@ -730,70 +855,8 @@ const boutonAction = {
   textDecoration: "none",
 };
 
-/**
- * Motif de fond de carte (720 × 600 px au zoom 1), répété à l'infini : petites rues, grands axes,
- * une avenue en diagonale et deux espaces verts. Purement décoratif : seuls les repères sont géolocalisés.
- */
-const TUILE_CARTE = { largeur: 720, hauteur: 600 };
-const SVG_TUILE_CARTE = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="600">
-  <g fill="${theme.park}">
-    <rect x="190" y="160" width="74" height="58" rx="10"/>
-    <rect x="550" y="460" width="74" height="58" rx="10"/>
-  </g>
-  <g stroke="${theme.roadSmall}" stroke-width="4">
-    <path d="M90 0V600M270 0V600M450 0V600M630 0V600M0 75H720M0 225H720M0 375H720M0 525H720"/>
-  </g>
-  <g stroke="${theme.road}" stroke-width="12">
-    <path d="M180 0V600M540 0V600M0 150H720M0 450H720"/>
-    <!-- Avenue en diagonale : les deux petits bouts complètent le trait aux coins, pour qu'il reste continu d'une tuile à l'autre -->
-    <path d="M0 600L720 0M-40 33.3L40 -33.3M680 633.3L760 566.7" stroke-width="9"/>
-  </g>
-</svg>`;
-const IMAGE_TUILE_CARTE = `url("data:image/svg+xml,${encodeURIComponent(SVG_TUILE_CARTE)}")`;
-
-/** Fond de carte : le motif suit le déplacement (ancre) et le zoom de la carte. */
-function fondCarte(ancre, zoom, centreY) {
-  const x = ancre ? ancre.x : 0;
-  const y = ancre ? ancre.y : 0;
-  return {
-    backgroundColor: theme.map,
-    backgroundImage: IMAGE_TUILE_CARTE,
-    backgroundSize: `${TUILE_CARTE.largeur * zoom}px ${TUILE_CARTE.hauteur * zoom}px`,
-    backgroundPosition: `calc(50% + ${x}px) calc(${centreY} + ${y}px)`,
-  };
-}
-
 function coords(pk) {
   return { lat: pk.latitude, lon: pk.longitude };
-}
-
-function moyenne(parkings) {
-  if (parkings.length === 0) return null;
-  return {
-    lat: parkings.reduce((s, pk) => s + pk.latitude, 0) / parkings.length,
-    lon: parkings.reduce((s, pk) => s + pk.longitude, 0) / parkings.length,
-  };
-}
-
-/** Décalage en pixels d'un point par rapport à l'origine (projection équirectangulaire, suffisante à l'échelle d'une ville). */
-function projeter(point, origine, metresParPixel) {
-  const dxMetres = (point.lon - origine.lon) * 111_320 * Math.cos((origine.lat * Math.PI) / 180);
-  const dyMetres = (origine.lat - point.lat) * 110_540;
-  return { x: dxMetres / metresParPixel, y: dyMetres / metresParPixel };
-}
-
-function distanceMetres(a, b) {
-  const { x, y } = projeter(a, b, 1);
-  return Math.hypot(x, y);
-}
-
-/** Échelle (mètres par pixel) qui fait tenir tous les parkings, et le conducteur s'il est fourni, dans le rayon donné. */
-function cadrage(parkings, position, rayon) {
-  const centre = moyenne(parkings);
-  if (!centre) return 10;
-  const points = parkings.map(coords).concat(position ? [position] : []);
-  const distanceMax = Math.max(...points.map((p) => distanceMetres(p, centre)));
-  return Math.max(distanceMax / rayon, METRES_PAR_PIXEL_MIN);
 }
 
 function formatDistance(metres) {
