@@ -11,8 +11,7 @@
  *
  * Maquette de référence
  * -----------------------
- * https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT
- * → artboard "9. Contrôle - vérification (US10)"
+ * Artboard "9. Contrôle - vérification (US10)"
  *
  * API à créer
  * -------------

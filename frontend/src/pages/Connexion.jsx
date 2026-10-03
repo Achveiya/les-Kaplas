@@ -11,8 +11,7 @@
  *
  * Maquette de référence (inspiration visuelle uniquement — à adapter)
  * ------------------------------------------------------------------
- * https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT
- * → artboard "1. Connexion"
+ * Artboard "1. Connexion"
  *
  * API à créer (backend, sous-tâche "Authentification sécurisée")
  * ------------------------------------------------------------------

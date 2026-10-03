@@ -11,8 +11,7 @@
  *
  * Maquette de référence
  * -----------------------
- * https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT
- * → artboard "8. Prolongation (US17)"
+ * Artboard "8. Prolongation (US17)"
  *
  * API à créer
  * -------------

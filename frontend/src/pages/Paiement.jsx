@@ -11,8 +11,7 @@
  *
  * Maquette de référence
  * -----------------------
- * https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT
- * → artboard "5. Paiement (US2)"
+ * Artboard "5. Paiement (US2)"
  *
  * API à créer (sous-tâche "Intégration du module de paiement")
  * ------------------------------------------------------------------

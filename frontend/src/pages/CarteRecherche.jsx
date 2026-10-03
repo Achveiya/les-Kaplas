@@ -3,7 +3,7 @@
  * User Story : US1 – Localiser une place
  * Responsable : Mélissa Tefit
  *
- * Maquette : https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT → "3. Carte + recherche (US1)"
+ * Maquette : écran "3. Carte + recherche (US1)"
  *
  * Appelle GET /api/parkings (voir src/api.js) et place chaque parking sur une vraie carte
  * (Leaflet, fond OpenStreetMap) d'après sa latitude/longitude, avec le nombre de places libres.

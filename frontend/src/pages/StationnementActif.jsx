@@ -11,8 +11,7 @@
  *
  * Maquette de référence
  * -----------------------
- * https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT
- * → artboard "7. Stationnement actif (US4)"
+ * Artboard "7. Stationnement actif (US4)"
  *
  * API à utiliser / créer
  * -------------------------

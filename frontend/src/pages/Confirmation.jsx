@@ -11,8 +11,7 @@
  *
  * Maquette de référence
  * -----------------------
- * https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT
- * → artboard "6. Confirmation (US2)"
+ * Artboard "6. Confirmation (US2)"
  *
  * API à utiliser
  * ---------------
