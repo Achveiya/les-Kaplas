@@ -2,6 +2,7 @@ package fr.kaplas.parkandsee.service;
 
 import fr.kaplas.parkandsee.domain.Parking;
 import fr.kaplas.parkandsee.domain.StatutPlace;
+import fr.kaplas.parkandsee.domain.TypePlace;
 import fr.kaplas.parkandsee.domain.Zone;
 import fr.kaplas.parkandsee.repository.CompteurPlaces;
 import fr.kaplas.parkandsee.repository.ParkingRepository;
@@ -16,8 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -40,11 +43,13 @@ public class DisponibiliteService {
     }
 
     /**
-     * Tous les parkings avec leur nombre de places libres. Si la position du conducteur est fournie,
-     * la distance est calculée et les parkings sont triés du plus proche au plus éloigné.
+     * Tous les parkings avec leur nombre de places libres, éventuellement limité à un type de place
+     * (ex. PMR). Si la position du conducteur est fournie, la distance est calculée et les parkings
+     * sont triés du plus proche au plus éloigné.
      */
-    public List<DisponibiliteParkingDto> listerParkings(Double latitude, Double longitude) {
-        Map<Long, CompteurPlaces> compteurs = indexer(placeRepository.compterParParking(StatutPlace.LIBRE));
+    public List<DisponibiliteParkingDto> listerParkings(Double latitude, Double longitude, TypePlace type) {
+        Set<TypePlace> types = type == null ? EnumSet.allOf(TypePlace.class) : EnumSet.of(type);
+        Map<Long, CompteurPlaces> compteurs = indexer(placeRepository.compterParParking(StatutPlace.LIBRE, types));
         boolean avecPosition = latitude != null && longitude != null;
 
         List<DisponibiliteParkingDto> parkings = parkingRepository.findAll().stream()
@@ -56,6 +61,15 @@ public class DisponibiliteService {
             parkings.sort(Comparator.comparing(DisponibiliteParkingDto::distanceMetres));
         }
         return parkings;
+    }
+
+    /** Un parking avec son nombre de places libres (en-tête de la fiche place). */
+    public DisponibiliteParkingDto trouverParking(Long parkingId) {
+        Parking parking = parkingRepository.findById(parkingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parking introuvable : " + parkingId));
+        Map<Long, CompteurPlaces> compteurs = indexer(
+                placeRepository.compterParParking(StatutPlace.LIBRE, EnumSet.allOf(TypePlace.class)));
+        return versDto(parking, compteurs.get(parkingId), null);
     }
 
     /** Les zones d'un parking (par niveau) avec leur nombre de places libres. */
@@ -87,7 +101,8 @@ public class DisponibiliteService {
 
     private static DisponibiliteParkingDto versDto(Parking parking, CompteurPlaces compteur, Long distance) {
         return new DisponibiliteParkingDto(parking.getId(), parking.getNom(), parking.getAdresse(),
-                parking.getLatitude(), parking.getLongitude(), total(compteur), libres(compteur), distance);
+                parking.getLatitude(), parking.getLongitude(), parking.getTarifHoraire(),
+                total(compteur), libres(compteur), distance);
     }
 
     private static DisponibiliteZoneDto versDto(Zone zone, CompteurPlaces compteur) {

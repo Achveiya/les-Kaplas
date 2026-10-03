@@ -1,6 +1,7 @@
 package fr.kaplas.parkandsee.web;
 
 import fr.kaplas.parkandsee.domain.StatutPlace;
+import fr.kaplas.parkandsee.domain.TypePlace;
 import fr.kaplas.parkandsee.service.DisponibiliteService;
 import fr.kaplas.parkandsee.web.dto.DisponibiliteParkingDto;
 import fr.kaplas.parkandsee.web.dto.DisponibiliteZoneDto;
@@ -24,11 +25,21 @@ public class DisponibiliteController {
         this.disponibiliteService = disponibiliteService;
     }
 
-    /** GET /api/parkings?lat=48.85&lon=2.35 : parkings et places libres, triés par distance si la position est donnée. */
+    /**
+     * GET /api/parkings?lat=48.85&lon=2.35&type=PMR : parkings et places libres, triés par distance si la
+     * position est donnée ; avec {@code type}, seules les places de ce type sont comptées.
+     */
     @GetMapping("/parkings")
     public List<DisponibiliteParkingDto> parkings(@RequestParam(name = "lat", required = false) Double latitude,
-                                                  @RequestParam(name = "lon", required = false) Double longitude) {
-        return disponibiliteService.listerParkings(latitude, longitude);
+                                                  @RequestParam(name = "lon", required = false) Double longitude,
+                                                  @RequestParam(required = false) TypePlace type) {
+        return disponibiliteService.listerParkings(latitude, longitude, type);
+    }
+
+    /** GET /api/parkings/{id} : un parking (nom, tarif, places libres). */
+    @GetMapping("/parkings/{parkingId}")
+    public DisponibiliteParkingDto parking(@PathVariable Long parkingId) {
+        return disponibiliteService.trouverParking(parkingId);
     }
 
     /** GET /api/parkings/{id}/zones : zones du parking avec leurs places libres. */
