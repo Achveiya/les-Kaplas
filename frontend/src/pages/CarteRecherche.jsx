@@ -32,6 +32,10 @@ const RAYON_CADRAGE_BUREAU = 220;
 const METRES_PAR_PIXEL_MIN = 2;
 /** Au-delà de cette distance des parkings, la position du conducteur n'entre pas dans le cadrage initial. */
 const DISTANCE_CADRAGE_CONDUCTEUR_M = 3000;
+/** Vitesse de marche moyenne, pour estimer le temps à pied jusqu'au parking. */
+const VITESSE_MARCHE_M_PAR_MIN = 80;
+/** Au-delà, on n'affiche que la distance : personne ne fait une heure de marche vers un parking. */
+const TEMPS_MARCHE_MAX_MIN = 60;
 const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 4;
 const CLE_FAVORIS = "parkandsee.favoris";
@@ -388,6 +392,7 @@ function Carte({
 function FicheParking({ parking, active, onSelection, favori, onFavori, flottante }) {
   const couleur = disponibiliteColor(parking.nbPlacesLibres, parking.nbPlaces);
   const ratioPct = parking.nbPlaces ? Math.round((parking.nbPlacesLibres / parking.nbPlaces) * 100) : 0;
+  const tempsMarche = parking.distanceMetres != null ? formatTempsMarche(parking.distanceMetres) : null;
 
   return (
     <div
@@ -404,10 +409,19 @@ function FicheParking({ parking, active, onSelection, favori, onFavori, flottant
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 16, fontWeight: 700, color: theme.ink }}>{parking.nom}</div>
-          <div style={{ fontSize: 12.5, color: theme.muted, marginTop: 3 }}>
-            {parking.adresse}
-            {parking.distanceMetres != null ? ` · ${formatDistance(parking.distanceMetres)}` : ""}
-          </div>
+          <div style={{ fontSize: 12.5, color: theme.muted, marginTop: 3 }}>{parking.adresse}</div>
+          {parking.distanceMetres != null && (
+            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12.5, color: theme.muted, marginTop: 6 }}>
+              {tempsMarche && (
+                <>
+                  <WalkIcon />
+                  <span style={{ color: theme.ink, fontWeight: 600 }}>{tempsMarche}</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span>{formatDistance(parking.distanceMetres)}</span>
+            </div>
+          )}
         </div>
         <button
           onClick={(e) => {
@@ -653,6 +667,17 @@ function LocateIcon() {
   );
 }
 
+function WalkIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={theme.ink} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="13" cy="4" r="1.6" fill={theme.ink} />
+      <path d="M10 21l2-6-2.5-2.5 1-5 3.5 3.5 3 1" />
+      <path d="M10.5 7.5L7 9.5v3" />
+      <path d="M13 15.5l2 5.5" />
+    </svg>
+  );
+}
+
 function StarIcon({ rempli }) {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"
@@ -773,6 +798,13 @@ function cadrage(parkings, position, rayon) {
 
 function formatDistance(metres) {
   return metres < 1000 ? `${metres} m` : `${(metres / 1000).toFixed(1).replace(".", ",")} km`;
+}
+
+/** Temps de marche estimé, ou null si le trajet est trop long pour être fait à pied. */
+function formatTempsMarche(metres) {
+  const minutes = Math.round(metres / VITESSE_MARCHE_M_PAR_MIN);
+  if (minutes > TEMPS_MARCHE_MAX_MIN) return null;
+  return minutes < 1 ? "< 1 min à pied" : `${minutes} min à pied`;
 }
 
 function lireFavoris() {
