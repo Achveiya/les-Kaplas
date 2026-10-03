@@ -18,8 +18,8 @@ Maquette complète (11 écrans, parcours cliquable) : le lien n'est pas conserv�
 | `Connexion.jsx` | US16 | Achveiya Appudurai | ❌ à faire |
 | `Paiement.jsx` | US2 | Léo Wimart | ❌ à faire |
 | `Confirmation.jsx` | US2 | Léo Wimart | ❌ à faire |
-| `StationnementActif.jsx` | US4 | Guillaume Derville | ❌ à faire |
-| `Prolongation.jsx` | US17 | Guillaume Derville | ❌ à faire |
+| `StationnementActif.jsx` | US4 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé |
+| `Prolongation.jsx` | US4 / US17 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé (paiement du complément simulé) |
 | `ControleVerification.jsx` | US10 | Achveiya Appudurai | ❌ à faire |
 | `ControleResultat.jsx` | US10 | Achveiya Appudurai | ❌ à faire |
 | `PlanParking.jsx` | US6 | Daniel Murugarajah | ❌ à faire |

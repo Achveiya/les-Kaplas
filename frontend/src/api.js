@@ -40,6 +40,35 @@ const MOCK_PLACES = {
   ],
 };
 
+// Stationnement de démonstration (celui du jeu de données de test du backend) : il se termine
+// 12 minutes après le chargement de la page, pour que l'alerte d'expiration (US4) soit visible.
+const MOCK_STATIONNEMENT = {
+  id: 1,
+  statut: "EN_COURS",
+  debut: dateLocaleIso(Date.now() - 48 * 60_000),
+  finPrevue: dateLocaleIso(Date.now() + 12 * 60_000),
+  place: "A06",
+  zone: "A",
+  niveau: 0,
+  parkingId: 2,
+  parking: "Parking Hôtel de Ville",
+  tarifHoraire: 1.8,
+  immatriculation: "AB-123-CD",
+};
+
+/** Date au format renvoyé par le backend : heure locale, sans fuseau (ex. "2026-10-03T18:45:00"). */
+function dateLocaleIso(ms) {
+  const d = new Date(ms);
+  const deux = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}T${deux(d.getHours())}:${deux(d.getMinutes())}:${deux(d.getSeconds())}`;
+}
+
+/** Le stationnement de démonstration, avec le statut "expiré" si sa fin prévue est dépassée (comme le backend). */
+function stationnementDemo() {
+  const expire = MOCK_STATIONNEMENT.statut === "EN_COURS" && new Date(MOCK_STATIONNEMENT.finPrevue) <= new Date();
+  return { ...MOCK_STATIONNEMENT, statut: expire ? "EXPIRE" : MOCK_STATIONNEMENT.statut };
+}
+
 // Mode démo : vrai quand la dernière réponse vient des données de secours (backend injoignable).
 // Les écrans l'affichent avec <BandeauDemo /> (src/components/BandeauDemo.jsx).
 let modeDemo = false;
@@ -61,8 +90,8 @@ export function abonnerModeDemo(abonne) {
   return () => abonnesModeDemo.delete(abonne);
 }
 
-async function getJson(path) {
-  const res = await fetch(`${API_BASE_URL}${path}`);
+async function getJson(path, options) {
+  const res = await fetch(`${API_BASE_URL}${path}`, options);
   if (res.status >= 400 && res.status < 500) {
     // Le backend a répondu (ex. 404 parking inconnu) : c'est une vraie erreur, pas une panne.
     const erreur = new Error(`Erreur API ${res.status} sur ${path}`);
@@ -127,5 +156,36 @@ export async function fetchPlaces(zoneId, statut) {
     return await getJson(`/api/zones/${zoneId}/places${query}`);
   } catch (err) {
     return secours(err, `/api/zones/${zoneId}/places`, MOCK_PLACES[zoneId] ?? MOCK_PLACES[1]);
+  }
+}
+
+/** US4 - GET /api/stationnements/{id} : place, véhicule, début, fin prévue et statut (EN_COURS / EXPIRE / TERMINE). */
+export async function fetchStationnement(stationnementId) {
+  try {
+    return await getJson(`/api/stationnements/${stationnementId}`);
+  } catch (err) {
+    return secours(err, `/api/stationnements/${stationnementId}`, stationnementDemo());
+  }
+}
+
+/**
+ * US4 / US17 - PATCH /api/stationnements/{id}/prolonger { minutes } : repousse la fin prévue.
+ * Le backend répond 409 si le stationnement est expiré ou terminé (l'erreur est alors propagée).
+ */
+export async function prolongerStationnement(stationnementId, minutes) {
+  const path = `/api/stationnements/${stationnementId}/prolonger`;
+  try {
+    return await getJson(path, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ minutes }),
+    });
+  } catch (err) {
+    if (err.reponseBackend) throw err;
+    // Sans backend, la prolongation n'est gardée que le temps de la session, sur le stationnement de démonstration.
+    if (stationnementDemo().statut === "EN_COURS") {
+      MOCK_STATIONNEMENT.finPrevue = dateLocaleIso(new Date(MOCK_STATIONNEMENT.finPrevue).getTime() + minutes * 60_000);
+    }
+    return secours(err, path, stationnementDemo());
   }
 }
