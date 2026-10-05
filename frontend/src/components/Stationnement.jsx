@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { theme } from "../theme";
 
 /**
- * Éléments communs aux écrans de suivi du stationnement (US4) et de prolongation (US17) :
+ * Éléments communs aux écrans de paiement (US2), de suivi du stationnement (US4) et de prolongation (US17) :
  * mise en page, en-tête, styles et formats d'heure / de prix.
  */
 
@@ -28,12 +28,15 @@ export function formatEuros(montant) {
   return formatEurosFr.format(montant);
 }
 
-/** Colonne centrée, avec la place de la barre d'action fixée en bas sur téléphone. */
-export function EcranStationnement({ children }) {
+/**
+ * Colonne centrée, avec la place de la barre d'action fixée en bas sur téléphone.
+ * `large` : sur ordinateur, la page s'élargit pour un contenu sur deux colonnes (écran de paiement).
+ */
+export function EcranStationnement({ children, large }) {
   return (
     <div className="sta-fond">
       <style>{STYLES_STATIONNEMENT}</style>
-      <div className="sta-page">{children}</div>
+      <div className={large ? "sta-page sta-page--large" : "sta-page"}>{children}</div>
     </div>
   );
 }
@@ -84,6 +87,8 @@ const STYLES_STATIONNEMENT = `
   .sta-ligne { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13.5px; color: ${theme.muted}; }
   .sta-ligne strong { font-size: 14.5px; font-weight: 700; color: ${theme.ink}; text-align: right; }
   .sta-ligne + .sta-ligne { padding-top: 12px; border-top: 1px solid ${theme.border}; }
+  /* Liste de lignes regroupées dans un même bloc (récapitulatif, reçu). */
+  .sta-lignes { display: flex; flex-direction: column; gap: 12px; }
 
   .sta-bouton {
     display: block; width: 100%; box-sizing: border-box; cursor: pointer; text-align: center;
@@ -100,7 +105,7 @@ const STYLES_STATIONNEMENT = `
   .sta-bouton:focus-visible, .sta-retour:focus-visible, .sta-choix:focus-visible { outline: 3px solid ${theme.ink}; outline-offset: 2px; }
 
   .sta-barre {
-    position: fixed; left: 0; right: 0; bottom: 0;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
     padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
     background: ${theme.surface}; border-top: 1px solid ${theme.border};
     box-shadow: 0 -8px 24px rgba(18, 21, 28, 0.08);
@@ -116,6 +121,7 @@ const STYLES_STATIONNEMENT = `
   /* Ordinateur : la colonne est présentée comme une fiche centrée, le bouton suit le contenu. */
   @media (min-width: 900px) {
     .sta-page { padding: 40px 16px 48px; gap: 16px; }
+    .sta-page--large { max-width: 1296px; padding-left: 32px; padding-right: 32px; }
     .sta-entete h1 { font-size: 22px; }
     .sta-barre { position: static; padding: 0; background: none; border: none; box-shadow: none; }
     .sta-barre-contenu { max-width: none; }
