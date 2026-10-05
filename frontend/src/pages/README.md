@@ -22,6 +22,6 @@ Maquette complète (11 écrans, parcours cliquable) : le lien n'est pas conserv�
 | `Prolongation.jsx` | US4 / US17 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé (paiement du complément simulé) |
 | `ControleVerification.jsx` | US10 | Achveiya Appudurai | ❌ à faire |
 | `ControleResultat.jsx` | US10 | Achveiya Appudurai | ❌ à faire |
-| `PlanParking.jsx` | US6 | Daniel Murugarajah | ❌ à faire |
+| `PlanParking.jsx` | US1 / US6 | Mélissa Tefit (plan et sélection) / Daniel Murugarajah (US6), concept d'Achveiya Appudurai | ✅ plan codé (itinéraire vers la place : à faire) |
 
 **Règle simple pour éviter les conflits Git :** chacun travaille sur sa propre branche (`feat/usX-nom-de-la-tache`, comme prévu dans le README du dépôt) et ne modifie que son propre fichier tant que ce n'est pas mergé. Si deux fichiers doivent se parler (ex. `Paiement.jsx` a besoin de `stationnementId`), on en discute au Daily plutôt que de modifier le fichier d'un(e) autre directement.

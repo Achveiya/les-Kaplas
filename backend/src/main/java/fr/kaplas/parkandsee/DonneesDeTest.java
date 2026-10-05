@@ -81,11 +81,11 @@ public class DonneesDeTest implements CommandLineRunner {
         Zone descartesA = zoneRepository.save(new Zone(descartes, "A", "Niveau 0 - Zone A", 0));
         Zone descartesB = zoneRepository.save(new Zone(descartes, "B", "Niveau -1 - Zone B", -1));
 
-        creerPlaces(gareA, 10, 2.10);
-        creerPlaces(gareB, 8, 1.90);
-        Place occupee = creerPlaces(mairieA, 6, null);
-        creerPlaces(descartesA, 7, null);
-        creerPlaces(descartesB, 7, 2.00);
+        creerPlaces(gareA, 20, 2.10);
+        creerPlaces(gareB, 15, 1.90);
+        Place occupee = creerPlaces(mairieA, 16, null);
+        creerPlaces(descartesA, 15, null);
+        creerPlaces(descartesB, 10, 2.00);
 
         Utilisateur conducteur = new Utilisateur("Martin", "Camille", "camille.martin@example.com",
                 "{noop}a-remplacer-par-US16", Role.CONDUCTEUR);

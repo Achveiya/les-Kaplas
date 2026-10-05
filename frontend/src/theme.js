@@ -26,6 +26,17 @@ export const theme = {
   stat: "#F7F9FA",
   successText: "#16803D",
   star: "#F5B301",
+  // Plan du parking : palette du prototype d'Achveiya (fond sombre, vert = libre, rouge = occupée),
+  // avec des teintes assez foncées pour que le numéro blanc reste lisible (contraste AA).
+  // La place sélectionnée est d'un vert plus foncé.
+  planFond: "#3A3A3A",
+  planRoute: "#1E1E1E",
+  planBouton: "#444444",
+  planLibre: "#2E7D32",
+  planSelection: "#1B5E20",
+  planOccupee: "#C62828",
+  planEntree: "#5FD37A",
+  planSortie: "#FF7A7A",
   // Bandeau d'avertissement (même orange que l'alerte d'expiration de la maquette US4)
   warningBg: "#FEF3E2",
   warningBorder: "#F8D9A8",

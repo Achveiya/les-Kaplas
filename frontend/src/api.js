@@ -8,36 +8,51 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 // Un bandeau le signale alors à l'écran.
 // Reprend le jeu de données de test du backend (DonneesDeTest.java).
 const MOCK_PARKINGS = [
-  { id: 1, nom: "Parking Gare Centrale", adresse: "1 place de la Gare, Noisy-le-Grand", latitude: 48.8407, longitude: 2.5528, tarifHoraire: 2.4, nbPlaces: 18, nbPlacesLibres: 13, distanceMetres: 180 },
-  { id: 2, nom: "Parking Hôtel de Ville", adresse: "12 rue de la Mairie, Noisy-le-Grand", latitude: 48.8487, longitude: 2.5523, tarifHoraire: 1.8, nbPlaces: 6, nbPlacesLibres: 4, distanceMetres: 640 },
-  { id: 3, nom: "Parking Cité Descartes", adresse: "2 boulevard Blaise Pascal, Noisy-le-Grand", latitude: 48.8393, longitude: 2.5837, tarifHoraire: 2.0, nbPlaces: 14, nbPlacesLibres: 10, distanceMetres: 2300 },
+  { id: 1, nom: "Parking Gare Centrale", adresse: "1 place de la Gare, Noisy-le-Grand", latitude: 48.8407, longitude: 2.5528, tarifHoraire: 2.4, nbPlaces: 35, nbPlacesLibres: 24, distanceMetres: 180 },
+  { id: 2, nom: "Parking Hôtel de Ville", adresse: "12 rue de la Mairie, Noisy-le-Grand", latitude: 48.8487, longitude: 2.5523, tarifHoraire: 1.8, nbPlaces: 16, nbPlacesLibres: 11, distanceMetres: 640 },
+  { id: 3, nom: "Parking Cité Descartes", adresse: "2 boulevard Blaise Pascal, Noisy-le-Grand", latitude: 48.8393, longitude: 2.5837, tarifHoraire: 2.0, nbPlaces: 25, nbPlacesLibres: 17, distanceMetres: 2300 },
 ];
 
 const MOCK_ZONES = {
   1: [
-    { id: 1, code: "A", nom: "Niveau 0 - Zone A", niveau: 0, nbPlaces: 10, nbPlacesLibres: 7 },
-    { id: 2, code: "B", nom: "Niveau -1 - Zone B", niveau: -1, nbPlaces: 8, nbPlacesLibres: 6 },
+    { id: 1, code: "A", nom: "Niveau 0 - Zone A", niveau: 0, nbPlaces: 20, nbPlacesLibres: 14 },
+    { id: 2, code: "B", nom: "Niveau -1 - Zone B", niveau: -1, nbPlaces: 15, nbPlacesLibres: 10 },
   ],
-  2: [{ id: 3, code: "A", nom: "Niveau 0 - Zone A", niveau: 0, nbPlaces: 6, nbPlacesLibres: 4 }],
+  2: [{ id: 3, code: "A", nom: "Niveau 0 - Zone A", niveau: 0, nbPlaces: 16, nbPlacesLibres: 11 }],
   3: [
-    { id: 4, code: "A", nom: "Niveau 0 - Zone A", niveau: 0, nbPlaces: 7, nbPlacesLibres: 5 },
-    { id: 5, code: "B", nom: "Niveau -1 - Zone B", niveau: -1, nbPlaces: 7, nbPlacesLibres: 5 },
+    { id: 4, code: "A", nom: "Niveau 0 - Zone A", niveau: 0, nbPlaces: 15, nbPlacesLibres: 10 },
+    { id: 5, code: "B", nom: "Niveau -1 - Zone B", niveau: -1, nbPlaces: 10, nbPlacesLibres: 7 },
   ],
 };
 
+/**
+ * Places d'une zone, générées comme dans DonneesDeTest.creerPlaces : la première PMR, la deuxième
+ * électrique, une sur trois occupée, cinq par rangée.
+ */
+function placesDemo(premierId, code, nombre, hauteurMax) {
+  return Array.from({ length: nombre }, (_, index) => {
+    const i = index + 1;
+    const type = i === 1 ? "PMR" : i === 2 ? "ELECTRIQUE" : "STANDARD";
+    return {
+      id: premierId + index,
+      numero: `${code}${String(i).padStart(2, "0")}`,
+      type,
+      statut: i % 3 === 0 ? "OCCUPEE" : "LIBRE",
+      longueur: 5.0,
+      largeur: type === "PMR" ? 3.3 : 2.5,
+      hauteurMax,
+      positionX: (index % 5) * 30,
+      positionY: Math.floor(index / 5) * 60,
+    };
+  });
+}
+
 const MOCK_PLACES = {
-  1: [
-    { id: 1, numero: "A01", type: "PMR", statut: "OCCUPEE", longueur: 5.0, largeur: 3.3, hauteurMax: 2.1, positionX: 0, positionY: 0 },
-    { id: 2, numero: "A02", type: "ELECTRIQUE", statut: "LIBRE", longueur: 5.0, largeur: 2.5, hauteurMax: 2.1, positionX: 30, positionY: 0 },
-    { id: 3, numero: "A03", type: "STANDARD", statut: "LIBRE", longueur: 5.0, largeur: 2.5, hauteurMax: 2.1, positionX: 60, positionY: 0 },
-    { id: 4, numero: "A04", type: "STANDARD", statut: "LIBRE", longueur: 5.0, largeur: 2.5, hauteurMax: 2.1, positionX: 90, positionY: 0 },
-    { id: 5, numero: "A05", type: "STANDARD", statut: "OCCUPEE", longueur: 5.0, largeur: 2.5, hauteurMax: 2.1, positionX: 120, positionY: 0 },
-    { id: 6, numero: "A06", type: "STANDARD", statut: "LIBRE", longueur: 5.0, largeur: 2.5, hauteurMax: 2.1, positionX: 0, positionY: 60 },
-    { id: 7, numero: "A07", type: "STANDARD", statut: "LIBRE", longueur: 5.0, largeur: 2.5, hauteurMax: 2.1, positionX: 30, positionY: 60 },
-    { id: 8, numero: "A08", type: "STANDARD", statut: "OCCUPEE", longueur: 5.0, largeur: 2.5, hauteurMax: 2.1, positionX: 60, positionY: 60 },
-    { id: 9, numero: "A09", type: "STANDARD", statut: "LIBRE", longueur: 5.0, largeur: 2.5, hauteurMax: 2.1, positionX: 90, positionY: 60 },
-    { id: 10, numero: "A10", type: "STANDARD", statut: "LIBRE", longueur: 5.0, largeur: 2.5, hauteurMax: 2.1, positionX: 120, positionY: 60 },
-  ],
+  1: placesDemo(1, "A", 20, 2.1),
+  2: placesDemo(21, "B", 15, 1.9),
+  3: placesDemo(36, "A", 16, null),
+  4: placesDemo(52, "A", 15, null),
+  5: placesDemo(67, "B", 10, 2.0),
 };
 
 // Stationnement de démonstration (celui du jeu de données de test du backend) : il se termine
@@ -47,7 +62,7 @@ const MOCK_STATIONNEMENT = {
   statut: "EN_COURS",
   debut: dateLocaleIso(Date.now() - 48 * 60_000),
   finPrevue: dateLocaleIso(Date.now() + 12 * 60_000),
-  place: "A06",
+  place: "A15",
   zone: "A",
   niveau: 0,
   parkingId: 2,
@@ -155,7 +170,7 @@ export async function fetchPlaces(zoneId, statut) {
     const query = statut ? `?statut=${statut}` : "";
     return await getJson(`/api/zones/${zoneId}/places${query}`);
   } catch (err) {
-    return secours(err, `/api/zones/${zoneId}/places`, MOCK_PLACES[zoneId] ?? MOCK_PLACES[1]);
+    return secours(err, `/api/zones/${zoneId}/places`, MOCK_PLACES[zoneId] ?? []);
   }
 }
 
