@@ -1,6 +1,7 @@
 package fr.kaplas.parkandsee.service;
 
 import fr.kaplas.parkandsee.domain.Parking;
+import fr.kaplas.parkandsee.domain.Place;
 import fr.kaplas.parkandsee.domain.StatutPlace;
 import fr.kaplas.parkandsee.domain.TypePlace;
 import fr.kaplas.parkandsee.domain.Zone;
@@ -10,6 +11,7 @@ import fr.kaplas.parkandsee.repository.PlaceRepository;
 import fr.kaplas.parkandsee.repository.ZoneRepository;
 import fr.kaplas.parkandsee.web.dto.DisponibiliteParkingDto;
 import fr.kaplas.parkandsee.web.dto.DisponibiliteZoneDto;
+import fr.kaplas.parkandsee.web.dto.PlaceDetailDto;
 import fr.kaplas.parkandsee.web.dto.PlaceDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -93,6 +95,17 @@ public class DisponibiliteService {
                 ? placeRepository.findByZoneIdOrderByNumeroAsc(zoneId)
                 : placeRepository.findByZoneIdAndStatutOrderByNumeroAsc(zoneId, statut);
         return places.stream().map(PlaceDto::depuis).toList();
+    }
+
+    /** Une place avec sa zone, son parking et le tarif appliqué (récapitulatif avant paiement, US2). */
+    public PlaceDetailDto trouverPlace(Long placeId) {
+        Place place = placeRepository.findById(placeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Place introuvable : " + placeId));
+        Zone zone = place.getZone();
+        Parking parking = zone.getParking();
+        return new PlaceDetailDto(place.getId(), place.getNumero(), place.getType(), place.getStatut(),
+                zone.getCode(), zone.getNiveau(), parking.getId(), parking.getNom(), parking.getAdresse(),
+                parking.getTarifHoraire());
     }
 
     private static Map<Long, CompteurPlaces> indexer(List<CompteurPlaces> compteurs) {

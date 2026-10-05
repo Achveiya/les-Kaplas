@@ -1,0 +1,278 @@
+package fr.kaplas.parkandsee.web;
+
+import fr.kaplas.parkandsee.domain.Paiement;
+import fr.kaplas.parkandsee.domain.Parking;
+import fr.kaplas.parkandsee.domain.Place;
+import fr.kaplas.parkandsee.domain.Role;
+import fr.kaplas.parkandsee.domain.Stationnement;
+import fr.kaplas.parkandsee.domain.StatutPaiement;
+import fr.kaplas.parkandsee.domain.StatutPlace;
+import fr.kaplas.parkandsee.domain.StatutStationnement;
+import fr.kaplas.parkandsee.domain.TypePlace;
+import fr.kaplas.parkandsee.domain.TypeVehicule;
+import fr.kaplas.parkandsee.domain.Utilisateur;
+import fr.kaplas.parkandsee.domain.Vehicule;
+import fr.kaplas.parkandsee.domain.Zone;
+import fr.kaplas.parkandsee.repository.PaiementRepository;
+import fr.kaplas.parkandsee.repository.ParkingRepository;
+import fr.kaplas.parkandsee.repository.PlaceRepository;
+import fr.kaplas.parkandsee.repository.StationnementRepository;
+import fr.kaplas.parkandsee.repository.UtilisateurRepository;
+import fr.kaplas.parkandsee.repository.VehiculeRepository;
+import fr.kaplas.parkandsee.repository.ZoneRepository;
+import fr.kaplas.parkandsee.service.PaiementService;
+import fr.kaplas.parkandsee.service.SimulateurPaiement;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Chaque test est annulé à la fin (@Transactional) : il ne laisse aucune donnée aux autres classes de test. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+@ExtendWith(OutputCaptureExtension.class)
+class PaiementControllerTest {
+
+    /** Les cartes de test, saisies avec des espaces comme sur l'écran de paiement. */
+    private static final String CARTE_ACCEPTEE = "4242 4242 4242 4242";
+    private static final String CARTE_REFUSEE = "4000 0000 0000 0002";
+    private static final String CARTE_ERREUR_TECHNIQUE = "4000 0000 0000 0119";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ParkingRepository parkingRepository;
+
+    @Autowired
+    private ZoneRepository zoneRepository;
+
+    @Autowired
+    private PlaceRepository placeRepository;
+
+    @Autowired
+    private UtilisateurRepository utilisateurRepository;
+
+    @Autowired
+    private VehiculeRepository vehiculeRepository;
+
+    @Autowired
+    private StationnementRepository stationnementRepository;
+
+    @Autowired
+    private PaiementRepository paiementRepository;
+
+    private Place placeLibre;
+    private Place placeOccupee;
+
+    @BeforeEach
+    void preparerDonnees() {
+        Parking parking = parkingRepository.save(
+                new Parking("Parking Paiement", "1 rue P", 48.84, 2.55, new BigDecimal("2.40")));
+        Zone zone = zoneRepository.save(new Zone(parking, "A", "Zone A", 0));
+        placeLibre = placeRepository.save(new Place(zone, "A04", TypePlace.STANDARD, 5.0, 2.5, null));
+        placeOccupee = new Place(zone, "A05", TypePlace.STANDARD, 5.0, 2.5, null);
+        placeOccupee.setStatut(StatutPlace.OCCUPEE);
+        placeRepository.save(placeOccupee);
+
+        Utilisateur conducteur = utilisateurRepository.save(
+                new Utilisateur("Test", "Paiement", "paiement.test@example.com", "{noop}x", Role.CONDUCTEUR));
+        vehiculeRepository.save(new Vehicule(PaiementService.IMMATRICULATION_TEST, TypeVehicule.VOITURE, conducteur));
+    }
+
+    @Test
+    void accepteLePaiementEtDemarreLeStationnement() throws Exception {
+        // 2,40 EUR / h pendant 1 h 30 : le serveur doit trouver 3,60 EUR, quel que soit le montant envoyé.
+        payer(placeLibre.getId(), 90, "CB", CARTE_ACCEPTEE, "\"montant\": 0.01")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.statut").value("VALIDE"))
+                .andExpect(jsonPath("$.montant").value(3.60))
+                .andExpect(jsonPath("$.moyen").value("CB"))
+                .andExpect(jsonPath("$.referenceTransaction").value(startsWith("SIMU-")))
+                .andExpect(jsonPath("$.place").value("A04"))
+                .andExpect(jsonPath("$.parking").value("Parking Paiement"))
+                .andExpect(jsonPath("$.immatriculation").value(PaiementService.IMMATRICULATION_TEST))
+                .andExpect(jsonPath("$.stationnementId").isNumber())
+                .andExpect(jsonPath("$.finPrevue").exists());
+
+        List<Paiement> paiements = paiementRepository.findAll();
+        assertThat(paiements).hasSize(1);
+        Paiement paiement = paiements.get(0);
+        assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.VALIDE);
+        assertThat(paiement.getMontant()).isEqualByComparingTo("3.60");
+
+        Stationnement stationnement = paiement.getStationnement();
+        assertThat(stationnement.getStatut()).isEqualTo(StatutStationnement.EN_COURS);
+        assertThat(stationnement.getPlace().getId()).isEqualTo(placeLibre.getId());
+        assertThat(Duration.between(stationnement.getDebut(), stationnement.getFinPrevue())).isEqualTo(Duration.ofMinutes(90));
+        assertThat(placeRepository.findById(placeLibre.getId()).orElseThrow().getStatut()).isEqualTo(StatutPlace.OCCUPEE);
+    }
+
+    @Test
+    void accepteApplePaySansNumeroDeCarte() throws Exception {
+        mockMvc.perform(post("/api/paiements").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"placeId\": " + placeLibre.getId() + ", \"dureeMinutes\": 60, \"moyen\": \"APPLE_PAY\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.montant").value(2.40))
+                .andExpect(jsonPath("$.moyen").value("APPLE_PAY"));
+    }
+
+    @Test
+    void refuseLaCarteInvalideAvecUnMotifSansRienEnregistrer() throws Exception {
+        payer(placeLibre.getId(), 60, "CB", CARTE_REFUSEE)
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.code").value("PAIEMENT_REFUSE"))
+                .andExpect(jsonPath("$.message").value("La carte a été refusée par la banque."));
+
+        verifierQueRienNEstEnregistre();
+    }
+
+    @Test
+    void refuseUneCarteQuiNEstPasUneCarteDeTest() throws Exception {
+        payer(placeLibre.getId(), 60, "CB", "5555 5555 5555 4444")
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.code").value("PAIEMENT_REFUSE"));
+        payer(placeLibre.getId(), 60, "CB", "abcd")
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.message").value("Le numéro de carte n'est pas valide."));
+        mockMvc.perform(post("/api/paiements").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"placeId\": " + placeLibre.getId() + ", \"dureeMinutes\": 60, \"moyen\": \"CB\"}"))
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.message").value("Le numéro de carte est manquant."));
+
+        verifierQueRienNEstEnregistre();
+    }
+
+    @Test
+    void signaleUneErreurTechniqueSansRienEnregistrer() throws Exception {
+        payer(placeLibre.getId(), 60, "CB", CARTE_ERREUR_TECHNIQUE)
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("ERREUR_TECHNIQUE"))
+                .andExpect(jsonPath("$.message").value(containsString("Aucun montant n'a été débité")));
+
+        verifierQueRienNEstEnregistre();
+    }
+
+    @Test
+    void refuseUnePlaceDejaPrise() throws Exception {
+        payer(placeOccupee.getId(), 60, "CB", CARTE_ACCEPTEE).andExpect(status().isConflict());
+
+        // Deux paiements de suite pour la même place : le second arrive trop tard.
+        payer(placeLibre.getId(), 60, "CB", CARTE_ACCEPTEE).andExpect(status().isCreated());
+        payer(placeLibre.getId(), 60, "CB", CARTE_ACCEPTEE).andExpect(status().isConflict());
+        assertThat(paiementRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void renvoie404PourUnePlaceInconnueEt400PourUneRequeteInvalide() throws Exception {
+        payer(999_999L, 60, "CB", CARTE_ACCEPTEE).andExpect(status().isNotFound());
+        payer(placeLibre.getId(), 0, "CB", CARTE_ACCEPTEE).andExpect(status().isBadRequest());
+        payer(placeLibre.getId(), 24 * 60 + 1, "CB", CARTE_ACCEPTEE).andExpect(status().isBadRequest());
+        payer(placeLibre.getId(), 60, "CHEQUE", CARTE_ACCEPTEE).andExpect(status().isBadRequest());
+
+        verifierQueRienNEstEnregistre();
+    }
+
+    @Test
+    void renvoieLeRecuDUnPaiement() throws Exception {
+        payer(placeLibre.getId(), 120, "CB", CARTE_ACCEPTEE).andExpect(status().isCreated());
+        Long paiementId = paiementRepository.findAll().get(0).getId();
+
+        mockMvc.perform(get("/api/paiements/{id}", paiementId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(paiementId))
+                .andExpect(jsonPath("$.montant").value(4.80))
+                .andExpect(jsonPath("$.statut").value("VALIDE"))
+                .andExpect(jsonPath("$.place").value("A04"))
+                .andExpect(jsonPath("$.zone").value("A"))
+                .andExpect(jsonPath("$.tarifHoraire").value(2.40))
+                .andExpect(jsonPath("$.debut").exists())
+                .andExpect(jsonPath("$.finPrevue").exists());
+
+        mockMvc.perform(get("/api/paiements/{id}", 999_999)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void neRenvoieNiNeJournaliseJamaisLeNumeroDeCarte(CapturedOutput sortie) throws Exception {
+        for (String carte : new String[] {CARTE_ACCEPTEE, CARTE_REFUSEE, CARTE_ERREUR_TECHNIQUE, "5555 5555 5555 4444"}) {
+            String chiffres = carte.replace(" ", "");
+            payer(placeLibre.getId(), 60, "CB", carte)
+                    .andExpect(content().string(not(containsString(carte))))
+                    .andExpect(content().string(not(containsString(chiffres))));
+            assertThat(sortie.getAll()).doesNotContain(carte).doesNotContain(chiffres);
+        }
+        // Requête invalide (durée hors bornes) : le numéro de carte n'est pas recopié non plus.
+        payer(placeOccupee.getId(), 0, "CB", "4111 1111 1111 1111")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(not(containsString("4111 1111"))))
+                .andExpect(content().string(not(containsString("41111111"))));
+        assertThat(sortie.getAll()).doesNotContain("4111 1111 1111 1111").doesNotContain("4111111111111111");
+
+        Long paiementId = paiementRepository.findAll().get(0).getId();
+        mockMvc.perform(get("/api/paiements/{id}", paiementId))
+                .andExpect(content().string(not(containsString(CARTE_ACCEPTEE))))
+                .andExpect(content().string(not(containsString(SimulateurPaiement.CARTE_ACCEPTEE))));
+    }
+
+    @Test
+    void renvoieUnePlaceAvecSonParkingEtSonTarif() throws Exception {
+        mockMvc.perform(get("/api/places/{id}", placeLibre.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(placeLibre.getId()))
+                .andExpect(jsonPath("$.numero").value("A04"))
+                .andExpect(jsonPath("$.type").value("STANDARD"))
+                .andExpect(jsonPath("$.statut").value("LIBRE"))
+                .andExpect(jsonPath("$.zone").value("A"))
+                .andExpect(jsonPath("$.niveau").value(0))
+                .andExpect(jsonPath("$.parking").value("Parking Paiement"))
+                .andExpect(jsonPath("$.adresse").value("1 rue P"))
+                .andExpect(jsonPath("$.tarifHoraire").value(2.40));
+
+        mockMvc.perform(get("/api/places/{id}", placeOccupee.getId()))
+                .andExpect(jsonPath("$.statut").value("OCCUPEE"));
+        mockMvc.perform(get("/api/places/{id}", 999_999)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void lesCartesDeTestSontCellesAnnonceesALEcran() {
+        assertThat(CARTE_ACCEPTEE.replace(" ", "")).isEqualTo(SimulateurPaiement.CARTE_ACCEPTEE);
+        assertThat(CARTE_REFUSEE.replace(" ", "")).isEqualTo(SimulateurPaiement.CARTE_REFUSEE);
+        assertThat(CARTE_ERREUR_TECHNIQUE.replace(" ", "")).isEqualTo(SimulateurPaiement.CARTE_ERREUR_TECHNIQUE);
+    }
+
+    private ResultActions payer(Long placeId, int dureeMinutes, String moyen, String numeroCarte, String... champsEnPlus)
+            throws Exception {
+        String corps = "{\"placeId\": " + placeId + ", \"dureeMinutes\": " + dureeMinutes + ", \"moyen\": \"" + moyen
+                + "\", \"numeroCarte\": \"" + numeroCarte + "\"" + (champsEnPlus.length > 0 ? ", " + champsEnPlus[0] : "") + "}";
+        return mockMvc.perform(post("/api/paiements").contentType(MediaType.APPLICATION_JSON).content(corps));
+    }
+
+    private void verifierQueRienNEstEnregistre() {
+        assertThat(paiementRepository.count()).isZero();
+        assertThat(stationnementRepository.count()).isZero();
+        assertThat(placeRepository.findById(placeLibre.getId()).orElseThrow().getStatut()).isEqualTo(StatutPlace.LIBRE);
+    }
+}
