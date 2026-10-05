@@ -1,42 +1,185 @@
 /**
- * Écran : Confirmation de paiement + reçu
- * User Story : US2 – Payer le stationnement (sous-tâche "Écran de confirmation + reçu")
- * Responsable : Léo Wimart
- * Sprint : 1 — Statut : ❌ à faire (maquette de référence fournie, pas de code)
+ * Écran : Paiement validé + reçu
+ * User Story : US2 – Payer le stationnement depuis l'application (écran de confirmation et reçu)
+ * Responsable : Mélissa Tefit (repris de Léo Wimart)
  *
- * Objectif
- * --------
- * Confirmer visuellement que le paiement a réussi, avec le montant et
- * l'heure de fin, et un reçu consultable.
+ * Maquette de référence : artboard "6. Confirmation (US2)"
  *
- * Maquette de référence
- * -----------------------
- * Artboard "6. Confirmation (US2)"
+ * Le paiement est une SIMULATION : aucun prestataire n'est appelé et rien n'est débité.
  *
- * API à utiliser
- * ---------------
- * GET /api/paiements/{id} -> { montant, statut, stationnement: { finPrevue, place } }
+ * Affiché après un paiement accepté (/confirmation?paiementId=7). Récupère le paiement et le stationnement
+ * qu'il a créé (GET /api/paiements/{id}) : montant, heure de fin, et le reçu consultable dans l'application.
+ * Le reçu ne contient jamais le numéro de carte : l'API ne le renvoie pas et le serveur ne le conserve pas.
  *
- * Critères d'acceptation
- * -----------------------
- * - Confirmation visuelle claire (icône succès) avec montant et heure de fin
- * - Bouton "Voir le reçu" (PDF ou écran détaillé)
- * - Bouton "Voir mon stationnement" -> navigue vers StationnementActif.jsx
- *
- * Prompt IA prêt à l'emploi
- * ---------------------------
- * "Crée un composant React qui reçoit un paiementId en paramètre de route,
- * appelle GET /api/paiements/:id, affiche une icône de succès, le montant
- * payé, l'heure de fin du stationnement, et deux boutons : 'Voir le reçu'
- * et 'Voir mon stationnement' (navigue vers /stationnement-actif)."
+ * "Voir mon stationnement" mène au suivi du stationnement en cours (StationnementActif.jsx).
  */
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { fetchPaiement } from "../api";
+import BandeauDemo from "../components/BandeauDemo";
+import { BarreAction, EcranStationnement, EnTeteEcran, formatEuros, formatHeure } from "../components/Stationnement";
+import { theme } from "../theme";
+import { formatDuree } from "./Paiement";
+
+const NOMS_MOYENS = { CB: "Carte bancaire", APPLE_PAY: "Apple Pay" };
+const formatDateFr = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" });
 
 export default function Confirmation() {
-  // TODO: fetch GET /api/paiements/{id}, afficher récap + actions
+  const [parametres] = useSearchParams();
+  const paiementId = parametres.get("paiementId");
+
+  const [paiement, setPaiement] = useState(null);
+  const [erreur, setErreur] = useState(null);
+  const [recuOuvert, setRecuOuvert] = useState(false);
+
+  useEffect(() => {
+    if (!paiementId) {
+      setErreur("Aucun paiement à afficher.");
+      return;
+    }
+    let annule = false;
+    fetchPaiement(paiementId)
+      .then((data) => {
+        if (!annule) setPaiement(data);
+      })
+      .catch(() => {
+        if (!annule) setErreur("Impossible de retrouver ce paiement.");
+      });
+    return () => {
+      annule = true;
+    };
+  }, [paiementId]);
+
   return (
-    <div>
-      {/* TODO: implémenter selon la description ci-dessus */}
-    </div>
+    <EcranStationnement>
+      <style>{STYLES_CONFIRMATION}</style>
+      <EnTeteEcran titre={paiement ? "Paiement validé" : "Paiement"} retour="/" libelleRetour="Retour à la carte" />
+
+      <BandeauDemo />
+
+      {erreur && (
+        <div role="alert" className="conf-erreur">
+          <strong>{erreur}</strong>
+          <Link to="/">Retour à la carte</Link>
+        </div>
+      )}
+      {!erreur && !paiement && (
+        <div role="status" aria-label="Chargement du paiement" className="sta-squelette" style={{ height: 300, borderRadius: 16 }} />
+      )}
+
+      {paiement && (
+        <>
+          <section role="status" className="sta-carte sta-apparition" style={{ alignItems: "center", textAlign: "center", padding: "28px 18px 22px" }}>
+            <span className="conf-succes" aria-hidden="true">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="5 12.5 10 17.5 19 7" />
+              </svg>
+            </span>
+            <div style={{ fontSize: 20, fontWeight: 800 }}>Paiement validé</div>
+            <div style={{ fontSize: 40, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>
+              {formatEuros(paiement.montant)}
+            </div>
+            <div style={{ fontSize: 14.5, color: theme.muted, lineHeight: 1.45 }}>
+              Votre stationnement est payé jusqu'à <strong style={{ color: theme.ink }}>{formatHeure(paiement.finPrevue)}</strong>.
+              <br />
+              Place {paiement.place} · Zone {paiement.zone} · {paiement.parking}
+            </div>
+            <div className="conf-simulation">Paiement simulé : aucun débit réel.</div>
+          </section>
+
+          <button
+            onClick={() => setRecuOuvert((ouvert) => !ouvert)}
+            aria-expanded={recuOuvert}
+            aria-controls="recu"
+            className="sta-bouton sta-bouton--secondaire"
+          >
+            {recuOuvert ? "Masquer le reçu" : "Voir le reçu"}
+          </button>
+
+          {recuOuvert && <Recu paiement={paiement} />}
+
+          <BarreAction>
+            <Link to={`/stationnement-actif?stationnementId=${paiement.stationnementId}`} className="sta-bouton">
+              Voir mon stationnement
+            </Link>
+          </BarreAction>
+        </>
+      )}
+    </EcranStationnement>
   );
 }
+
+function Recu({ paiement }) {
+  const dureeMinutes = Math.round((new Date(paiement.finPrevue) - new Date(paiement.debut)) / 60_000);
+
+  return (
+    <section id="recu" className="sta-carte sta-apparition" aria-label="Reçu du paiement">
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Reçu</h2>
+        <span style={{ fontSize: 12.5, color: theme.muted }}>Park &amp; See</span>
+      </div>
+      <div className="sta-lignes">
+        <div className="sta-ligne">
+          Référence <strong>{paiement.referenceTransaction}</strong>
+        </div>
+        <div className="sta-ligne">
+          Date <strong>{formatDateFr.format(new Date(paiement.datePaiement))}</strong>
+        </div>
+        <div className="sta-ligne">
+          Parking
+          <strong>
+            {paiement.parking}
+            <span className="conf-detail">{paiement.adresse}</span>
+          </strong>
+        </div>
+        <div className="sta-ligne">
+          Place
+          <strong>
+            {paiement.place} · Zone {paiement.zone} · Niveau {paiement.niveau}
+          </strong>
+        </div>
+        <div className="sta-ligne">
+          Véhicule <strong>{paiement.immatriculation}</strong>
+        </div>
+        <div className="sta-ligne">
+          Stationnement
+          <strong>
+            {formatHeure(paiement.debut)} → {formatHeure(paiement.finPrevue)}
+            <span className="conf-detail">{formatDuree(dureeMinutes)}</span>
+          </strong>
+        </div>
+        <div className="sta-ligne">
+          Tarif <strong>{formatEuros(paiement.tarifHoraire)} / h</strong>
+        </div>
+        <div className="sta-ligne">
+          Moyen de paiement <strong>{NOMS_MOYENS[paiement.moyen] ?? paiement.moyen}</strong>
+        </div>
+        <div className="sta-ligne conf-total">
+          Total payé <strong>{formatEuros(paiement.montant)}</strong>
+        </div>
+      </div>
+      <p className="sta-note" style={{ textAlign: "left" }}>
+        Paiement simulé : aucun débit réel. Ce reçu n'a pas de valeur comptable.
+      </p>
+    </section>
+  );
+}
+
+const STYLES_CONFIRMATION = `
+  .conf-succes {
+    width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: ${theme.success};
+  }
+  .conf-simulation {
+    padding: 6px 12px; border-radius: 999px; border: 1px dashed ${theme.borderStrong};
+    color: ${theme.muted}; font-size: 12.5px; font-weight: 600;
+  }
+  .conf-detail { display: block; font-size: 12.5px; font-weight: 500; color: ${theme.muted}; }
+  .conf-total { font-size: 14.5px; color: ${theme.ink}; font-weight: 700; }
+  .conf-total strong { font-size: 18px; font-weight: 800; }
+  .conf-erreur {
+    display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 12px;
+    background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; font-size: 13.5px;
+  }
+  .conf-erreur a { color: #991B1B; font-weight: 700; }
+`;
