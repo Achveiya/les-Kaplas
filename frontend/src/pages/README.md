@@ -5,9 +5,8 @@ Chaque fichier `.jsx` de ce dossier contient un **commentaire en tête** avec :
 - l'écran de la maquette de référence (même canvas, artboard différent)
 - les endpoints API à utiliser
 - les critères d'acceptation
-- un **prompt prêt à copier-coller** pour une IA (utile si tu codes avec l'aide d'une IA)
 
-Personne n'a à écrire le code de quelqu'un d'autre : chacun ouvre **son** fichier, lit le commentaire, et implémente selon les critères d'acceptation — le prompt IA est là si tu veux de l'aide pour démarrer plus vite.
+Personne n'a à écrire le code de quelqu'un d'autre : chacun ouvre **son** fichier, lit le commentaire, et implémente selon les critères d'acceptation.
 
 Maquette complète (11 écrans, parcours cliquable) : le lien n'est pas conservé dans le dépôt, le demander à Mélissa.
 
@@ -16,8 +15,8 @@ Maquette complète (11 écrans, parcours cliquable) : le lien n'est pas conserv�
 | `CarteRecherche.jsx` | US1 | Mélissa Tefit | ✅ maquette validée |
 | `FichePlace.jsx` | US1 / US3 | Mélissa Tefit / Léo Wimart | ✅ maquette validée |
 | `Connexion.jsx` | US16 | Achveiya Appudurai | ❌ à faire |
-| `Paiement.jsx` | US2 | Léo Wimart | ❌ à faire |
-| `Confirmation.jsx` | US2 | Léo Wimart | ❌ à faire |
+| `Paiement.jsx` | US2 | Mélissa Tefit (repris de Léo Wimart) | ✅ codé (paiement simulé, aucun débit réel) |
+| `Confirmation.jsx` | US2 | Mélissa Tefit (repris de Léo Wimart) | ✅ codé (paiement validé + reçu) |
 | `StationnementActif.jsx` | US4 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé |
 | `Prolongation.jsx` | US4 / US17 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé (paiement du complément simulé) |
 | `ControleVerification.jsx` | US10 | Achveiya Appudurai | ❌ à faire |

@@ -5,6 +5,7 @@ import fr.kaplas.parkandsee.domain.TypePlace;
 import fr.kaplas.parkandsee.service.DisponibiliteService;
 import fr.kaplas.parkandsee.web.dto.DisponibiliteParkingDto;
 import fr.kaplas.parkandsee.web.dto.DisponibiliteZoneDto;
+import fr.kaplas.parkandsee.web.dto.PlaceDetailDto;
 import fr.kaplas.parkandsee.web.dto.PlaceDto;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -53,5 +54,11 @@ public class DisponibiliteController {
     public List<PlaceDto> places(@PathVariable Long zoneId,
                                  @RequestParam(required = false) StatutPlace statut) {
         return disponibiliteService.listerPlaces(zoneId, statut);
+    }
+
+    /** GET /api/places/{id} : une place avec sa zone, son parking et le tarif horaire. */
+    @GetMapping("/places/{placeId}")
+    public PlaceDetailDto place(@PathVariable Long placeId) {
+        return disponibiliteService.trouverPlace(placeId);
     }
 }
