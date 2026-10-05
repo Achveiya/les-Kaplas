@@ -19,6 +19,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { fetchParkings } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
+import Marque from "../components/Marque";
 import useEstBureau from "../hooks/useEstBureau";
 import { theme, disponibiliteColor } from "../theme";
 
@@ -41,7 +42,7 @@ const ZOOM_MIN_CENTRAGE = 15;
 /** Au-delà de cette distance des parkings, la position du conducteur n'entre pas dans le cadrage. */
 const DISTANCE_CADRAGE_CONDUCTEUR_M = 3000;
 /** Espace (px) à laisser libre autour des repères : sur téléphone, la recherche et la fiche recouvrent la carte. */
-const MARGES_CARTE_MOBILE = { haut: 190, bas: 300, cotes: 48 };
+const MARGES_CARTE_MOBILE = { haut: 228, bas: 300, cotes: 48 };
 const MARGES_CARTE_BUREAU = { haut: 72, bas: 48, cotes: 64 };
 /** Vitesse de marche moyenne, pour estimer le temps à pied jusqu'au parking. */
 const VITESSE_MARCHE_M_PAR_MIN = 80;
@@ -172,6 +173,7 @@ export default function CarteRecherche() {
           }}
         >
           <div style={{ padding: "24px 24px 16px" }}>
+            <Marque style={{ marginBottom: 22 }} />
             <h1 style={{ fontSize: 22, fontWeight: 800, color: theme.ink, margin: "0 0 16px" }}>Trouver une place</h1>
             {recherchePanneau}
           </div>
@@ -205,7 +207,8 @@ export default function CarteRecherche() {
     <div style={{ position: "relative", height: "100dvh", fontFamily: POLICE }}>
       {carte}
 
-      <div style={{ position: "absolute", top: 16, left: 16, right: 16, zIndex: 3, maxWidth: 560, margin: "0 auto" }}>
+      <div style={{ position: "absolute", top: 12, left: 16, right: 16, zIndex: 3, maxWidth: 560, margin: "0 auto" }}>
+        <Marque compacte style={{ marginBottom: 8 }} />
         {recherchePanneau}
       </div>
 
@@ -495,7 +498,9 @@ function Carte({ parkings, selection, position, centre, onChoisir, onRecentrer, 
 
 function FicheParking({ parking, active, onSelection, favori, onFavori, flottante }) {
   const couleur = disponibiliteColor(parking.nbPlacesLibres, parking.nbPlaces);
-  const ratioPct = parking.nbPlaces ? Math.round((parking.nbPlacesLibres / parking.nbPlaces) * 100) : 0;
+  // Taux de remplissage : la barre se remplit à mesure que le parking se remplit.
+  const pleinPct = parking.nbPlaces ? Math.round(((parking.nbPlaces - parking.nbPlacesLibres) / parking.nbPlaces) * 100) : 0;
+  const pluriel = (nombre) => (nombre > 1 ? "s" : "");
   const tempsMarche = parking.distanceMetres != null ? formatTempsMarche(parking.distanceMetres) : null;
 
   return (
@@ -540,14 +545,24 @@ function FicheParking({ parking, active, onSelection, favori, onFavori, flottant
         </button>
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 14, fontSize: 12.5 }}>
-        <span style={{ color: theme.muted }}>Disponibilité</span>
-        <span style={{ color: couleur, fontWeight: 700 }}>
-          {parking.nbPlacesLibres} / {parking.nbPlaces} libres
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 14 }}>
+        <span style={{ fontSize: 14, fontWeight: 700, color: theme.ink }}>
+          {parking.nbPlacesLibres} libre{pluriel(parking.nbPlacesLibres)}
         </span>
+        <span style={{ fontSize: 12.5, color: theme.muted }}>{pleinPct}% plein</span>
       </div>
-      <div style={{ marginTop: 8, height: 6, borderRadius: 999, background: "#EEF1F4", overflow: "hidden" }}>
-        <div style={{ height: "100%", width: `${ratioPct}%`, background: couleur, borderRadius: 999 }} />
+      <div
+        role="progressbar"
+        aria-label="Remplissage du parking"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pleinPct}
+        style={{ marginTop: 8, height: 6, borderRadius: 999, background: "#EEF1F4", overflow: "hidden" }}
+      >
+        <div style={{ height: "100%", width: `${pleinPct}%`, background: couleur, borderRadius: 999 }} />
+      </div>
+      <div style={{ marginTop: 6, fontSize: 12, color: theme.muted }}>
+        sur {parking.nbPlaces} place{pluriel(parking.nbPlaces)}
       </div>
 
       {active && (
