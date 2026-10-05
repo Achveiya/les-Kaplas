@@ -11,8 +11,7 @@
  *
  * Maquette de référence
  * -----------------------
- * https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT
- * → artboard "10. Contrôle - résultat (US10)"
+ * Artboard "10. Contrôle - résultat (US10)"
  *
  * Données attendues (reçues depuis ControleVerification.jsx)
  * ---------------------------------------------------------------

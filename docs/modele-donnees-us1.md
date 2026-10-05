@@ -118,7 +118,7 @@ cd backend
 mvn spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-Ce profil utilise une base H2 en mémoire et charge un jeu de données de test : 2 parkings, 3 zones, 24 places,
+Ce profil utilise une base H2 en mémoire et charge un jeu de données de test : 3 parkings, 5 zones, 38 places,
 1 conducteur, 1 agent, 1 véhicule et 1 stationnement payé. La console H2 est disponible sur `http://localhost:8080/h2-console`
 (JDBC URL `jdbc:h2:mem:parkandsee`).
 

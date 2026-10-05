@@ -1,5 +1,4 @@
-// Tokens de couleur partagés, repris de la maquette validée au Daily
-// (https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT).
+// Tokens de couleur partagés, repris de la maquette validée au Daily.
 export const theme = {
   accent: "#1D6FE0",
   ink: "#12151C",

@@ -4,7 +4,7 @@
  *              US3 (dimensions affichées) – Voir les dimensions de la place
  * Responsable : Mélissa Tefit (US1)
  *
- * Maquette : https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT → "4. Fiche place (US1 / US3)"
+ * Maquette : écran "4. Fiche place (US1 / US3)"
  *
  * Récupère le parking (GET /api/parkings/{id} : nom, tarif) et ses zones
  * (GET /api/parkings/{id}/zones), affiche les places de la zone choisie

@@ -69,17 +69,23 @@ public class DonneesDeTest implements CommandLineRunner {
         }
 
         Parking gare = parkingRepository.save(new Parking("Parking Gare Centrale",
-                "1 place de la Gare, Noisy-le-Grand", 48.8429, 2.5530, new BigDecimal("2.40")));
+                "1 place de la Gare, Noisy-le-Grand", 48.8407, 2.5528, new BigDecimal("2.40")));
         Parking mairie = parkingRepository.save(new Parking("Parking Hôtel de Ville",
                 "12 rue de la Mairie, Noisy-le-Grand", 48.8487, 2.5523, new BigDecimal("1.80")));
+        Parking descartes = parkingRepository.save(new Parking("Parking Cité Descartes",
+                "2 boulevard Blaise Pascal, Noisy-le-Grand", 48.8393, 2.5837, new BigDecimal("2.00")));
 
         Zone gareA = zoneRepository.save(new Zone(gare, "A", "Niveau 0 - Zone A", 0));
         Zone gareB = zoneRepository.save(new Zone(gare, "B", "Niveau -1 - Zone B", -1));
         Zone mairieA = zoneRepository.save(new Zone(mairie, "A", "Niveau 0 - Zone A", 0));
+        Zone descartesA = zoneRepository.save(new Zone(descartes, "A", "Niveau 0 - Zone A", 0));
+        Zone descartesB = zoneRepository.save(new Zone(descartes, "B", "Niveau -1 - Zone B", -1));
 
         creerPlaces(gareA, 10, 2.10);
         creerPlaces(gareB, 8, 1.90);
         Place occupee = creerPlaces(mairieA, 6, null);
+        creerPlaces(descartesA, 7, null);
+        creerPlaces(descartesB, 7, 2.00);
 
         Utilisateur conducteur = new Utilisateur("Martin", "Camille", "camille.martin@example.com",
                 "{noop}a-remplacer-par-US16", Role.CONDUCTEUR);
@@ -106,7 +112,10 @@ public class DonneesDeTest implements CommandLineRunner {
         log.info("Données de test chargées : {} parkings, {} places", parkingRepository.count(), placeRepository.count());
     }
 
-    /** Crée des places numérotées dont une sur trois est occupée ; renvoie la dernière place occupée. */
+    /**
+     * Crée des places numérotées (la première PMR, la deuxième électrique, les autres standard)
+     * dont une sur trois est occupée ; renvoie la dernière place occupée.
+     */
     private Place creerPlaces(Zone zone, int nombre, Double hauteurMax) {
         Place derniereOccupee = null;
         for (int i = 1; i <= nombre; i++) {

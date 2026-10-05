@@ -11,8 +11,7 @@
  *
  * Maquette de référence
  * -----------------------
- * https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT
- * → artboard "11. Plan du parking (US6)"
+ * Artboard "11. Plan du parking (US6)"
  *
  * API à utiliser (déjà prête côté backend, faite par Mélissa pour US1)
  * ------------------------------------------------------------------

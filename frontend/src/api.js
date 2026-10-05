@@ -8,8 +8,9 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 // Un bandeau le signale alors à l'écran.
 // Reprend le jeu de données de test du backend (DonneesDeTest.java).
 const MOCK_PARKINGS = [
-  { id: 1, nom: "Parking Gare Centrale", adresse: "1 place de la Gare, Noisy-le-Grand", latitude: 48.8429, longitude: 2.553, tarifHoraire: 2.4, nbPlaces: 18, nbPlacesLibres: 13, distanceMetres: 180 },
+  { id: 1, nom: "Parking Gare Centrale", adresse: "1 place de la Gare, Noisy-le-Grand", latitude: 48.8407, longitude: 2.5528, tarifHoraire: 2.4, nbPlaces: 18, nbPlacesLibres: 13, distanceMetres: 180 },
   { id: 2, nom: "Parking Hôtel de Ville", adresse: "12 rue de la Mairie, Noisy-le-Grand", latitude: 48.8487, longitude: 2.5523, tarifHoraire: 1.8, nbPlaces: 6, nbPlacesLibres: 4, distanceMetres: 640 },
+  { id: 3, nom: "Parking Cité Descartes", adresse: "2 boulevard Blaise Pascal, Noisy-le-Grand", latitude: 48.8393, longitude: 2.5837, tarifHoraire: 2.0, nbPlaces: 14, nbPlacesLibres: 10, distanceMetres: 2300 },
 ];
 
 const MOCK_ZONES = {
@@ -18,6 +19,10 @@ const MOCK_ZONES = {
     { id: 2, code: "B", nom: "Niveau -1 - Zone B", niveau: -1, nbPlaces: 8, nbPlacesLibres: 6 },
   ],
   2: [{ id: 3, code: "A", nom: "Niveau 0 - Zone A", niveau: 0, nbPlaces: 6, nbPlacesLibres: 4 }],
+  3: [
+    { id: 4, code: "A", nom: "Niveau 0 - Zone A", niveau: 0, nbPlaces: 7, nbPlacesLibres: 5 },
+    { id: 5, code: "B", nom: "Niveau -1 - Zone B", niveau: -1, nbPlaces: 7, nbPlacesLibres: 5 },
+  ],
 };
 
 const MOCK_PLACES = {

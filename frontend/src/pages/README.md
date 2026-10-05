@@ -2,15 +2,14 @@
 
 Chaque fichier `.jsx` de ce dossier contient un **commentaire en tête** avec :
 - la User Story et le/la responsable
-- un lien vers la maquette de référence (même canvas, artboard différent)
+- l'écran de la maquette de référence (même canvas, artboard différent)
 - les endpoints API à utiliser
 - les critères d'acceptation
-- un **prompt prêt à copier-coller** pour une IA (utile si tu codes avec l'aide de Claude/Copilot/etc.)
+- un **prompt prêt à copier-coller** pour une IA (utile si tu codes avec l'aide d'une IA)
 
 Personne n'a à écrire le code de quelqu'un d'autre : chacun ouvre **son** fichier, lit le commentaire, et implémente selon les critères d'acceptation — le prompt IA est là si tu veux de l'aide pour démarrer plus vite.
 
-Maquette complète (11 écrans, parcours cliquable) :
-https://claude.ai/artifact/76ytNsFN25DRFjdG7V1QuT
+Maquette complète (11 écrans, parcours cliquable) : le lien n'est pas conservé dans le dépôt, le demander à Mélissa.
 
 | Fichier | User Story | Responsable | Statut |
 |---|---|---|---|
