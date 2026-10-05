@@ -7,8 +7,9 @@
  *
  * Le paiement est une SIMULATION : aucun prestataire n'est appelé et rien n'est débité.
  *
- * Affiché après un paiement accepté (/confirmation?paiementId=7). Récupère le paiement et le stationnement
- * qu'il a créé (GET /api/paiements/{id}) : montant, heure de fin, et le reçu consultable dans l'application.
+ * Affiché après un paiement accepté (/confirmation?paiementId=7), pour un nouveau stationnement comme pour
+ * une prolongation. Récupère le paiement et son stationnement (GET /api/paiements/{id}) : montant, heure de
+ * fin, et le reçu consultable dans l'application.
  * Le reçu ne contient jamais le numéro de carte : l'API ne le renvoie pas et le serveur ne le conserve pas.
  *
  * "Voir mon stationnement" mène au suivi du stationnement en cours (StationnementActif.jsx).
@@ -80,7 +81,8 @@ export default function Confirmation() {
               {formatEuros(paiement.montant)}
             </div>
             <div style={{ fontSize: 14.5, color: theme.muted, lineHeight: 1.45 }}>
-              Votre stationnement est payé jusqu'à <strong style={{ color: theme.ink }}>{formatHeure(paiement.finPrevue)}</strong>.
+              Votre stationnement est {paiement.type === "PROLONGATION" ? "prolongé" : "payé"} jusqu'à{" "}
+              <strong style={{ color: theme.ink }}>{formatHeure(paiement.finPrevue)}</strong>.
               <br />
               Place {paiement.place} · Zone {paiement.zone} · {paiement.parking}
             </div>
@@ -99,7 +101,11 @@ export default function Confirmation() {
           {recuOuvert && <Recu paiement={paiement} />}
 
           <BarreAction>
-            <Link to={`/stationnement-actif?stationnementId=${paiement.stationnementId}`} className="sta-bouton">
+            <Link
+              to={`/stationnement-actif?stationnementId=${paiement.stationnementId}`}
+              state={paiement.type === "PROLONGATION" ? { prolongeJusqua: paiement.finPrevue } : undefined}
+              className="sta-bouton"
+            >
               Voir mon stationnement
             </Link>
           </BarreAction>
@@ -110,7 +116,8 @@ export default function Confirmation() {
 }
 
 function Recu({ paiement }) {
-  const dureeMinutes = Math.round((new Date(paiement.finPrevue) - new Date(paiement.debut)) / 60_000);
+  const prolongation = paiement.type === "PROLONGATION";
+  const dureeMinutes = Math.round((new Date(paiement.periodeFin) - new Date(paiement.periodeDebut)) / 60_000);
 
   return (
     <section id="recu" className="sta-carte sta-apparition" aria-label="Reçu du paiement">
@@ -121,6 +128,9 @@ function Recu({ paiement }) {
       <div className="sta-lignes">
         <div className="sta-ligne">
           Référence <strong>{paiement.referenceTransaction}</strong>
+        </div>
+        <div className="sta-ligne">
+          Objet <strong>{prolongation ? "Prolongation du stationnement" : "Stationnement"}</strong>
         </div>
         <div className="sta-ligne">
           Date <strong>{formatDateFr.format(new Date(paiement.datePaiement))}</strong>
@@ -142,9 +152,9 @@ function Recu({ paiement }) {
           Véhicule <strong>{paiement.immatriculation}</strong>
         </div>
         <div className="sta-ligne">
-          Stationnement
+          {prolongation ? "Période ajoutée" : "Période"}
           <strong>
-            {formatHeure(paiement.debut)} → {formatHeure(paiement.finPrevue)}
+            {formatHeure(paiement.periodeDebut)} → {formatHeure(paiement.periodeFin)}
             <span className="conf-detail">{formatDuree(dureeMinutes)}</span>
           </strong>
         </div>
