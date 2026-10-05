@@ -21,13 +21,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -105,6 +108,20 @@ class StationnementControllerTest {
 
         mockMvc.perform(get("/api/stationnements/{id}", stationnement.getId()))
                 .andExpect(jsonPath("$.statut").value("TERMINE"));
+    }
+
+    /** La prolongation gratuite a été supprimée : prolonger passe par un paiement (POST /api/paiements). */
+    @Test
+    void neProlongePlusSansPaiement() throws Exception {
+        LocalDateTime finPrevue = LocalDateTime.now().plusMinutes(5).withNano(0);
+        Stationnement stationnement = stationnement(finPrevue);
+
+        mockMvc.perform(patch("/api/stationnements/{id}/prolonger", stationnement.getId())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"minutes\": 30}"))
+                .andExpect(status().is4xxClientError());
+
+        assertThat(stationnementRepository.findById(stationnement.getId()).orElseThrow().getFinPrevue())
+                .isEqualTo(finPrevue);
     }
 
     @Test

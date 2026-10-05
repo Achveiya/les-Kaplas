@@ -287,13 +287,24 @@ class PaiementControllerTest {
     }
 
     @Test
-    void neProlongeRienQuandLePaiementEstRefuseOuEnErreur() throws Exception {
+    void refuseLaProlongationQuandLaCarteEstRefuseeSansToucherALaFin() throws Exception {
         LocalDateTime finPrevue = LocalDateTime.now().plusMinutes(5).withNano(0);
         Stationnement stationnement = stationnementEnCours(finPrevue);
 
         prolonger(stationnement.getId(), 30, CARTE_REFUSEE)
                 .andExpect(status().isPaymentRequired())
-                .andExpect(jsonPath("$.code").value("PAIEMENT_REFUSE"));
+                .andExpect(jsonPath("$.code").value("PAIEMENT_REFUSE"))
+                .andExpect(jsonPath("$.message").value("La carte a été refusée par la banque."));
+
+        assertThat(paiementRepository.count()).isZero();
+        assertThat(stationnementRepository.findById(stationnement.getId()).orElseThrow().getFinPrevue()).isEqualTo(finPrevue);
+    }
+
+    @Test
+    void signaleUneErreurTechniqueSurUneProlongationSansToucherALaFin() throws Exception {
+        LocalDateTime finPrevue = LocalDateTime.now().plusMinutes(5).withNano(0);
+        Stationnement stationnement = stationnementEnCours(finPrevue);
+
         prolonger(stationnement.getId(), 30, CARTE_ERREUR_TECHNIQUE)
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("ERREUR_TECHNIQUE"));
@@ -317,11 +328,23 @@ class PaiementControllerTest {
     }
 
     @Test
-    void renvoie404Ou400PourUneProlongationInvalide() throws Exception {
+    void refuseUneProlongationDeDureeInvalide() throws Exception {
+        LocalDateTime finPrevue = LocalDateTime.now().plusMinutes(5).withNano(0);
+        Stationnement stationnement = stationnementEnCours(finPrevue);
+
+        prolonger(stationnement.getId(), 0, CARTE_ACCEPTEE).andExpect(status().isBadRequest());
+        prolonger(stationnement.getId(), -30, CARTE_ACCEPTEE).andExpect(status().isBadRequest());
+        prolonger(stationnement.getId(), 24 * 60 + 1, CARTE_ACCEPTEE).andExpect(status().isBadRequest());
+
+        assertThat(paiementRepository.count()).isZero();
+        assertThat(stationnementRepository.findById(stationnement.getId()).orElseThrow().getFinPrevue()).isEqualTo(finPrevue);
+    }
+
+    @Test
+    void renvoie404Ou400PourUneProlongationMalAdressee() throws Exception {
         Stationnement stationnement = stationnementEnCours(LocalDateTime.now().plusMinutes(5));
 
         prolonger(999_999L, 30, CARTE_ACCEPTEE).andExpect(status().isNotFound());
-        prolonger(stationnement.getId(), 0, CARTE_ACCEPTEE).andExpect(status().isBadRequest());
         // Ni place ni stationnement, ou les deux à la fois.
         mockMvc.perform(post("/api/paiements").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"dureeMinutes\": 30, \"moyen\": \"CB\", \"numeroCarte\": \"" + CARTE_ACCEPTEE + "\"}"))
