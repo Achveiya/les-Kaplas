@@ -2,20 +2,27 @@ package fr.kaplas.parkandsee.web.dto;
 
 import fr.kaplas.parkandsee.domain.MoyenPaiement;
 import fr.kaplas.parkandsee.domain.StatutPaiement;
+import fr.kaplas.parkandsee.domain.TypePaiement;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** Un paiement et le stationnement qu'il a payé : sert de réponse au paiement et de reçu. Sans numéro de carte. */
+/**
+ * Un paiement et le stationnement qu'il a payé : sert de réponse au paiement et de reçu. Sans numéro de carte.
+ * {@code periodeDebut} / {@code periodeFin} : la période payée (pour une prolongation, de l'ancienne à la nouvelle
+ * fin) ; {@code finPrevue} : la fin actuelle du stationnement.
+ */
 public record PaiementDto(
         Long id,
+        TypePaiement type,
         StatutPaiement statut,
         BigDecimal montant,
         MoyenPaiement moyen,
         LocalDateTime datePaiement,
         String referenceTransaction,
         Long stationnementId,
-        LocalDateTime debut,
+        LocalDateTime periodeDebut,
+        LocalDateTime periodeFin,
         LocalDateTime finPrevue,
         String place,
         String zone,

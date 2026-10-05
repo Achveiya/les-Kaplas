@@ -14,7 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
-/** US4 / US17 - Suivi d'un stationnement en cours : expiration et prolongation. */
+/** US4 - Suivi d'un stationnement en cours et de son expiration. La prolongation se paie : voir PaiementService. */
 @Service
 @Transactional(readOnly = true)
 public class StationnementService {
@@ -30,26 +30,14 @@ public class StationnementService {
         return versDto(charger(stationnementId), LocalDateTime.now());
     }
 
-    /** Repousse la fin prévue d'un stationnement encore en cours ; refusé s'il est expiré ou terminé. */
-    @Transactional
-    public StationnementDto prolonger(Long stationnementId, int minutes) {
-        Stationnement stationnement = charger(stationnementId);
-        LocalDateTime maintenant = LocalDateTime.now();
-        if (statutEffectif(stationnement, maintenant) != StatutStationnement.EN_COURS) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Ce stationnement est terminé : il ne peut plus être prolongé.");
-        }
-        stationnement.setFinPrevue(stationnement.getFinPrevue().plusMinutes(minutes));
-        return versDto(stationnement, maintenant);
-    }
-
     private Stationnement charger(Long stationnementId) {
         return stationnementRepository.findById(stationnementId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Stationnement introuvable : " + stationnementId));
     }
 
-    private static StatutStationnement statutEffectif(Stationnement stationnement, LocalDateTime maintenant) {
+    /** Statut du stationnement à un instant donné : "expiré" quand la fin prévue est dépassée. */
+    static StatutStationnement statutEffectif(Stationnement stationnement, LocalDateTime maintenant) {
         boolean finDepassee = !stationnement.getFinPrevue().isAfter(maintenant);
         return stationnement.getStatut() == StatutStationnement.EN_COURS && finDepassee
                 ? StatutStationnement.EXPIRE
@@ -64,7 +52,7 @@ public class StationnementService {
                 stationnement.getDebut().truncatedTo(ChronoUnit.SECONDS),
                 stationnement.getFinPrevue().truncatedTo(ChronoUnit.SECONDS),
                 stationnement.getPlace().getNumero(), zone.getCode(), zone.getNiveau(),
-                parking.getId(), parking.getNom(), parking.getTarifHoraire(),
+                parking.getId(), parking.getNom(), parking.getAdresse(), parking.getTarifHoraire(),
                 stationnement.getVehicule().getImmatriculation());
     }
 }

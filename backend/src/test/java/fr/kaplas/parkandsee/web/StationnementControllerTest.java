@@ -21,16 +21,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -86,6 +83,7 @@ class StationnementControllerTest {
                 .andExpect(jsonPath("$.zone").value("A"))
                 .andExpect(jsonPath("$.niveau").value(0))
                 .andExpect(jsonPath("$.parking").value("Parking Test"))
+                .andExpect(jsonPath("$.adresse").value("1 rue T"))
                 .andExpect(jsonPath("$.tarifHoraire").value(2.40))
                 .andExpect(jsonPath("$.immatriculation").value("ZZ-999-ZZ"))
                 .andExpect(jsonPath("$.finPrevue").exists());
@@ -110,49 +108,8 @@ class StationnementControllerTest {
     }
 
     @Test
-    void prolongeUnStationnementEnCours() throws Exception {
-        LocalDateTime finPrevue = LocalDateTime.now().plusMinutes(5).withNano(0);
-        Stationnement stationnement = stationnement(finPrevue);
-
-        mockMvc.perform(patch("/api/stationnements/{id}/prolonger", stationnement.getId())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"minutes\": 30}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.statut").value("EN_COURS"));
-
-        assertThat(stationnementRepository.findById(stationnement.getId()).orElseThrow().getFinPrevue())
-                .isEqualTo(finPrevue.plusMinutes(30));
-    }
-
-    @Test
-    void refuseDeProlongerUnStationnementExpire() throws Exception {
-        LocalDateTime finPrevue = LocalDateTime.now().minusMinutes(1).withNano(0);
-        Stationnement stationnement = stationnement(finPrevue);
-
-        mockMvc.perform(patch("/api/stationnements/{id}/prolonger", stationnement.getId())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"minutes\": 30}"))
-                .andExpect(status().isConflict());
-
-        assertThat(stationnementRepository.findById(stationnement.getId()).orElseThrow().getFinPrevue())
-                .isEqualTo(finPrevue);
-    }
-
-    @Test
-    void renvoie400PourUneDureeInvalide() throws Exception {
-        Stationnement stationnement = stationnement(LocalDateTime.now().plusMinutes(5));
-
-        for (String corps : new String[] {"{\"minutes\": 0}", "{\"minutes\": 241}", "{}"}) {
-            mockMvc.perform(patch("/api/stationnements/{id}/prolonger", stationnement.getId())
-                            .contentType(MediaType.APPLICATION_JSON).content(corps))
-                    .andExpect(status().isBadRequest());
-        }
-    }
-
-    @Test
     void renvoie404PourUnStationnementInconnu() throws Exception {
         mockMvc.perform(get("/api/stationnements/{id}", 999_999)).andExpect(status().isNotFound());
-        mockMvc.perform(patch("/api/stationnements/{id}/prolonger", 999_999)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"minutes\": 30}"))
-                .andExpect(status().isNotFound());
     }
 
     private Stationnement stationnement(LocalDateTime finPrevue) {

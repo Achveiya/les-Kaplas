@@ -30,7 +30,9 @@ public class PaiementController {
 
     /**
      * POST /api/paiements { placeId, dureeMinutes, moyen, numeroCarte } : paie et démarre le stationnement.
-     * 201 paiement accepté ; 402 refusé (avec le motif) ; 503 erreur technique ; 409 place déjà prise.
+     * POST /api/paiements { stationnementId, dureeMinutes, moyen, numeroCarte } : paie une prolongation.
+     * 201 paiement accepté ; 402 refusé (avec le motif) ; 503 erreur technique ;
+     * 409 place déjà prise, ou stationnement expiré ou terminé.
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
