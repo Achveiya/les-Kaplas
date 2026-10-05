@@ -8,7 +8,8 @@
  * Appelle GET /api/parkings (voir src/api.js) et place chaque parking sur une vraie carte
  * (Leaflet, fond OpenStreetMap) d'après sa latitude/longitude, avec le nombre de places libres.
  * Filtres : places libres, PMR / Électrique (l'API ne compte alors que ce type de place).
- * "Choisir" mène à la fiche place, "Voir la zone" au plan du parking (US6).
+ * "Choisir" mène au plan du parking (ChoisirPlace.jsx, US6), où le conducteur choisit sa place ; "Infos parking" mène aux
+ * infos du parking (InfosParking.jsx).
  *
  * Mise en page : téléphone / tablette = carte plein écran (maquette) ;
  * ordinateur (≥ 900 px) = liste des parkings à gauche, carte à droite.
@@ -568,7 +569,7 @@ function FicheParking({ parking, active, onSelection, favori, onFavori, flottant
       {active && (
         <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
           <Link
-            to={`/plan-parking?parkingId=${parking.id}`}
+            to={`/infos-parking/${parking.id}`}
             onClick={(e) => e.stopPropagation()}
             style={{
               ...boutonAction,
@@ -577,10 +578,10 @@ function FicheParking({ parking, active, onSelection, favori, onFavori, flottant
               border: `1px solid ${theme.borderStrong}`,
             }}
           >
-            Voir la zone
+            Infos parking
           </Link>
           <Link
-            to={`/fiche-place/${parking.id}`}
+            to={`/choisir-place?parkingId=${parking.id}`}
             onClick={(e) => e.stopPropagation()}
             style={{ ...boutonAction, background: theme.accent, color: "#FFFFFF", border: `1px solid ${theme.accent}` }}
           >
