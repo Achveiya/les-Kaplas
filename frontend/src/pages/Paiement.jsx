@@ -34,8 +34,8 @@
  * DONNÉES DE TEST :
  * - le véhicule : tous les stationnements sont enregistrés pour le véhicule de test (AB-123-CD), affiché en
  *   lecture seule dans l'étape "Véhicule". Il deviendra celui du conducteur connecté ;
- * - la carte enregistrée "Carte •••• 4242" : c'est la carte de test acceptée, pas une vraie carte mémorisée.
- *   Elle deviendra le moyen de paiement enregistré du conducteur connecté.
+ * - la carte proposée par défaut, "Carte de test •••• 4242" : c'est la carte de test acceptée, pas une carte
+ *   mémorisée. Elle laissera la place au moyen de paiement enregistré du conducteur connecté.
  * Les cartes de test sont rappelées dans le bloc "Mode démonstration", replié par défaut.
  */
 import React, { useEffect, useRef, useState } from "react";
@@ -55,11 +55,11 @@ const DUREE_PROLONGATION_PAR_DEFAUT_MIN = 30;
 const VEHICULE_TEST = "AB-123-CD";
 /** Délai de l'alerte avant expiration (le même que SEUIL_ALERTE_MIN de StationnementActif.jsx). */
 const MINUTES_ALERTE = 10;
-/** Carte enregistrée du conducteur de test : la carte de test acceptée (donnée de test, voir l'en-tête). */
+/** Carte proposée par défaut : la carte de test acceptée (donnée de test, voir l'en-tête). */
 const CARTE_ENREGISTREE = CARTES_DE_TEST[0].numero;
 
 const MOYENS = [
-  { cle: "carte-enregistree", libelle: `Carte •••• ${CARTE_ENREGISTREE.slice(-4)}`, moyen: "CB" },
+  { cle: "carte-enregistree", libelle: `Carte de test •••• ${CARTE_ENREGISTREE.slice(-4)}`, moyen: "CB" },
   { cle: "autre-carte", libelle: "Autre carte", moyen: "CB" },
 ];
 
@@ -294,7 +294,7 @@ export default function Paiement() {
                 </summary>
                 <div>
                   <span>
-                    {estProlongation ? "Prolongation" : "Stationnement"} · {formatDuree(dureeMinutes)} à{" "}
+                    {estProlongation ? `Prolongation · ${formatAjout(dureeMinutes)}` : `Stationnement · ${formatDuree(dureeMinutes)}`} à{" "}
                     {formatEuros(place.tarifHoraire)} / h
                   </span>
                   <span>{formatEuros(montant)}</span>
@@ -337,10 +337,7 @@ export default function Paiement() {
                 {durees.map((duree) => (
                   <label key={duree} className="pai-choix pai-choix--duree">
                     <input type="radio" name="duree" checked={duree === dureeMinutes} onChange={() => setDureeMinutes(duree)} />
-                    <span>
-                      {estProlongation && "+"}
-                      {formatDuree(duree)}
-                    </span>
+                    <span>{estProlongation ? `+${formatAjout(duree)}` : formatDuree(duree)}</span>
                   </label>
                 ))}
               </div>
@@ -576,6 +573,11 @@ export function formatDuree(minutes) {
   if (minutes < 60) return `${minutes} min`;
   const reste = minutes % 60;
   return reste === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${String(reste).padStart(2, "0")}`;
+}
+
+/** Durée ajoutée par une prolongation, toujours en minutes comme sur l'écran de prolongation : "60 min". */
+export function formatAjout(minutes) {
+  return `${minutes} min`;
 }
 
 /** Les boutons radio, le survol et le focus clavier ne s'écrivent pas en styles en ligne. */

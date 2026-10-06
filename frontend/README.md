@@ -30,6 +30,6 @@ Le seuil est partagé dans `src/hooks/useEstBureau.js`, réutilisable dans les a
 ## Écrans à coder par le reste de l'équipe
 
 Voir `src/pages/README.md` : chaque fichier restant contient déjà le commentaire
-de cadrage (User Story, API à créer, critères d'acceptation, prompt IA). Le
+de cadrage (User Story, API à créer, critères d'acceptation). Le
 routeur (`src/App.jsx`) est déjà branché, donc le parcours complet fonctionnera
 dès que chacun aura rempli son fichier.

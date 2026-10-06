@@ -22,7 +22,7 @@ import { fetchPaiement } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
 import { BarreAction, EcranStationnement, EnTeteEcran, formatEuros, formatHeure } from "../components/Stationnement";
 import { theme } from "../theme";
-import { formatDuree } from "./Paiement";
+import { formatAjout, formatDuree } from "./Paiement";
 
 const NOMS_MOYENS = { CB: "Carte bancaire", APPLE_PAY: "Apple Pay" };
 const formatDateFr = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" });
@@ -164,7 +164,7 @@ function Recu({ paiement }) {
           {prolongation ? "Période ajoutée" : "Période"}
           <strong>
             {formatHeure(paiement.periodeDebut)} → {formatHeure(paiement.periodeFin)}
-            <span className="conf-detail">{formatDuree(dureeMinutes)}</span>
+            <span className="conf-detail">{prolongation ? formatAjout(dureeMinutes) : formatDuree(dureeMinutes)}</span>
           </strong>
         </div>
         <div className="sta-ligne">
