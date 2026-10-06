@@ -7,7 +7,7 @@ import { theme } from "../theme";
  * mise en page, en-tête, styles et formats d'heure / de prix.
  */
 
-/** Tant que la connexion (US16) n'existe pas, les écrans suivent le stationnement du jeu de données de test. */
+/** Stationnement d'exemple du jeu de données de test, suivi quand l'adresse ne donne aucun identifiant. */
 const STATIONNEMENT_PAR_DEFAUT = 1;
 
 /** Identifiant du stationnement suivi, lu dans l'URL : ?stationnementId=12 */

@@ -2,7 +2,7 @@ import React from "react";
 import { theme } from "../theme";
 
 /**
- * Marque de l'application : le nom de l'équipe, Kaplas, et celui du produit, Park & See.
+ * Marque de l'application : son logo et son nom, Park & See.
  * `compacte` : version en pastille, posée par-dessus la carte sur téléphone.
  */
 export default function Marque({ compacte, style }) {
@@ -39,11 +39,8 @@ export default function Marque({ compacte, style }) {
       >
         K
       </span>
-      <span style={{ display: "flex", flexDirection: compacte ? "row" : "column", alignItems: compacte ? "baseline" : "flex-start", gap: compacte ? 6 : 0 }}>
-        <span style={{ fontSize: compacte ? 15 : 22, fontWeight: 800, letterSpacing: "-0.01em", lineHeight: 1.15, color: theme.ink }}>
-          Kaplas
-        </span>
-        <span style={{ fontSize: compacte ? 12 : 12.5, fontWeight: 600, color: theme.muted }}>Park &amp; See</span>
+      <span style={{ fontSize: compacte ? 15 : 22, fontWeight: 800, letterSpacing: "-0.01em", lineHeight: 1.15, color: theme.ink }}>
+        Park &amp; See
       </span>
     </div>
   );
