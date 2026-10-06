@@ -1,6 +1,6 @@
 /**
- * Plan des places d'un parking : grille, légende, fiche de la place choisie et bouton "Choisir cette place".
- * Partagé par l'écran de sélection d'une place (FichePlace.jsx) et par le plan du parking (PlanParking.jsx).
+ * Plan des places d'un parking : grille des places, onglets de niveau et bouton "Choisir cette place".
+ * Utilisé par l'écran « Choisir une place » (ChoisirPlace.jsx), qui y ajoute ses couleurs.
  *
  * La grille de places colorées selon leur état reprend le concept du prototype d'Achveiya
  * (demo/plan-parking/), branché ici sur les données réelles de l'API.
@@ -15,38 +15,7 @@ const PLACES_PAR_RANGEE = 5;
 /** Plan affiché pendant le chargement : deux rangées de cases grises. */
 const RANGEES_SQUELETTE = 2;
 
-/** Retour à la carte, titre de l'écran et fil d'Ariane : parking › niveau › zone. */
-export function EnTete({ titre, parking, niveau, zone }) {
-  return (
-    <header className="fiche-entete">
-      <Link to="/" aria-label="Retour à la carte" className="fiche-retour">
-        <BackIcon />
-      </Link>
-      <div style={{ minWidth: 0 }}>
-        <h1>{titre}</h1>
-        <nav aria-label="Fil d'Ariane" className="fiche-ariane">
-          <span className="fiche-ariane-parking">{parking?.nom ?? "Chargement..."}</span>
-          {niveau != null && (
-            <>
-              <span aria-hidden="true">›</span>
-              <span style={zone ? undefined : styleArianeFin}>Niveau {niveau}</span>
-            </>
-          )}
-          {zone && (
-            <>
-              <span aria-hidden="true">›</span>
-              <span style={styleArianeFin}>Zone {zone}</span>
-            </>
-          )}
-        </nav>
-      </div>
-    </header>
-  );
-}
-
-const styleArianeFin = { color: theme.ink, fontWeight: 700 };
-
-/** Onglets en pastilles : zones (FichePlace) ou niveaux (PlanParking), avec leur nombre de places libres. */
+/** Onglets en pastilles : les niveaux du parking, avec leur nombre de places libres. */
 export function Onglets({ label, options, actif, onChoisir }) {
   return (
     <div className="fiche-zones" role="group" aria-label={label}>
@@ -105,7 +74,7 @@ export function PlanZone({ places, placeId, maPlaceId, zone, enChargement, onCho
     </div>
   );
 
-  // sansCadre : la grille est posée dans un plan déjà encadré, qui réunit plusieurs zones (PlanParking).
+  // sansCadre : la grille est posée dans un plan déjà encadré, qui réunit plusieurs zones (ChoisirPlace).
   if (sansCadre) return grille;
   return (
     <div className="fiche-plan" style={{ opacity: enChargement ? 0.55 : 1 }}>
@@ -145,142 +114,12 @@ function CasePlace({ place, active, mienne, onClick, style }) {
   );
 }
 
-export function Legende() {
-  return (
-    <ul className="fiche-legende" aria-label="Légende du plan">
-      <li>
-        <span className="fiche-legende-case fiche-place--libre" />
-        Libre
-      </li>
-      <li>
-        <span className="fiche-legende-case fiche-place--active" />
-        Sélectionnée
-      </li>
-      <li>
-        <span className="fiche-legende-case fiche-place--occupee" />
-        Occupée
-      </li>
-      <li>
-        <span className="fiche-legende-icone">
-          <PmrIcon />
-        </span>
-        PMR
-      </li>
-      <li>
-        <span className="fiche-legende-icone">
-          <EclairIcon />
-        </span>
-        Électrique
-      </li>
-    </ul>
-  );
-}
-
-export function DetailPlace({ place, zone, tarifHoraire, children }) {
-  return (
-    // La clé relance la courte animation d'apparition à chaque changement de place.
-    <div key={place.id} className="fiche-carte fiche-apparition" aria-live="polite">
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <div>
-          <div style={{ fontSize: 12.5, fontWeight: 700, color: theme.muted }}>Place sélectionnée</div>
-          <div style={{ fontSize: 26, fontWeight: 800, color: theme.ink, lineHeight: 1.15 }}>{place.numero}</div>
-        </div>
-        <span className="fiche-statut">
-          <span />
-          Libre
-        </span>
-      </div>
-
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <Badge>
-          {place.type === "PMR" && <PmrIcon />}
-          {place.type === "ELECTRIQUE" && <EclairIcon />}
-          {formatType(place.type)}
-        </Badge>
-        {zone && (
-          <Badge>
-            Zone {zone.code} · Niveau {zone.niveau}
-          </Badge>
-        )}
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
-        <Stat label="Longueur" value={formatMetres(place.longueur)} />
-        <Stat label="Largeur" value={formatMetres(place.largeur)} />
-        <Stat label="Hauteur max" value={place.hauteurMax ? formatMetres(place.hauteurMax) : "—"} />
-      </div>
-
-      {tarifHoraire != null && (
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "baseline",
-            paddingTop: 14,
-            borderTop: `1px solid ${theme.border}`,
-          }}
-        >
-          <span style={{ fontSize: 13.5, color: theme.muted }}>Tarif</span>
-          <span style={{ fontSize: 17, fontWeight: 800, color: theme.ink }}>
-            {formatTarif(tarifHoraire)} <span style={{ fontSize: 13, fontWeight: 600, color: theme.muted }}>/ h</span>
-          </span>
-        </div>
-      )}
-
-      {children && (
-        <div>
-          {children}
-          <div style={{ fontSize: 12, color: theme.muted, textAlign: "center", marginTop: 10 }}>
-            Le paiement se fait à l'étape suivante.
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** Lien vers le paiement de la place choisie (US2). */
 export function BoutonChoisir({ place }) {
   return (
     <Link to={`/paiement?placeId=${place.id}`} className="fiche-bouton-choisir">
       Choisir cette place
     </Link>
-  );
-}
-
-/** Action principale fixée en bas de l'écran (téléphone / tablette) : place choisie, tarif et bouton. */
-export function BarreChoix({ place, tarifHoraire }) {
-  return (
-    <div className="fiche-barre-action">
-      <div className="fiche-barre-action-contenu">
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: theme.ink }}>Place {place.numero}</div>
-          {tarifHoraire != null && (
-            <div style={{ fontSize: 12.5, color: theme.muted, marginTop: 1 }}>{formatTarif(tarifHoraire)} / h</div>
-          )}
-        </div>
-        <BoutonChoisir place={place} />
-      </div>
-    </div>
-  );
-}
-
-export function AucunePlaceLibre({ autresZones }) {
-  return (
-    <div className="fiche-carte" role="status" style={{ alignItems: "center", textAlign: "center", padding: "28px 20px" }}>
-      <span className="fiche-vide-icone" aria-hidden="true">
-        <VoitureIcon />
-      </span>
-      <div style={{ fontSize: 16, fontWeight: 700, color: theme.ink }}>Aucune place libre dans cette zone</div>
-      <div style={{ fontSize: 13.5, color: theme.muted, lineHeight: 1.45 }}>
-        {autresZones
-          ? "Choisissez une autre zone ci-dessus, ou revenez à la carte pour un autre parking."
-          : "Revenez à la carte pour choisir un autre parking."}
-      </div>
-      <Link to="/" className="fiche-bouton-secondaire">
-        Retour à la carte
-      </Link>
-    </div>
   );
 }
 
@@ -298,73 +137,6 @@ export function PlanSquelette() {
         <div className="fiche-allee" aria-hidden="true" style={{ gridRow: 2 }} />
       </div>
     </div>
-  );
-}
-
-export function DetailSquelette() {
-  return (
-    <div className="fiche-carte" aria-hidden="true">
-      <div className="fiche-squelette" style={{ height: 44, width: "45%", borderRadius: 10 }} />
-      <div className="fiche-squelette" style={{ height: 26, width: "70%", borderRadius: 8 }} />
-      <div className="fiche-squelette" style={{ height: 58, borderRadius: 10 }} />
-      <div className="fiche-squelette" style={{ height: 24, borderRadius: 8 }} />
-    </div>
-  );
-}
-
-export function Message({ children, isErreur }) {
-  return (
-    <div
-      role={isErreur ? "alert" : "status"}
-      style={{
-        padding: 16,
-        borderRadius: 12,
-        background: isErreur ? "#FEF2F2" : theme.surface,
-        border: `1px solid ${isErreur ? "#FECACA" : theme.border}`,
-        color: isErreur ? theme.danger : theme.muted,
-        fontSize: 13.5,
-        textAlign: "center",
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Badge({ children }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 5,
-        padding: "6px 10px",
-        borderRadius: 8,
-        background: theme.chip,
-        color: theme.muted,
-        fontSize: 12.5,
-        fontWeight: 700,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Stat({ label, value }) {
-  return (
-    <div style={{ textAlign: "center", padding: "12px 4px", borderRadius: 10, background: theme.stat }}>
-      <div style={{ fontSize: 16, fontWeight: 700, color: theme.ink }}>{value}</div>
-      <div style={{ fontSize: 11.5, color: theme.muted, marginTop: 2 }}>{label}</div>
-    </div>
-  );
-}
-
-function BackIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={theme.ink} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polyline points="15 18 9 12 15 6" />
-    </svg>
   );
 }
 
@@ -426,20 +198,6 @@ export function disposerPlaces(places) {
  * ne peuvent pas s'écrire en styles en ligne.
  */
 export const STYLES_FICHE = `
-  .fiche-page { max-width: 640px; margin: 0 auto; padding: 16px 16px 112px; box-sizing: border-box; }
-  .fiche-entete { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-  .fiche-entete h1 { margin: 0; font-size: 18px; font-weight: 800; color: ${theme.ink}; }
-  .fiche-retour {
-    width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    background: ${theme.surface}; border: 1px solid ${theme.border};
-    transition: background 0.15s ease, border-color 0.15s ease;
-  }
-  .fiche-retour:hover { background: ${theme.chip}; border-color: ${theme.borderStrong}; }
-  .fiche-ariane { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12.5px; color: ${theme.muted}; white-space: nowrap; }
-  /* Un nom de parking long est tronqué, le niveau et la zone restent toujours lisibles. */
-  .fiche-ariane-parking { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-
   .fiche-zones { display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
   .fiche-zones::-webkit-scrollbar { display: none; }
   .fiche-zone {
@@ -453,15 +211,6 @@ export const STYLES_FICHE = `
   .fiche-zone[aria-pressed="true"] { background: ${theme.accent}; border-color: ${theme.accent}; color: #FFFFFF; }
   .fiche-zone-compteur { padding: 4px 9px; border-radius: 999px; background: ${theme.chip}; color: ${theme.muted}; font-size: 12px; }
   .fiche-zone[aria-pressed="true"] .fiche-zone-compteur { background: rgba(255, 255, 255, 0.2); color: #FFFFFF; }
-
-  .fiche-colonnes { display: flex; flex-direction: column; gap: 14px; }
-  .fiche-carte {
-    display: flex; flex-direction: column; gap: 14px; padding: 16px;
-    background: ${theme.surface}; border: 1px solid ${theme.border}; border-radius: 16px;
-    box-shadow: 0 2px 8px rgba(18, 21, 28, 0.04);
-  }
-  .fiche-carte-titre { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 12.5px; font-weight: 700; }
-  .fiche-carte-titre h2 { margin: 0; font-size: 15px; font-weight: 700; color: ${theme.ink}; }
 
   .fiche-plan { overflow-x: auto; padding: 12px; border-radius: 12px; background: ${theme.map}; transition: opacity 0.2s ease; }
   .fiche-grille {
@@ -501,8 +250,7 @@ export const STYLES_FICHE = `
   .fiche-place--mienne .fiche-place-icone { color: rgba(255, 255, 255, 0.55); }
   /* Le numéro garde la même taille sur toutes les cases : c'est l'icône qui s'adapte, pas le texte. */
   .fiche-place:disabled .fiche-place-icone, .fiche-place:disabled .fiche-place-icone svg { height: 18px; width: auto; }
-  .fiche-place:focus-visible, .fiche-zone:focus-visible, .fiche-retour:focus-visible,
-  .fiche-bouton-choisir:focus-visible, .fiche-bouton-secondaire:focus-visible {
+  .fiche-place:focus-visible, .fiche-zone:focus-visible, .fiche-bouton-choisir:focus-visible {
     outline: 3px solid ${theme.ink}; outline-offset: 2px;
   }
   @media (hover: hover) {
@@ -512,80 +260,37 @@ export const STYLES_FICHE = `
     .fiche-bouton-choisir:hover { filter: brightness(0.93); }
   }
 
-  .fiche-legende {
-    display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none;
-    font-size: 12.5px; color: ${theme.muted};
-  }
-  .fiche-legende li { display: flex; align-items: center; gap: 6px; }
-  .fiche-legende-case { width: 16px; height: 16px; box-sizing: border-box; border-radius: 5px; border-width: 2px; border-style: solid; box-shadow: none; transform: none; }
-  .fiche-legende-icone { display: flex; color: ${theme.accent}; }
-
-  .fiche-statut {
-    display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
-    border: 1px solid ${theme.successBg}; color: ${theme.successText}; font-size: 12.5px; font-weight: 700;
-  }
-  .fiche-statut span { width: 8px; height: 8px; border-radius: 50%; background: ${theme.success}; }
-  .fiche-vide-icone {
-    width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    background: ${theme.chip}; color: ${theme.mutedLight};
-  }
-
   .fiche-bouton-choisir {
     display: block; text-align: center; padding: 16px; border-radius: 12px;
     background: ${theme.accent}; color: #FFFFFF; font-size: 15px; font-weight: 700; text-decoration: none;
     transition: filter 0.15s ease;
   }
-  .fiche-bouton-secondaire {
-    padding: 12px 18px; border-radius: 11px; border: 1px solid ${theme.borderStrong};
-    color: ${theme.ink}; font-size: 14px; font-weight: 700; text-decoration: none;
-  }
-  .fiche-barre-action {
-    position: fixed; left: 0; right: 0; bottom: 0;
-    padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
-    background: ${theme.surface}; border-top: 1px solid ${theme.border};
-    box-shadow: 0 -8px 24px rgba(18, 21, 28, 0.08);
-  }
-  .fiche-barre-action-contenu { display: flex; align-items: center; gap: 16px; max-width: 608px; margin: 0 auto; }
-  .fiche-barre-action-contenu .fiche-bouton-choisir { flex: 1; }
 
-  .fiche-apparition { animation: fiche-apparition 0.18s ease-out; }
-  @keyframes fiche-apparition { from { opacity: 0.4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   .fiche-squelette { border: none; background: ${theme.chip}; animation: fiche-squelette 1.2s ease-in-out infinite; }
   .fiche-plan .fiche-squelette { background: ${theme.surface}; }
   @keyframes fiche-squelette { 50% { opacity: 0.45; } }
 
-  /* Tablette : mêmes blocs empilés, cases plus grandes. */
+  /* Tablette : cases plus grandes. */
   @media (min-width: 600px) {
-    .fiche-page { padding: 24px 24px 120px; }
-    .fiche-entete h1 { font-size: 20px; }
-    .fiche-carte { padding: 20px; }
     .fiche-plan { padding: 20px; }
     .fiche-grille { gap: 12px; }
     .fiche-place { height: 76px; font-size: 14px; }
     .fiche-allee { height: 36px; }
   }
 
-  /* Ordinateur : plan à gauche, fiche de la place à droite. */
+  /* Ordinateur */
   @media (min-width: 900px) {
-    .fiche-page { max-width: 1120px; padding: 32px 32px 48px; }
-    .fiche-entete { margin-bottom: 24px; }
-    .fiche-entete h1 { font-size: 22px; }
-    .fiche-ariane { font-size: 13.5px; }
     .fiche-zones { margin-bottom: 16px; }
-    .fiche-colonnes { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 24px; align-items: start; }
-    .fiche-detail { position: sticky; top: 24px; }
-    .fiche-carte { padding: 24px; gap: 18px; }
     .fiche-plan { padding: 28px 24px; }
     .fiche-grille { gap: 14px; }
     .fiche-place { height: 84px; font-size: 15px; }
     .fiche-allee { height: 44px; }
-    .fiche-legende { gap: 10px 20px; font-size: 13px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .fiche-place, .fiche-zone, .fiche-plan { transition: none; }
     .fiche-place--active, .fiche-place--libre:hover { transform: none; }
-    .fiche-apparition, .fiche-squelette { animation: none; }
+    .fiche-squelette { animation: none; }
   }
 `;
 

@@ -165,9 +165,8 @@ export default function Paiement() {
 
   const moyenChoisi = MOYENS.find((m) => m.cle === moyenCle);
   const montant = place ? (place.tarifHoraire * dureeMinutes) / 60 : null;
-  const plan = place ? `/plan-parking?parkingId=${place.parkingId}` : "/";
-  const retourPlace = place ? `/fiche-place/${place.parkingId}` : "/";
-  const retour = estProlongation ? `/prolongation?stationnementId=${stationnementId}` : retourPlace;
+  const plan = place ? `/choisir-place?parkingId=${place.parkingId}` : "/";
+  const retour = estProlongation ? `/prolongation?stationnementId=${stationnementId}` : plan;
   // Période payée : à partir de maintenant, ou à partir de la fin actuelle pour une prolongation.
   const debutPeriode = estProlongation && place ? new Date(place.finActuelle).getTime() : maintenant;
 
