@@ -11,6 +11,8 @@
  * une prolongation. Récupère le paiement et son stationnement (GET /api/paiements/{id}) : montant, heure de
  * fin, et le reçu consultable dans l'application.
  * Le reçu ne contient jamais le numéro de carte : l'API ne le renvoie pas et le serveur ne le conserve pas.
+ * Si le paiement a été fait par un conducteur connecté (US16), l'écran et le reçu reprennent son nom
+ * ("Camille M.") ; pour un paiement sans compte ils ne changent pas.
  *
  * "Voir mon stationnement" mène au suivi du stationnement en cours (StationnementActif.jsx).
  */
@@ -76,7 +78,9 @@ export default function Confirmation() {
                 <polyline points="5 12.5 10 17.5 19 7" />
               </svg>
             </span>
-            <div style={{ fontSize: 20, fontWeight: 800 }}>Paiement validé</div>
+            <div style={{ fontSize: 20, fontWeight: 800 }}>
+              {paiement.payeur ? `Merci ${paiement.payeur.split(" ")[0]}, paiement validé` : "Paiement validé"}
+            </div>
             <div style={{ fontSize: 40, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>
               {formatEuros(paiement.montant)}
             </div>
@@ -135,6 +139,11 @@ function Recu({ paiement }) {
         <div className="sta-ligne">
           Date <strong>{formatDateFr.format(new Date(paiement.datePaiement))}</strong>
         </div>
+        {paiement.payeur && (
+          <div className="sta-ligne">
+            Compte <strong>{paiement.payeur}</strong>
+          </div>
+        )}
         <div className="sta-ligne">
           Parking
           <strong>

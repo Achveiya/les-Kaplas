@@ -58,6 +58,11 @@ public class Paiement {
     @Column(name = "periode_fin")
     private LocalDateTime periodeFin;
 
+    /** Compte du conducteur connecté au moment de payer (US16) ; null pour un paiement sans compte. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "utilisateur_id")
+    private Utilisateur utilisateur;
+
     protected Paiement() {
     }
 
@@ -77,6 +82,9 @@ public class Paiement {
     public void setStatut(StatutPaiement statut) { this.statut = statut; }
     public String getReferenceTransaction() { return referenceTransaction; }
     public void setReferenceTransaction(String referenceTransaction) { this.referenceTransaction = referenceTransaction; }
+
+    public Utilisateur getUtilisateur() { return utilisateur; }
+    public void setUtilisateur(Utilisateur utilisateur) { this.utilisateur = utilisateur; }
 
     public TypePaiement getType() { return type; }
     public LocalDateTime getPeriodeDebut() { return periodeDebut; }

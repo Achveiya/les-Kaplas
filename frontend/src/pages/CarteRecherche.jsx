@@ -20,6 +20,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { fetchParkings } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
+import { BoutonCompte } from "../components/Compte";
 import Marque from "../components/Marque";
 import useEstBureau from "../hooks/useEstBureau";
 import { theme, disponibiliteColor } from "../theme";
@@ -43,7 +44,7 @@ const ZOOM_MIN_CENTRAGE = 15;
 /** Au-delà de cette distance des parkings, la position du conducteur n'entre pas dans le cadrage. */
 const DISTANCE_CADRAGE_CONDUCTEUR_M = 3000;
 /** Espace (px) à laisser libre autour des repères : sur téléphone, la recherche et la fiche recouvrent la carte. */
-const MARGES_CARTE_MOBILE = { haut: 228, bas: 300, cotes: 48 };
+const MARGES_CARTE_MOBILE = { haut: 240, bas: 300, cotes: 48 };
 const MARGES_CARTE_BUREAU = { haut: 72, bas: 48, cotes: 64 };
 /** Vitesse de marche moyenne, pour estimer le temps à pied jusqu'au parking. */
 const VITESSE_MARCHE_M_PAR_MIN = 80;
@@ -174,7 +175,10 @@ export default function CarteRecherche() {
           }}
         >
           <div style={{ padding: "24px 24px 16px" }}>
-            <Marque style={{ marginBottom: 22 }} />
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 22 }}>
+              <Marque />
+              <BoutonCompte />
+            </div>
             <h1 style={{ fontSize: 22, fontWeight: 800, color: theme.ink, margin: "0 0 16px" }}>Trouver une place</h1>
             {recherchePanneau}
           </div>
@@ -209,7 +213,10 @@ export default function CarteRecherche() {
       {carte}
 
       <div style={{ position: "absolute", top: 12, left: 16, right: 16, zIndex: 3, maxWidth: 560, margin: "0 auto" }}>
-        <Marque compacte style={{ marginBottom: 8 }} />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
+          <Marque compacte />
+          <BoutonCompte ombre />
+        </div>
         {recherchePanneau}
       </div>
 

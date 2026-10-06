@@ -32,7 +32,7 @@ public class Stationnement {
     @JoinColumn(name = "place_id", nullable = false)
     private Place place;
 
-    /** Conducteur connecté ayant démarré le stationnement ; null si inconnu. */
+    /** Conducteur connecté ayant payé le stationnement (US16) ; null pour un stationnement payé sans compte. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "utilisateur_id")
     private Utilisateur utilisateur;

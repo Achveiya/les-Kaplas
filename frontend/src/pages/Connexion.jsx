@@ -1,46 +1,132 @@
 /**
- * Écran : Connexion / inscription
- * User Story : US16 – Créer un compte / se connecter
- * Responsable : Achveiya Appudurai
- * Sprint : 1 — Statut : ❌ à faire (maquette de référence fournie, pas de code)
+ * Écran : Connexion
+ * User Story : US16 – Créer un compte / se connecter (SCRUM-32)
+ * Responsable : Mélissa Tefit (repris d'Achveiya Appudurai)
  *
- * Objectif
- * --------
- * Permettre au conducteur de créer un compte et de se connecter, pour
- * retrouver ses réservations, véhicules et moyens de paiement.
+ * Maquette de référence : artboard "1. Connexion"
  *
- * Maquette de référence (inspiration visuelle uniquement — à adapter)
- * ------------------------------------------------------------------
- * Artboard "1. Connexion"
+ * Premier écran de l'application. Le conducteur se connecte avec son e-mail et son mot de passe
+ * (POST /api/auth/connexion) : la session ouverte est conservée après un rechargement de la page.
+ * Le message d'erreur est le même pour un e-mail inconnu et pour un mauvais mot de passe.
  *
- * API à créer (backend, sous-tâche "Authentification sécurisée")
- * ------------------------------------------------------------------
- * POST /api/auth/inscription  { nom, prenom, email, motDePasse } -> 201
- * POST /api/auth/connexion    { email, motDePasse } -> { token }
- * (mots de passe chiffrés/hashés côté serveur, jamais en clair)
+ * "Continuer sans compte" laisse utiliser l'application sans se connecter : le compte est facultatif,
+ * y compris pour payer.
  *
- * Critères d'acceptation
- * -----------------------
- * - Formulaire connexion (email, mot de passe) avec messages d'erreur clairs
- *   (email déjà utilisé, mot de passe faux)
- * - Lien vers l'inscription
- * - Après connexion, session sécurisée (jeton stocké) et redirection vers le dashboard
- *
- * Prompt IA prêt à l'emploi
- * ---------------------------
- * "Crée un composant React de connexion avec un formulaire email/mot de passe,
- * appelant POST /api/auth/connexion, affichant les erreurs de validation,
- * avec un lien 'Créer un compte' vers un second formulaire d'inscription
- * (nom, prénom, email, mot de passe). Stocke le jeton reçu (ex. dans le
- * localStorage ou un contexte React) et redirige vers /dashboard en cas de succès."
+ * Le bloc "Mode démonstration" (rappel de l'e-mail du compte de test) n'existe qu'en développement :
+ * il est absent de l'application compilée pour la production.
  */
-import React from "react";
+import React, { useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, useRetourApresConnexion } from "../components/Compte";
+import { STYLES_STATIONNEMENT } from "../components/Stationnement";
+import { EMAIL_COMPTE_DEMO, continuerSansCompte, seConnecter, useSession } from "../session";
 
 export default function Connexion() {
-  // TODO: formulaire connexion/inscription, appel API, gestion du jeton
+  const session = useSession();
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const retour = useRetourApresConnexion();
+  const [email, setEmail] = useState("");
+  const [motDePasse, setMotDePasse] = useState("");
+  const [erreur, setErreur] = useState(null);
+  const [envoi, setEnvoi] = useState(false);
+
+  // Déjà connecté : rien à faire ici.
+  if (session && !envoi) return <Navigate to={retour} replace />;
+
+  function connecter(evenement) {
+    evenement.preventDefault();
+    setEnvoi(true);
+    setErreur(null);
+    seConnecter({ email, motDePasse })
+      .then(() => navigate(retour, { replace: true }))
+      .catch((echec) => {
+        setErreur(echec.message);
+        setEnvoi(false);
+      });
+  }
+
+  function entrerSansCompte() {
+    continuerSansCompte();
+    navigate(retour, { replace: true });
+  }
+
   return (
-    <div>
-      {/* TODO: implémenter selon la description ci-dessus */}
+    <div className="cpt-page">
+      <style>{STYLES_STATIONNEMENT + STYLES_COMPTE}</style>
+      <main className="cpt-colonne">
+        <div className="cpt-marque">
+          <span className="cpt-logo" aria-hidden="true">
+            K
+          </span>
+          <h1>
+            Park &amp; See
+            <small>par Les Kaplas</small>
+          </h1>
+          <p>Trouvez et payez votre stationnement en quelques secondes</p>
+        </div>
+
+        <form onSubmit={connecter} className="cpt-formulaire">
+          <Champ
+            id="email"
+            libelle="Adresse e-mail"
+            type="email"
+            autoComplete="email"
+            placeholder="vous@exemple.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <ChampMotDePasse
+            id="mot-de-passe"
+            libelle="Mot de passe"
+            autoComplete="current-password"
+            value={motDePasse}
+            onChange={(e) => setMotDePasse(e.target.value)}
+            required
+          />
+          <Retour erreur={erreur} />
+          <button type="submit" disabled={envoi} className="sta-bouton">
+            {envoi ? "Connexion..." : "Se connecter"}
+          </button>
+        </form>
+
+        <div className="cpt-separateur">ou</div>
+
+        <button type="button" onClick={entrerSansCompte} className="sta-bouton sta-bouton--secondaire">
+          Continuer sans compte
+        </button>
+
+        {import.meta.env.DEV && (
+          <details className="cpt-demo">
+            <summary>Mode démonstration</summary>
+            <div>
+              <span>
+                Compte de test : <code>{EMAIL_COMPTE_DEMO}</code>
+                <br />
+                Son mot de passe est celui des données de test.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail(EMAIL_COMPTE_DEMO);
+                  setErreur(null);
+                  document.getElementById("mot-de-passe")?.focus();
+                }}
+              >
+                Utiliser
+              </button>
+            </div>
+          </details>
+        )}
+
+        <p className="cpt-pied">
+          Pas encore de compte ?{" "}
+          <Link to="/inscription" state={state} className="cpt-lien">
+            Créer un compte
+          </Link>
+        </p>
+      </main>
     </div>
   );
 }

@@ -1,6 +1,8 @@
 // Base URL du backend Spring Boot. En dev, on la laisse vide : Vite relaie /api vers
 // http://localhost:8080 (voir vite.config.js), ce qui évite les erreurs CORS du navigateur.
 // Backend : mvn spring-boot:run -Dspring-boot.run.profiles=local (voir docs/modele-donnees-us1.md).
+import { jetonSession, oublierSession, utilisateurSession } from "./session";
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
 // Jeu de données de secours : sert uniquement si le backend n'est pas lancé (pas de réponse
@@ -223,15 +225,18 @@ export async function fetchPlace(placeId) {
  * US2 / US17 - POST /api/paiements : paie et démarre un stationnement ({ placeId, ... }), ou paie la
  * prolongation d'un stationnement en cours ({ stationnementId, ... }). Le montant est calculé par le serveur.
  * Renvoie le paiement accepté, ou lève une ErreurPaiement (402 refusé, 503 erreur technique,
- * 409 place déjà prise ou stationnement terminé).
+ * 409 place déjà prise ou stationnement terminé, 401 session expirée).
+ * US16 : si le conducteur est connecté, son jeton est joint et le paiement est rattaché à son compte ;
+ * sinon c'est un paiement sans compte.
  */
 export async function payerStationnement({ placeId, stationnementId, dureeMinutes, moyen, numeroCarte }) {
   const demande = { placeId, stationnementId, dureeMinutes, moyen, numeroCarte };
+  const jeton = jetonSession();
   let reponse;
   try {
     reponse = await fetch(`${API_BASE_URL}/api/paiements`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) },
       body: JSON.stringify(demande),
     });
   } catch {
@@ -241,6 +246,11 @@ export async function payerStationnement({ placeId, stationnementId, dureeMinute
   if (reponse.status === 201) {
     signalerModeDemo(false);
     return corps;
+  }
+  if (reponse.status === 401) {
+    // Le serveur ne reconnaît plus la session : elle est fermée ici aussi, et rien n'a été payé.
+    oublierSession();
+    throw new ErreurPaiement("SESSION_EXPIREE", "Votre session a expiré.");
   }
   if (reponse.status === 402) throw new ErreurPaiement("REFUSE", corps?.message ?? "Le moyen de paiement a été refusé.");
   if (reponse.status === 503 && corps?.code === "ERREUR_TECHNIQUE") throw new ErreurPaiement("ERREUR_TECHNIQUE", corps.message);
@@ -263,6 +273,13 @@ export async function fetchPaiement(paiementId) {
     if (!paiement && !err.reponseBackend) throw new Error(`Paiement de démonstration inconnu : ${paiementId}`);
     return secours(err, `/api/paiements/${paiementId}`, paiement);
   }
+}
+
+/** Comme le serveur : { payeur: "Camille M." } pour un conducteur connecté, rien pour un paiement sans compte. */
+function nomPayeurDemo() {
+  const utilisateur = utilisateurSession();
+  if (!utilisateur) return {};
+  return { payeur: utilisateur.nom ? `${utilisateur.prenom} ${utilisateur.nom[0]}.` : utilisateur.prenom };
 }
 
 /** Paiements acceptés sans backend : gardés en mémoire le temps de la session, pour afficher le reçu. */
@@ -358,6 +375,7 @@ function payerEnDemo({ placeId, stationnementId, dureeMinutes, moyen, numeroCart
     adresse: MOCK_STATIONNEMENT.adresse,
     tarifHoraire: MOCK_STATIONNEMENT.tarifHoraire,
     immatriculation: MOCK_STATIONNEMENT.immatriculation,
+    ...nomPayeurDemo(),
   };
   PAIEMENTS_DEMO.set(String(paiement.id), paiement);
   return paiement;

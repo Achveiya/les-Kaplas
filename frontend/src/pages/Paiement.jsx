@@ -26,19 +26,24 @@
  * 503 erreur technique ; 409 place déjà prise ou stationnement terminé. Dans ces trois cas rien n'est
  * enregistré ni débité.
  *
- * DONNÉES DE TEST, à remplacer quand la connexion (US16, SCRUM-32) existera :
- * - le compte et le véhicule : le stationnement est enregistré pour le conducteur de test (Camille Martin) et
- *   son véhicule (AB-123-CD), affichés en lecture seule dans les étapes "Connexion", "Informations personnelles"
- *   et "Véhicule". Ils deviendront ceux du conducteur connecté ;
+ * COMPTE (US16, SCRUM-32) : le compte est facultatif. Si le conducteur est connecté, l'étape "Compte" affiche
+ * "Connecté en tant que <prénom>", son jeton est joint au paiement, et le paiement comme le stationnement sont
+ * rattachés à son compte. Sinon l'étape affiche "Paiement sans compte" et le paiement se fait comme avant.
+ * Si la session a expiré (401), rien n'est payé : le conducteur se reconnecte ou paie sans compte.
+ *
+ * DONNÉES DE TEST :
+ * - le véhicule : tous les stationnements sont enregistrés pour le véhicule de test (AB-123-CD), affiché en
+ *   lecture seule dans l'étape "Véhicule". Il deviendra celui du conducteur connecté ;
  * - la carte enregistrée "Carte •••• 4242" : c'est la carte de test acceptée, pas une vraie carte mémorisée.
  *   Elle deviendra le moyen de paiement enregistré du conducteur connecté.
  * Les cartes de test sont rappelées dans le bloc "Mode démonstration", replié par défaut.
  */
 import React, { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { CARTES_DE_TEST, fetchPlace, fetchStationnement, payerStationnement } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
 import { BarreAction, EcranStationnement, EnTeteEcran, formatEuros } from "../components/Stationnement";
+import { useSession } from "../session";
 import { theme } from "../theme";
 
 /** Durées proposées, en minutes, pour un nouveau stationnement et pour une prolongation, avec la durée par défaut. */
@@ -46,10 +51,8 @@ const DUREES_MIN = [30, 60, 120, 180];
 const DUREE_PAR_DEFAUT_MIN = 60;
 const DUREES_PROLONGATION_MIN = [15, 30, 60];
 const DUREE_PROLONGATION_PAR_DEFAUT_MIN = 30;
-/** Véhicule du conducteur de test, utilisé par le backend tant que la connexion (US16) n'existe pas. */
+/** Véhicule de test, utilisé par le backend pour tous les stationnements tant que les comptes n'ont pas leurs véhicules. */
 const VEHICULE_TEST = "AB-123-CD";
-/** Conducteur du jeu de données de test, propriétaire de ce véhicule : le stationnement est enregistré à son nom. */
-const CONDUCTEUR_TEST = { prenom: "Camille", nom: "Martin", email: "camille.martin@example.com" };
 /** Délai de l'alerte avant expiration (le même que SEUIL_ALERTE_MIN de StationnementActif.jsx). */
 const MINUTES_ALERTE = 10;
 /** Carte enregistrée du conducteur de test : la carte de test acceptée (donnée de test, voir l'en-tête). */
@@ -95,6 +98,11 @@ const MESSAGES_ERREUR = {
     texte: "Ce stationnement est arrivé à sa fin : il ne peut plus être prolongé.",
     suite: "Aucun montant n'a été débité.",
   },
+  SESSION_EXPIREE: {
+    titre: "Session expirée",
+    texte: "Votre session a expiré : le paiement n'a pas été envoyé.",
+    suite: "Aucun montant n'a été débité. Reconnectez-vous, ou confirmez à nouveau pour payer sans compte.",
+  },
   INVALIDE: { titre: "Paiement impossible", texte: "La demande de paiement n'a pas pu être envoyée.", suite: "Aucun montant n'a été débité." },
 };
 
@@ -107,6 +115,11 @@ export default function Paiement() {
   const durees = estProlongation ? DUREES_PROLONGATION_MIN : DUREES_MIN;
   const dureeDemandee = Number(parametres.get("duree"));
   const navigate = useNavigate();
+  const location = useLocation();
+  /** Le conducteur connecté, ou null pour un paiement sans compte. */
+  const utilisateur = useSession()?.utilisateur ?? null;
+  /** Pour revenir à ce paiement après s'être connecté. */
+  const versConnexion = { retour: location.pathname + location.search };
 
   /** Ce qui est payé : la place choisie, ou la place du stationnement à prolonger (avec finActuelle). */
   const [place, setPlace] = useState(null);
@@ -333,32 +346,48 @@ export default function Paiement() {
               </div>
             </fieldset>
 
-            {/* Compte, informations et véhicule : ceux du conducteur de test, en lecture seule (voir l'en-tête du fichier) */}
-            <EtapeRepliable titre="Connexion" resume={`${CONDUCTEUR_TEST.prenom} ${CONDUCTEUR_TEST.nom} · compte de test`}>
-              <p>
-                Vous payez avec le compte du conducteur de test. La connexion et l'inscription arriveront avec la gestion
-                des comptes.
-              </p>
-            </EtapeRepliable>
+            {/* Compte : facultatif. Connecté, le paiement est rattaché au compte ; sinon il se fait sans compte. */}
+            {utilisateur ? (
+              <EtapeRepliable titre="Compte" resume={`Connecté en tant que ${utilisateur.prenom}`}>
+                <dl className="pai-infos">
+                  <div>
+                    <dt>Prénom</dt>
+                    <dd>{utilisateur.prenom}</dd>
+                  </div>
+                  <div>
+                    <dt>Nom</dt>
+                    <dd>{utilisateur.nom}</dd>
+                  </div>
+                  <div>
+                    <dt>E-mail</dt>
+                    <dd>{utilisateur.email}</dd>
+                  </div>
+                </dl>
+                <p style={{ marginTop: 14 }}>
+                  Ce paiement et ce stationnement seront rattachés à votre compte : vous les retrouverez dans{" "}
+                  <Link to="/mon-compte" className="pai-lien">
+                    Mon compte
+                  </Link>
+                  .
+                </p>
+              </EtapeRepliable>
+            ) : (
+              <EtapeRepliable titre="Compte" resume="Paiement sans compte">
+                <p>
+                  Vous payez sans compte : ce paiement ne sera rattaché à aucun compte.{" "}
+                  <Link to="/connexion" state={versConnexion} className="pai-lien">
+                    Se connecter
+                  </Link>{" "}
+                  ou{" "}
+                  <Link to="/inscription" state={versConnexion} className="pai-lien">
+                    créer un compte
+                  </Link>{" "}
+                  pour le retrouver ensuite dans « Mon compte ».
+                </p>
+              </EtapeRepliable>
+            )}
 
-            <EtapeRepliable titre="Informations personnelles" resume={CONDUCTEUR_TEST.email}>
-              <dl className="pai-infos">
-                <div>
-                  <dt>Prénom</dt>
-                  <dd>{CONDUCTEUR_TEST.prenom}</dd>
-                </div>
-                <div>
-                  <dt>Nom</dt>
-                  <dd>{CONDUCTEUR_TEST.nom}</dd>
-                </div>
-                <div>
-                  <dt>E-mail</dt>
-                  <dd>{CONDUCTEUR_TEST.email}</dd>
-                </div>
-              </dl>
-            </EtapeRepliable>
-
-            <EtapeRepliable titre="Véhicule" resume={VEHICULE_TEST}>
+            <EtapeRepliable titre="Véhicule" resume={`${VEHICULE_TEST} · véhicule de test`}>
               <dl className="pai-infos">
                 <div>
                   <dt>Immatriculation</dt>
@@ -384,6 +413,11 @@ export default function Paiement() {
                     {erreur.texte} {erreur.suite}
                   </span>
                   {erreur.type === "PLACE_PRISE" && <Link to={plan}>Retour au plan du parking</Link>}
+                  {erreur.type === "SESSION_EXPIREE" && (
+                    <Link to="/connexion" state={versConnexion}>
+                      Se reconnecter
+                    </Link>
+                  )}
                   {erreur.type === "STATIONNEMENT_TERMINE" && <Link to={plan}>Choisir une nouvelle place</Link>}
                 </div>
               )}
@@ -596,6 +630,9 @@ const STYLES_PAIEMENT = `
   .pai-etape-resume svg { flex-shrink: 0; color: ${theme.success}; }
   .pai-etape-contenu { margin-top: 16px; padding-top: 16px; border-top: 1px solid ${theme.border}; font-size: 14px; color: ${theme.muted}; line-height: 1.5; }
   .pai-etape-contenu p { margin: 0; }
+  .pai-lien { color: ${theme.accent}; font-weight: 700; text-decoration: none; }
+  .pai-lien:hover { text-decoration: underline; }
+  .pai-lien:focus-visible { outline: 3px solid ${theme.ink}; outline-offset: 2px; border-radius: 4px; }
   .pai-infos { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
   .pai-infos dt { font-size: 12.5px; color: ${theme.muted}; }
   .pai-infos dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; color: ${theme.ink}; overflow-wrap: anywhere; }

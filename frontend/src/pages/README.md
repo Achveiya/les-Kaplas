@@ -14,8 +14,10 @@ Maquette complète (11 écrans, parcours cliquable) : le lien n'est pas conserv�
 |---|---|---|---|
 | `CarteRecherche.jsx` | US1 | Mélissa Tefit | ✅ maquette validée |
 | `InfosParking.jsx` | US1 / US3 | Mélissa Tefit | ✅ codé (infos du parking : disponibilité, caractéristiques, tarifs) |
-| `Connexion.jsx` | US16 | Achveiya Appudurai | ❌ à faire |
-| `Paiement.jsx` | US2 | Mélissa Tefit (repris de Léo Wimart) | ✅ codé (paiement simulé, aucun débit réel) |
+| `Connexion.jsx` | US16 | Mélissa Tefit (repris d'Achveiya Appudurai) | ✅ codé |
+| `Inscription.jsx` | US16 | Mélissa Tefit | ✅ codé |
+| `MonCompte.jsx` | US16 | Mélissa Tefit | ✅ codé (mes paiements, profil, mot de passe, déconnexion) |
+| `Paiement.jsx` | US2 | Mélissa Tefit (repris de Léo Wimart) | ✅ codé (paiement simulé, aucun débit réel ; avec ou sans compte) |
 | `Confirmation.jsx` | US2 | Mélissa Tefit (repris de Léo Wimart) | ✅ codé (paiement validé + reçu) |
 | `StationnementActif.jsx` | US4 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé |
 | `Prolongation.jsx` | US4 / US17 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé (durée à ajouter, puis paiement du complément et reçu) |

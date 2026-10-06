@@ -39,6 +39,10 @@ Pour une prolongation, `placeId` est remplacé par `stationnementId` :
   paiement ne propose que la carte.
 - `dureeMinutes` : de 15 minutes à 24 heures.
 - **Le montant n'est pas envoyé** : le serveur le calcule (tarif horaire du parking × durée, arrondi au centime).
+- **Le compte est facultatif** : avec un jeton de session valide dans `Authorization: Bearer <jeton>`, le
+  paiement et le stationnement sont rattachés au conducteur connecté, et le reçu porte son nom
+  (`"payeur": "Camille M."`). Sans jeton, c'est un paiement sans compte et le reçu ne change pas.
+  Voir [authentification-us16.md](authentification-us16.md).
 
 | Réponse | Cas | Effet |
 |---|---|---|
@@ -47,6 +51,7 @@ Pour une prolongation, `placeId` est remplacé par `stationnementId` :
 | `503` | Erreur technique | Rien n'est enregistré |
 | `409` | La place n'est plus libre, ou le stationnement à prolonger est expiré ou terminé | Rien n'est enregistré |
 | `404` / `400` | Place ou stationnement inconnu / requête invalide | Rien n'est enregistré |
+| `401` | Le jeton envoyé est inconnu, expiré ou fermé | Rien n'est enregistré |
 
 ## Cartes de test
 
@@ -64,7 +69,7 @@ ou un message d'erreur. Seule une référence de transaction simulée (`SIMU-…
 
 ## Limites actuelles
 
-- **Véhicule** : tant que la connexion (US16) n'existe pas, le stationnement est enregistré pour le
-  véhicule du conducteur de test (`AB-123-CD`). Il sera remplacé par celui du conducteur connecté.
+- **Véhicule** : les comptes n'ont pas encore leurs véhicules. Tous les stationnements sont enregistrés
+  pour le véhicule de test (`AB-123-CD`), y compris ceux d'un conducteur connecté.
 - **Paiement refusé** : il n'est pas enregistré, car un paiement est rattaché à un stationnement et
   aucun stationnement n'est créé dans ce cas.
