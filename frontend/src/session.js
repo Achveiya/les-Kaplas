@@ -57,6 +57,21 @@ export function useSession() {
   return useSyncExternalStore(abonner, () => session);
 }
 
+/** Le jeton de la session courante, à joindre aux appels faits au nom du conducteur connecté ; null sans session. */
+export function jetonSession() {
+  return session?.jeton ?? null;
+}
+
+/** Le conducteur connecté ({ prenom, nom, email... }) ou null, hors d'un composant React. */
+export function utilisateurSession() {
+  return session?.utilisateur ?? null;
+}
+
+/** Ferme la session dans le navigateur : le serveur vient de la refuser (jeton expiré ou fermé ailleurs). */
+export function oublierSession() {
+  definirSession(null);
+}
+
 /** Le visiteur a choisi « Continuer sans compte » : l'écran de connexion ne lui est plus imposé dans cet onglet. */
 export function estInvite() {
   try {
@@ -145,6 +160,11 @@ export async function changerMotDePasse({ ancienMotDePasse, nouveauMotDePasse })
     corps: { ancienMotDePasse, nouveauMotDePasse },
     jeton: session.jeton,
   });
+}
+
+/** GET /api/auth/moi/paiements : les paiements rattachés au compte, du plus récent au plus ancien. */
+export function fetchMesPaiements() {
+  return appelerAvecSession("/api/auth/moi/paiements", { jeton: session?.jeton });
 }
 
 /** Appel réservé à un compte connecté : si le serveur ne reconnaît plus la session, elle est fermée ici aussi. */

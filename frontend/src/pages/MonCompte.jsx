@@ -5,13 +5,15 @@
  *
  * Le conducteur connecté consulte et modifie son profil (PATCH /api/auth/moi : prénom, nom, e-mail),
  * change son mot de passe en donnant l'ancien (PATCH /api/auth/moi/mot-de-passe) et se déconnecte
- * (POST /api/auth/deconnexion). Sans session, l'écran renvoie à la connexion.
+ * (POST /api/auth/deconnexion). "Mes paiements" liste les paiements faits en étant connecté
+ * (GET /api/auth/moi/paiements) : date, objet, montant et référence, avec un lien vers le reçu.
+ * Sans session, l'écran renvoie à la connexion.
  */
-import React, { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
-import { Champ, Retour, STYLES_COMPTE, initiales } from "../components/Compte";
-import { EcranStationnement, EnTeteEcran } from "../components/Stationnement";
-import { changerMotDePasse, modifierProfil, seDeconnecter, useSession } from "../session";
+import React, { useEffect, useState } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, initiales } from "../components/Compte";
+import { EcranStationnement, EnTeteEcran, formatEuros } from "../components/Stationnement";
+import { changerMotDePasse, fetchMesPaiements, modifierProfil, seDeconnecter, useSession } from "../session";
 import { theme } from "../theme";
 import { MOT_DE_PASSE_MIN } from "./Inscription";
 
@@ -44,6 +46,7 @@ export default function MonCompte() {
         </div>
       </section>
 
+      <MesPaiements />
       <FormulaireProfil utilisateur={utilisateur} />
       <FormulaireMotDePasse />
 
@@ -51,6 +54,63 @@ export default function MonCompte() {
         Se déconnecter
       </button>
     </EcranStationnement>
+  );
+}
+
+const formatDatePaiement = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** Les paiements rattachés au compte, du plus récent au plus ancien ; chacun ouvre son reçu. */
+function MesPaiements() {
+  const [paiements, setPaiements] = useState(null);
+  const [erreur, setErreur] = useState(null);
+
+  useEffect(() => {
+    let annule = false;
+    fetchMesPaiements()
+      .then((liste) => {
+        if (!annule) setPaiements(liste);
+      })
+      .catch((echec) => {
+        if (!annule) setErreur(echec.message);
+      });
+    return () => {
+      annule = true;
+    };
+  }, []);
+
+  return (
+    <section className="sta-carte" aria-labelledby="titre-paiements">
+      <h2 id="titre-paiements" style={styles.titre}>
+        Mes paiements
+      </h2>
+      {erreur && <Retour erreur={`Vos paiements n'ont pas pu être chargés. ${erreur}`} />}
+      {!erreur && !paiements && <div role="status" aria-label="Chargement des paiements" className="sta-squelette" style={{ height: 64, borderRadius: 12 }} />}
+      {paiements?.length === 0 && (
+        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: theme.muted }}>
+          Aucun paiement pour le moment. Les stationnements payés en étant connecté apparaîtront ici.
+        </p>
+      )}
+      {paiements?.length > 0 && (
+        <ul className="cpt-paiements">
+          {paiements.map((paiement) => (
+            <li key={paiement.id}>
+              <Link to={`/confirmation?paiementId=${paiement.id}`}>
+                <span>
+                  <strong>{paiement.type === "PROLONGATION" ? "Prolongation" : "Stationnement"} · {paiement.parking}</strong>
+                  <small>
+                    {formatDatePaiement.format(new Date(paiement.datePaiement))} · {paiement.referenceTransaction ?? "sans référence"}
+                  </small>
+                </span>
+                <strong className="cpt-montant">{formatEuros(paiement.montant)}</strong>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="sta-note" style={{ textAlign: "left" }}>
+        Paiements simulés : aucun débit réel.
+      </p>
+    </section>
   );
 }
 
@@ -119,19 +179,17 @@ function FormulaireMotDePasse() {
       <h2 id="titre-mot-de-passe" style={styles.titre}>
         Mot de passe
       </h2>
-      <Champ
+      <ChampMotDePasse
         id="ancien-mot-de-passe"
         libelle="Mot de passe actuel"
-        type="password"
         autoComplete="current-password"
         value={champs.ancien}
         onChange={modifier("ancien")}
         required
       />
-      <Champ
+      <ChampMotDePasse
         id="nouveau-mot-de-passe"
         libelle="Nouveau mot de passe"
-        type="password"
         autoComplete="new-password"
         minLength={MOT_DE_PASSE_MIN}
         aide={`${MOT_DE_PASSE_MIN} caractères au minimum.`}
@@ -139,10 +197,9 @@ function FormulaireMotDePasse() {
         onChange={modifier("nouveau")}
         required
       />
-      <Champ
+      <ChampMotDePasse
         id="confirmation-mot-de-passe"
         libelle="Confirmer le nouveau mot de passe"
-        type="password"
         autoComplete="new-password"
         value={champs.confirmation}
         onChange={modifier("confirmation")}

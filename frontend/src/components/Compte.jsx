@@ -1,5 +1,5 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import React, { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useSession } from "../session";
 import { theme } from "../theme";
 
@@ -49,6 +49,33 @@ export function Champ({ id, libelle, aide, ...champ }) {
       {aide && <small id={`${id}-aide`}>{aide}</small>}
     </div>
   );
+}
+
+/** Champ de mot de passe, avec un bouton pour afficher ou masquer ce qui est saisi. */
+export function ChampMotDePasse({ id, libelle, aide, ...champ }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="cpt-champ">
+      <label htmlFor={id}>{libelle}</label>
+      <div className="cpt-secret">
+        <input id={id} type={visible ? "text" : "password"} aria-describedby={aide ? `${id}-aide` : undefined} {...champ} />
+        <button type="button" onClick={() => setVisible((v) => !v)} aria-pressed={visible} aria-controls={id}>
+          {visible ? "Masquer" : "Afficher"}
+          <span className="cpt-hors-ecran"> le mot de passe</span>
+        </button>
+      </div>
+      {aide && <small id={`${id}-aide`}>{aide}</small>}
+    </div>
+  );
+}
+
+/**
+ * L'écran où revenir après la connexion ou l'inscription (par exemple le paiement en cours), transmis par
+ * `state.retour` ; la carte par défaut. Seule une adresse interne est acceptée.
+ */
+export function useRetourApresConnexion() {
+  const retour = useLocation().state?.retour;
+  return typeof retour === "string" && retour.startsWith("/") && !retour.startsWith("//") ? retour : "/";
 }
 
 /** Message de retour d'un formulaire : une erreur (annoncée tout de suite) ou une confirmation. */
@@ -104,10 +131,29 @@ export const STYLES_COMPTE = `
   }
   .cpt-champ input::placeholder { color: ${theme.mutedLight}; }
   .cpt-champ input:focus-visible { outline: 3px solid ${theme.ink}; outline-offset: 2px; }
+  .cpt-secret { position: relative; display: flex; }
+  .cpt-secret input { flex: 1; min-width: 0; padding-right: 96px; }
+  .cpt-secret button {
+    position: absolute; top: 50%; right: 6px; transform: translateY(-50%); cursor: pointer;
+    min-height: 38px; padding: 0 12px; border: none; border-radius: 8px; background: transparent;
+    color: ${theme.accent}; font: 700 13px inherit; font-family: inherit;
+  }
+  .cpt-secret button:hover { background: ${theme.bg}; }
+  .cpt-secret button:focus-visible { outline: 3px solid ${theme.ink}; outline-offset: 1px; }
+  .cpt-hors-ecran { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cpt-champ small { font-size: 12.5px; color: ${theme.muted}; }
   .cpt-retour { padding: 12px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; }
   .cpt-retour--erreur { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
   .cpt-retour--succes { background: ${theme.successBg}; color: ${theme.successText}; font-weight: 600; }
+  .cpt-paiements { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+  .cpt-paiements li + li { border-top: 1px solid ${theme.border}; }
+  .cpt-paiements a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; color: ${theme.ink}; text-decoration: none; }
+  .cpt-paiements a:hover strong:first-child { text-decoration: underline; }
+  .cpt-paiements a:focus-visible { outline: 3px solid ${theme.ink}; outline-offset: 2px; border-radius: 6px; }
+  .cpt-paiements span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .cpt-paiements strong { font-size: 14.5px; font-weight: 700; overflow-wrap: anywhere; }
+  .cpt-paiements small { font-size: 12.5px; color: ${theme.muted}; }
+  .cpt-paiements .cpt-montant { flex-shrink: 0; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .cpt-lien { color: ${theme.accent}; font-weight: 700; text-decoration: none; }
   .cpt-lien:hover { text-decoration: underline; }
   .cpt-lien:focus-visible { outline: 3px solid ${theme.ink}; outline-offset: 2px; border-radius: 4px; }
@@ -121,6 +167,7 @@ export const STYLES_COMPTE = `
     background: ${theme.accent}; color: #FFFFFF; font-size: 32px; font-weight: 800;
   }
   .cpt-marque h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: 0.02em; }
+  .cpt-marque h1 small { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: ${theme.muted}; }
   .cpt-marque p { margin: 0; font-size: 14px; line-height: 1.45; color: ${theme.muted}; }
   .cpt-separateur { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: ${theme.mutedLight}; }
   .cpt-separateur::before, .cpt-separateur::after { content: ""; flex: 1; border-top: 1px solid ${theme.border}; }
