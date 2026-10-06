@@ -19,6 +19,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { fetchParkings } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
+import { BoutonCompte } from "../components/Compte";
 import useEstBureau from "../hooks/useEstBureau";
 import { theme, disponibiliteColor } from "../theme";
 
@@ -41,7 +42,7 @@ const ZOOM_MIN_CENTRAGE = 15;
 /** Au-delà de cette distance des parkings, la position du conducteur n'entre pas dans le cadrage. */
 const DISTANCE_CADRAGE_CONDUCTEUR_M = 3000;
 /** Espace (px) à laisser libre autour des repères : sur téléphone, la recherche et la fiche recouvrent la carte. */
-const MARGES_CARTE_MOBILE = { haut: 190, bas: 300, cotes: 48 };
+const MARGES_CARTE_MOBILE = { haut: 242, bas: 300, cotes: 48 };
 const MARGES_CARTE_BUREAU = { haut: 72, bas: 48, cotes: 64 };
 /** Vitesse de marche moyenne, pour estimer le temps à pied jusqu'au parking. */
 const VITESSE_MARCHE_M_PAR_MIN = 80;
@@ -172,7 +173,10 @@ export default function CarteRecherche() {
           }}
         >
           <div style={{ padding: "24px 24px 16px" }}>
-            <h1 style={{ fontSize: 22, fontWeight: 800, color: theme.ink, margin: "0 0 16px" }}>Trouver une place</h1>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, margin: "0 0 16px" }}>
+              <h1 style={{ fontSize: 22, fontWeight: 800, color: theme.ink, margin: 0 }}>Trouver une place</h1>
+              <BoutonCompte />
+            </div>
             {recherchePanneau}
           </div>
           <div style={{ flex: 1, overflowY: "auto", padding: "0 24px 24px" }}>
@@ -205,7 +209,10 @@ export default function CarteRecherche() {
     <div style={{ position: "relative", height: "100dvh", fontFamily: POLICE }}>
       {carte}
 
-      <div style={{ position: "absolute", top: 16, left: 16, right: 16, zIndex: 3, maxWidth: 560, margin: "0 auto" }}>
+      <div style={{ position: "absolute", top: 12, left: 16, right: 16, zIndex: 3, maxWidth: 560, margin: "0 auto" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+          <BoutonCompte ombre />
+        </div>
         {recherchePanneau}
       </div>
 

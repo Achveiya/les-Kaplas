@@ -66,7 +66,7 @@ export function BarreAction({ children }) {
 const POLICE = "-apple-system, Segoe UI, Roboto, Arial, sans-serif";
 
 /** Les survols, le focus clavier, les animations et les tailles selon l'écran ne s'écrivent pas en styles en ligne. */
-const STYLES_STATIONNEMENT = `
+export const STYLES_STATIONNEMENT = `
   .sta-fond { min-height: 100dvh; background: ${theme.bg}; font-family: ${POLICE}; color: ${theme.ink}; }
   .sta-page { max-width: 480px; margin: 0 auto; padding: 16px 16px 132px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; }
   .sta-entete { display: flex; align-items: center; gap: 12px; margin-bottom: 2px; }

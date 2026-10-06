@@ -14,7 +14,9 @@ Maquette complète (11 écrans, parcours cliquable) : le lien n'est pas conserv�
 |---|---|---|---|
 | `CarteRecherche.jsx` | US1 | Mélissa Tefit | ✅ maquette validée |
 | `FichePlace.jsx` | US1 / US3 | Mélissa Tefit / Léo Wimart | ✅ maquette validée |
-| `Connexion.jsx` | US16 | Achveiya Appudurai | ❌ à faire |
+| `Connexion.jsx` | US16 | Mélissa Tefit (repris d'Achveiya Appudurai) | ✅ codé |
+| `Inscription.jsx` | US16 | Mélissa Tefit | ✅ codé |
+| `MonCompte.jsx` | US16 | Mélissa Tefit | ✅ codé (profil, mot de passe, déconnexion) |
 | `Paiement.jsx` | US2 | Mélissa Tefit (repris de Léo Wimart) | ✅ codé (paiement simulé, aucun débit réel) |
 | `Confirmation.jsx` | US2 | Mélissa Tefit (repris de Léo Wimart) | ✅ codé (paiement validé + reçu) |
 | `StationnementActif.jsx` | US4 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé |
