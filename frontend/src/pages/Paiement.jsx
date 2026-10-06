@@ -7,7 +7,11 @@
  *
  * Le paiement est une SIMULATION : aucun prestataire n'est appelé et rien n'est débité.
  *
- * L'écran arrive avec la place choisie (/paiement?placeId=12). Il affiche le récapitulatif
+ * Deux usages, selon l'adresse :
+ * - /paiement?placeId=12 : payer et démarrer le stationnement de la place choisie ;
+ * - /paiement?stationnementId=3&duree=30 : payer la prolongation d'un stationnement en cours (US4 / US17).
+ *
+ * Pour une place, l'écran affiche le récapitulatif
  * (GET /api/places/{id} : parking, place, tarif), laisse choisir la durée et le moyen de paiement,
  * puis paie avec POST /api/paiements { placeId, dureeMinutes, moyen, numeroCarte }.
  *
@@ -15,8 +19,12 @@
  * le stationnement n'existe pas encore, et le montant est calculé par le serveur (tarif horaire x durée)
  * pour ne pas dépendre de ce qu'envoie le navigateur. Le paiement accepté crée le stationnement.
  *
+ * Pour une prolongation, le récapitulatif vient du stationnement (GET /api/stationnements/{id}) et le paiement
+ * envoie { stationnementId, ... } : s'il est accepté, la fin du stationnement est repoussée de la durée payée.
+ *
  * Réponses : 201 accepté -> écran "Paiement validé" (Confirmation.jsx) ; 402 refusé, avec le motif ;
- * 503 erreur technique ; 409 place déjà prise. Dans ces trois cas rien n'est enregistré ni débité.
+ * 503 erreur technique ; 409 place déjà prise ou stationnement terminé. Dans ces trois cas rien n'est
+ * enregistré ni débité.
  *
  * DONNÉES DE TEST, à remplacer quand la connexion (US16, SCRUM-32) existera :
  * - le compte et le véhicule : le stationnement est enregistré pour le conducteur de test (Camille Martin) et
@@ -28,14 +36,16 @@
  */
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { CARTES_DE_TEST, fetchPlace, payerStationnement } from "../api";
+import { CARTES_DE_TEST, fetchPlace, fetchStationnement, payerStationnement } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
 import { BarreAction, EcranStationnement, EnTeteEcran, formatEuros } from "../components/Stationnement";
 import { theme } from "../theme";
 
-/** Durées proposées, en minutes ; la deuxième est sélectionnée à l'ouverture. */
+/** Durées proposées, en minutes, pour un nouveau stationnement et pour une prolongation, avec la durée par défaut. */
 const DUREES_MIN = [30, 60, 120, 180];
 const DUREE_PAR_DEFAUT_MIN = 60;
+const DUREES_PROLONGATION_MIN = [15, 30, 60];
+const DUREE_PROLONGATION_PAR_DEFAUT_MIN = 30;
 /** Véhicule du conducteur de test, utilisé par le backend tant que la connexion (US16) n'existe pas. */
 const VEHICULE_TEST = "AB-123-CD";
 /** Conducteur du jeu de données de test, propriétaire de ce véhicule : le stationnement est enregistré à son nom. */
@@ -80,17 +90,30 @@ const MESSAGES_ERREUR = {
     texte: "Cette place vient d'être prise par un autre conducteur.",
     suite: "Aucun montant n'a été débité. Choisissez une autre place sur le plan.",
   },
+  STATIONNEMENT_TERMINE: {
+    titre: "Stationnement terminé",
+    texte: "Ce stationnement est arrivé à sa fin : il ne peut plus être prolongé.",
+    suite: "Aucun montant n'a été débité.",
+  },
   INVALIDE: { titre: "Paiement impossible", texte: "La demande de paiement n'a pas pu être envoyée.", suite: "Aucun montant n'a été débité." },
 };
 
 export default function Paiement() {
   const [parametres] = useSearchParams();
   const placeId = parametres.get("placeId");
+  /** Prolongation : le stationnement à prolonger, à la place d'une place à payer. */
+  const stationnementId = parametres.get("stationnementId");
+  const estProlongation = stationnementId != null;
+  const durees = estProlongation ? DUREES_PROLONGATION_MIN : DUREES_MIN;
+  const dureeDemandee = Number(parametres.get("duree"));
   const navigate = useNavigate();
 
+  /** Ce qui est payé : la place choisie, ou la place du stationnement à prolonger (avec finActuelle). */
   const [place, setPlace] = useState(null);
   const [erreurChargement, setErreurChargement] = useState(null);
-  const [dureeMinutes, setDureeMinutes] = useState(DUREE_PAR_DEFAUT_MIN);
+  const [dureeMinutes, setDureeMinutes] = useState(
+    durees.includes(dureeDemandee) ? dureeDemandee : estProlongation ? DUREE_PROLONGATION_PAR_DEFAUT_MIN : DUREE_PAR_DEFAUT_MIN
+  );
   const [moyenCle, setMoyenCle] = useState(MOYENS[0].cle);
   const [autreCarte, setAutreCarte] = useState("");
   const [envoi, setEnvoi] = useState(false);
@@ -104,22 +127,36 @@ export default function Paiement() {
   }, []);
 
   useEffect(() => {
-    if (!placeId) {
+    if (!placeId && !estProlongation) {
       setErreurChargement("Aucune place n'a été choisie.");
       return;
     }
     let annule = false;
-    fetchPlace(placeId)
+    const chargement = estProlongation
+      ? fetchStationnement(stationnementId).then((st) => ({
+          numero: st.place,
+          zone: st.zone,
+          niveau: st.niveau,
+          parkingId: st.parkingId,
+          parking: st.parking,
+          adresse: st.adresse,
+          tarifHoraire: st.tarifHoraire,
+          // Une prolongation n'est possible que tant que le stationnement est en cours.
+          payable: st.statut === "EN_COURS",
+          finActuelle: st.finPrevue,
+        }))
+      : fetchPlace(placeId).then((pl) => ({ ...pl, payable: pl.statut === "LIBRE" }));
+    chargement
       .then((data) => {
         if (!annule) setPlace(data);
       })
       .catch(() => {
-        if (!annule) setErreurChargement("Impossible de charger cette place.");
+        if (!annule) setErreurChargement(estProlongation ? "Impossible de charger ce stationnement." : "Impossible de charger cette place.");
       });
     return () => {
       annule = true;
     };
-  }, [placeId]);
+  }, [placeId, stationnementId, estProlongation]);
 
   // Le message d'erreur est amené à l'écran dès qu'il apparaît (il peut être hors de vue sur téléphone).
   useEffect(() => {
@@ -128,8 +165,10 @@ export default function Paiement() {
 
   const moyenChoisi = MOYENS.find((m) => m.cle === moyenCle);
   const montant = place ? (place.tarifHoraire * dureeMinutes) / 60 : null;
-  const retour = place ? `/fiche-place/${place.parkingId}` : "/";
-  const plan = place ? `/plan-parking?parkingId=${place.parkingId}` : "/";
+  const plan = place ? `/choisir-place?parkingId=${place.parkingId}` : "/";
+  const retour = estProlongation ? `/prolongation?stationnementId=${stationnementId}` : plan;
+  // Période payée : à partir de maintenant, ou à partir de la fin actuelle pour une prolongation.
+  const debutPeriode = estProlongation && place ? new Date(place.finActuelle).getTime() : maintenant;
 
   function choisirMoyen(cle) {
     setMoyenCle(cle);
@@ -146,7 +185,7 @@ export default function Paiement() {
     setEnvoi(true);
     setErreur(null);
     payerStationnement({
-      placeId: place.id,
+      ...(estProlongation ? { stationnementId: Number(stationnementId) } : { placeId: place.id }),
       dureeMinutes,
       moyen: moyenChoisi.moyen,
       numeroCarte: moyenCle === "carte-enregistree" ? CARTE_ENREGISTREE : moyenCle === "autre-carte" ? autreCarte : undefined,
@@ -163,7 +202,11 @@ export default function Paiement() {
   return (
     <EcranStationnement large>
       <style>{STYLES_PAIEMENT}</style>
-      <EnTeteEcran titre="Paiement" retour={retour} libelleRetour="Retour au choix de la place" />
+      <EnTeteEcran
+        titre="Paiement"
+        retour={retour}
+        libelleRetour={estProlongation ? "Retour au choix de la durée" : "Retour au choix de la place"}
+      />
 
       <BandeauDemo />
 
@@ -177,19 +220,23 @@ export default function Paiement() {
         <div role="status" aria-label="Chargement du paiement" className="sta-squelette" style={{ height: 360, borderRadius: 16 }} />
       )}
 
-      {place && place.statut !== "LIBRE" && !envoi && (
+      {place && !place.payable && !envoi && (
         <section role="alert" className="sta-carte" style={{ alignItems: "center", textAlign: "center", padding: "26px 18px" }}>
-          <div style={{ fontSize: 18, fontWeight: 800 }}>Cette place n'est plus libre</div>
+          <div style={{ fontSize: 18, fontWeight: 800 }}>
+            {estProlongation ? "Ce stationnement est terminé" : "Cette place n'est plus libre"}
+          </div>
           <div style={{ fontSize: 14, color: theme.muted, lineHeight: 1.45 }}>
-            La place {place.numero} du {place.parking} a été prise entre-temps. Aucun montant n'a été débité.
+            {estProlongation
+              ? "Il ne peut plus être prolongé. Aucun montant n'a été débité."
+              : `La place ${place.numero} du ${place.parking} a été prise entre-temps. Aucun montant n'a été débité.`}
           </div>
           <Link to={plan} className="sta-bouton sta-bouton--secondaire sta-bouton--compact">
-            Retour au plan du parking
+            {estProlongation ? "Choisir une nouvelle place" : "Retour au plan du parking"}
           </Link>
         </section>
       )}
 
-      {place && (place.statut === "LIBRE" || envoi) && (
+      {place && (place.payable || envoi) && (
         <form onSubmit={confirmer} className="pai-formulaire">
           {/* Récapitulatif : le parking, la place et le détail du prix */}
           <section className="sta-carte pai-recap" aria-label="Récapitulatif du stationnement">
@@ -206,7 +253,7 @@ export default function Paiement() {
             <ul className="pai-atouts">
               <li>
                 <VoitureIcon />
-                {NOMS_TYPES[place.type] ?? place.type}
+                {estProlongation ? "Prolongation du stationnement en cours" : NOMS_TYPES[place.type] ?? place.type}
               </li>
               <li>
                 <RepereIcon />
@@ -218,12 +265,12 @@ export default function Paiement() {
               <h2 className="pai-titre">Détails du prix</h2>
               <dl className="pai-prix">
                 <div>
-                  <dt>Début</dt>
-                  <dd>{formatDateHeure(maintenant)}</dd>
+                  <dt>{estProlongation ? "Fin actuelle" : "Début"}</dt>
+                  <dd>{formatDateHeure(debutPeriode)}</dd>
                 </div>
                 <div>
-                  <dt>Fin</dt>
-                  <dd>{formatDateHeure(maintenant + dureeMinutes * 60_000)}</dd>
+                  <dt>{estProlongation ? "Nouvelle fin" : "Fin"}</dt>
+                  <dd>{formatDateHeure(debutPeriode + dureeMinutes * 60_000)}</dd>
                 </div>
               </dl>
               <details className="pai-total-detail" open>
@@ -234,7 +281,8 @@ export default function Paiement() {
                 </summary>
                 <div>
                   <span>
-                    Stationnement · {formatDuree(dureeMinutes)} à {formatEuros(place.tarifHoraire)} / h
+                    {estProlongation ? "Prolongation" : "Stationnement"} · {formatDuree(dureeMinutes)} à{" "}
+                    {formatEuros(place.tarifHoraire)} / h
                   </span>
                   <span>{formatEuros(montant)}</span>
                 </div>
@@ -271,12 +319,15 @@ export default function Paiement() {
           <div className="pai-etapes">
             {/* Durée */}
             <fieldset className="sta-carte pai-etape">
-              <legend>Durée du stationnement</legend>
-              <div className="pai-durees">
-                {DUREES_MIN.map((duree) => (
+              <legend>{estProlongation ? "Durée à ajouter" : "Durée du stationnement"}</legend>
+              <div className="pai-durees" style={{ gridTemplateColumns: `repeat(${durees.length}, minmax(0, 1fr))` }}>
+                {durees.map((duree) => (
                   <label key={duree} className="pai-choix pai-choix--duree">
                     <input type="radio" name="duree" checked={duree === dureeMinutes} onChange={() => setDureeMinutes(duree)} />
-                    <span>{formatDuree(duree)}</span>
+                    <span>
+                      {estProlongation && "+"}
+                      {formatDuree(duree)}
+                    </span>
                   </label>
                 ))}
               </div>
@@ -333,6 +384,7 @@ export default function Paiement() {
                     {erreur.texte} {erreur.suite}
                   </span>
                   {erreur.type === "PLACE_PRISE" && <Link to={plan}>Retour au plan du parking</Link>}
+                  {erreur.type === "STATIONNEMENT_TERMINE" && <Link to={plan}>Choisir une nouvelle place</Link>}
                 </div>
               )}
 

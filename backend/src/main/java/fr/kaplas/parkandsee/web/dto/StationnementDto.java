@@ -16,6 +16,7 @@ public record StationnementDto(
         Integer niveau,
         Long parkingId,
         String parking,
+        String adresse,
         BigDecimal tarifHoraire,
         String immatriculation) {
 }

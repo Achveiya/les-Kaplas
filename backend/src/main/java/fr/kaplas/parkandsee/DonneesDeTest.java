@@ -8,6 +8,7 @@ import fr.kaplas.parkandsee.domain.Role;
 import fr.kaplas.parkandsee.domain.Stationnement;
 import fr.kaplas.parkandsee.domain.StatutPaiement;
 import fr.kaplas.parkandsee.domain.StatutPlace;
+import fr.kaplas.parkandsee.domain.TypePaiement;
 import fr.kaplas.parkandsee.domain.TypePlace;
 import fr.kaplas.parkandsee.domain.TypeVehicule;
 import fr.kaplas.parkandsee.domain.Utilisateur;
@@ -113,6 +114,7 @@ public class DonneesDeTest implements CommandLineRunner {
         Paiement paiement = new Paiement(stationnement, new BigDecimal("1.80"), MoyenPaiement.CB,
                 maintenant.minusMinutes(50));
         paiement.setStatut(StatutPaiement.VALIDE);
+        paiement.setPeriode(TypePaiement.INITIAL, stationnement.getDebut(), stationnement.getFinPrevue());
         paiementRepository.save(paiement);
 
         log.info("Données de test chargées : {} parkings, {} places", parkingRepository.count(), placeRepository.count());

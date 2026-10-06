@@ -5,16 +5,16 @@
  *
  * Maquette de référence : artboard "8. Prolongation (US17)"
  *
- * Le conducteur choisit la durée à ajouter (+15 / +30 / +60 min) : l'écran affiche la nouvelle
- * heure de fin et le complément à payer (tarif horaire x durée ajoutée). "Confirmer la prolongation"
- * enregistre la nouvelle fin (PATCH /api/stationnements/{id}/prolonger) puis revient à l'écran
- * du stationnement en cours.
+ * Le conducteur choisit la durée à ajouter (+15 / +30 / +60 min) : l'écran affiche la nouvelle heure de fin
+ * et le complément à payer (tarif horaire x durée ajoutée). "Continuer vers le paiement" mène à l'écran de
+ * paiement (Paiement.jsx) : la prolongation n'est enregistrée qu'une fois le complément payé
+ * (POST /api/paiements avec le stationnement), et donne lieu à un reçu.
  *
- * Le paiement du complément n'est pas encore encaissé : il sera branché sur le module de paiement (US2).
+ * Le paiement est simulé : rien n'est débité.
  */
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { fetchStationnement, prolongerStationnement } from "../api";
+import { Link, useSearchParams } from "react-router-dom";
+import { fetchStationnement } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
 import {
   BarreAction,
@@ -33,13 +33,11 @@ const DUREE_PAR_DEFAUT_MIN = 30;
 export default function Prolongation() {
   const [parametres] = useSearchParams();
   const stationnementId = lireStationnementId(parametres);
-  const navigate = useNavigate();
   const retour = `/stationnement-actif?stationnementId=${stationnementId}`;
 
   const [stationnement, setStationnement] = useState(null);
   const [minutes, setMinutes] = useState(DUREE_PAR_DEFAUT_MIN);
   const [erreur, setErreur] = useState(null);
-  const [envoi, setEnvoi] = useState(false);
 
   useEffect(() => {
     let annule = false;
@@ -54,17 +52,6 @@ export default function Prolongation() {
       annule = true;
     };
   }, [stationnementId]);
-
-  function confirmer() {
-    setEnvoi(true);
-    setErreur(null);
-    prolongerStationnement(stationnementId, minutes)
-      .then((data) => navigate(retour, { replace: true, state: { prolongeJusqua: data.finPrevue } }))
-      .catch(() => {
-        setErreur("La prolongation a été refusée : le stationnement est peut-être déjà terminé.");
-        setEnvoi(false);
-      });
-  }
 
   const prolongeable = stationnement?.statut === "EN_COURS";
   const nouvelleFin = stationnement && new Date(stationnement.finPrevue).getTime() + minutes * 60_000;
@@ -149,10 +136,10 @@ export default function Prolongation() {
           )}
 
           <BarreAction>
-            <button onClick={confirmer} disabled={envoi} className="sta-bouton">
-              {envoi ? "Prolongation en cours..." : "Confirmer la prolongation"}
-            </button>
-            <p className="sta-note">Paiement simulé : le module de paiement (US2) n'est pas encore branché.</p>
+            <Link to={`/paiement?stationnementId=${stationnementId}&duree=${minutes}`} className="sta-bouton">
+              Continuer vers le paiement
+            </Link>
+            <p className="sta-note">Paiement simulé : aucun débit réel.</p>
           </BarreAction>
         </>
       )}
