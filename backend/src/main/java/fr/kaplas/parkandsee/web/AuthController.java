@@ -1,18 +1,16 @@
 package fr.kaplas.parkandsee.web;
 
-import fr.kaplas.parkandsee.service.AuthException;
 import fr.kaplas.parkandsee.service.AuthService;
+import fr.kaplas.parkandsee.service.PaiementService;
 import fr.kaplas.parkandsee.web.dto.ConnexionRequete;
-import fr.kaplas.parkandsee.web.dto.ErreurAuthDto;
 import fr.kaplas.parkandsee.web.dto.InscriptionRequete;
 import fr.kaplas.parkandsee.web.dto.MotDePasseRequete;
+import fr.kaplas.parkandsee.web.dto.PaiementDto;
 import fr.kaplas.parkandsee.web.dto.ProfilRequete;
 import fr.kaplas.parkandsee.web.dto.SessionDto;
 import fr.kaplas.parkandsee.web.dto.UtilisateurDto;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * US16 - Comptes et sessions. Le jeton de session reçu à la connexion se renvoie dans l'en-tête
@@ -31,9 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final PaiementService paiementService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, PaiementService paiementService) {
         this.authService = authService;
+        this.paiementService = paiementService;
     }
 
     /** POST /api/auth/inscription : 201 avec la session ouverte ; 409 si l'e-mail existe déjà ; 400 si invalide. */
@@ -79,9 +81,10 @@ public class AuthController {
         authService.changerMotDePasse(authorization, requete);
     }
 
-    @ExceptionHandler(AuthException.class)
-    public ResponseEntity<ErreurAuthDto> erreur(AuthException exception) {
-        return ResponseEntity.status(exception.getStatut())
-                .body(new ErreurAuthDto(exception.getCode(), exception.getMessage()));
+    /** GET /api/auth/moi/paiements : les paiements rattachés au compte, du plus récent au plus ancien. */
+    @GetMapping("/moi/paiements")
+    public List<PaiementDto> mesPaiements(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return paiementService.paiementsDe(authService.idUtilisateurConnecte(authorization));
     }
 }

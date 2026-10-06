@@ -97,6 +97,23 @@ public class AuthService {
         }
     }
 
+    /** L'identifiant du compte de la session ; 401 sans jeton valide. */
+    @Transactional(readOnly = true)
+    public Long idUtilisateurConnecte(String enTeteAuthorization) {
+        return sessionValide(enTeteAuthorization).getUtilisateur().getId();
+    }
+
+    /**
+     * Pour les routes ouvertes aussi sans compte (le paiement) : l'identifiant du compte si la requête porte un
+     * jeton, null si elle n'en porte pas. Un jeton présent mais inconnu ou expiré est refusé (401) : le paiement
+     * d'un conducteur qui se croit connecté n'est pas enregistré sans compte à son insu.
+     */
+    @Transactional(readOnly = true)
+    public Long idUtilisateurSiConnecte(String enTeteAuthorization) {
+        if (enTeteAuthorization == null || enTeteAuthorization.isBlank()) return null;
+        return idUtilisateurConnecte(enTeteAuthorization);
+    }
+
     @Transactional(readOnly = true)
     public UtilisateurDto profil(String enTeteAuthorization) {
         return UtilisateurDto.depuis(sessionValide(enTeteAuthorization).getUtilisateur());

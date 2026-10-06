@@ -115,6 +115,8 @@ public class DonneesDeTest implements CommandLineRunner {
                 maintenant.minusMinutes(50));
         paiement.setStatut(StatutPaiement.VALIDE);
         paiement.setPeriode(TypePaiement.INITIAL, stationnement.getDebut(), stationnement.getFinPrevue());
+        paiement.setReferenceTransaction("SIMU-DEMO0001");
+        paiement.setUtilisateur(conducteur);
         paiementRepository.save(paiement);
 
         log.info("Données de test chargées : {} parkings, {} places", parkingRepository.count(), placeRepository.count());
