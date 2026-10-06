@@ -46,6 +46,18 @@ public class Paiement {
     @Column(name = "reference_transaction", length = 100)
     private String referenceTransaction;
 
+    /** Paiement initial ou prolongation ; null pour les paiements enregistrés avant l'ajout de ce champ. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private TypePaiement type;
+
+    /** Période de stationnement payée par ce paiement : pour une prolongation, de l'ancienne à la nouvelle fin. */
+    @Column(name = "periode_debut")
+    private LocalDateTime periodeDebut;
+
+    @Column(name = "periode_fin")
+    private LocalDateTime periodeFin;
+
     protected Paiement() {
     }
 
@@ -65,4 +77,15 @@ public class Paiement {
     public void setStatut(StatutPaiement statut) { this.statut = statut; }
     public String getReferenceTransaction() { return referenceTransaction; }
     public void setReferenceTransaction(String referenceTransaction) { this.referenceTransaction = referenceTransaction; }
+
+    public TypePaiement getType() { return type; }
+    public LocalDateTime getPeriodeDebut() { return periodeDebut; }
+    public LocalDateTime getPeriodeFin() { return periodeFin; }
+
+    /** Indique ce que le paiement a payé : le type et la période de stationnement. */
+    public void setPeriode(TypePaiement type, LocalDateTime periodeDebut, LocalDateTime periodeFin) {
+        this.type = type;
+        this.periodeDebut = periodeDebut;
+        this.periodeFin = periodeFin;
+    }
 }

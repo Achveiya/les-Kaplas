@@ -18,7 +18,7 @@ Maquette complète (11 écrans, parcours cliquable) : le lien n'est pas conserv�
 | `Paiement.jsx` | US2 | Mélissa Tefit (repris de Léo Wimart) | ✅ codé (paiement simulé, aucun débit réel) |
 | `Confirmation.jsx` | US2 | Mélissa Tefit (repris de Léo Wimart) | ✅ codé (paiement validé + reçu) |
 | `StationnementActif.jsx` | US4 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé |
-| `Prolongation.jsx` | US4 / US17 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé (paiement du complément simulé) |
+| `Prolongation.jsx` | US4 / US17 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé (durée à ajouter, puis paiement du complément et reçu) |
 | `ControleVerification.jsx` | US10 | Achveiya Appudurai | ❌ à faire |
 | `ControleResultat.jsx` | US10 | Achveiya Appudurai | ❌ à faire |
 | `PlanParking.jsx` | US1 / US6 | Mélissa Tefit (plan et sélection) / Daniel Murugarajah (US6), concept d'Achveiya Appudurai | ✅ plan codé (itinéraire vers la place : à faire) |

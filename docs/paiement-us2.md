@@ -1,4 +1,4 @@
-# Paiement du stationnement (US2)
+# Paiement du stationnement et de sa prolongation (US2, US4 / US17)
 
 > **Le paiement est une simulation.** Aucun prestataire de paiement n'est appelé, aucune clé d'API
 > n'est nécessaire et rien n'est débité. Le résultat dépend uniquement de la carte de test utilisée.
@@ -10,13 +10,17 @@
 3. Si le paiement est accepté, le stationnement démarre et l'écran « Paiement validé » s'affiche,
    avec le reçu : `/confirmation?paiementId=…`.
 
+**Prolongation.** Depuis le stationnement en cours, « Prolonger » mène au choix de la durée à ajouter, puis au
+même écran de paiement : `/paiement?stationnementId=…&duree=30`. La fin du stationnement n'est repoussée
+qu'une fois le complément payé, et la prolongation a son propre reçu.
+
 ## API
 
 | Route | Rôle |
 |---|---|
 | `GET /api/places/{id}` | La place, sa zone, son parking et le tarif horaire (récapitulatif) |
-| `POST /api/paiements` | Paie et démarre le stationnement |
-| `GET /api/paiements/{id}` | Le reçu : montant, référence, stationnement payé |
+| `POST /api/paiements` | Paie et démarre un stationnement, ou paie la prolongation d'un stationnement en cours |
+| `GET /api/paiements/{id}` | Le reçu : type (`INITIAL` ou `PROLONGATION`), montant, référence, période payée |
 
 Corps de `POST /api/paiements` :
 
@@ -24,6 +28,13 @@ Corps de `POST /api/paiements` :
 { "placeId": 12, "dureeMinutes": 60, "moyen": "CB", "numeroCarte": "4242 4242 4242 4242" }
 ```
 
+Pour une prolongation, `placeId` est remplacé par `stationnementId` :
+
+```json
+{ "stationnementId": 3, "dureeMinutes": 30, "moyen": "CB", "numeroCarte": "4242 4242 4242 4242" }
+```
+
+- Exactement un des deux champs `placeId` ou `stationnementId` est attendu (sinon `400`).
 - `moyen` : `CB`. L'API accepte aussi `APPLE_PAY` (sans numéro de carte, toujours accepté), mais l'écran de
   paiement ne propose que la carte.
 - `dureeMinutes` : de 15 minutes à 24 heures.
@@ -31,11 +42,11 @@ Corps de `POST /api/paiements` :
 
 | Réponse | Cas | Effet |
 |---|---|---|
-| `201` | Paiement accepté | Le paiement est enregistré, le stationnement est créé, la place passe à « occupée » |
+| `201` | Paiement accepté | Le paiement est enregistré ; le stationnement est créé et la place passe à « occupée », ou la fin du stationnement est repoussée (prolongation) |
 | `402` | Moyen de paiement refusé, avec le motif dans `message` | Rien n'est enregistré |
 | `503` | Erreur technique | Rien n'est enregistré |
-| `409` | La place n'est plus libre | Rien n'est enregistré |
-| `404` / `400` | Place inconnue / requête invalide | Rien n'est enregistré |
+| `409` | La place n'est plus libre, ou le stationnement à prolonger est expiré ou terminé | Rien n'est enregistré |
+| `404` / `400` | Place ou stationnement inconnu / requête invalide | Rien n'est enregistré |
 
 ## Cartes de test
 
@@ -57,4 +68,3 @@ ou un message d'erreur. Seule une référence de transaction simulée (`SIMU-…
   véhicule du conducteur de test (`AB-123-CD`). Il sera remplacé par celui du conducteur connecté.
 - **Paiement refusé** : il n'est pas enregistré, car un paiement est rattaché à un stationnement et
   aucun stationnement n'est créé dans ce cas.
-- **Prolongation** : prolonger un stationnement n'enregistre pas encore de paiement.

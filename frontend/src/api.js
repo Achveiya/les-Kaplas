@@ -67,6 +67,7 @@ const MOCK_STATIONNEMENT = {
   niveau: 0,
   parkingId: 2,
   parking: "Parking Hôtel de Ville",
+  adresse: "12 rue de la Mairie, Noisy-le-Grand",
   tarifHoraire: 1.8,
   immatriculation: "AB-123-CD",
 };
@@ -183,30 +184,9 @@ export async function fetchStationnement(stationnementId) {
   }
 }
 
-/**
- * US4 / US17 - PATCH /api/stationnements/{id}/prolonger { minutes } : repousse la fin prévue.
- * Le backend répond 409 si le stationnement est expiré ou terminé (l'erreur est alors propagée).
- */
-export async function prolongerStationnement(stationnementId, minutes) {
-  const path = `/api/stationnements/${stationnementId}/prolonger`;
-  try {
-    return await getJson(path, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ minutes }),
-    });
-  } catch (err) {
-    if (err.reponseBackend) throw err;
-    // Sans backend, la prolongation n'est gardée que le temps de la session, sur le stationnement de démonstration.
-    if (stationnementDemo().statut === "EN_COURS") {
-      MOCK_STATIONNEMENT.finPrevue = dateLocaleIso(new Date(MOCK_STATIONNEMENT.finPrevue).getTime() + minutes * 60_000);
-    }
-    return secours(err, path, stationnementDemo());
-  }
-}
-
 // ---------------------------------------------------------------------------------------------
-// US2 - Paiement du stationnement. Le paiement est simulé : aucun prestataire, aucun débit réel.
+// US2 / US17 - Paiement du stationnement et de sa prolongation. Le paiement est simulé : aucun
+// prestataire, aucun débit réel.
 // ---------------------------------------------------------------------------------------------
 
 /** Cartes de test du paiement simulé (les mêmes que SimulateurPaiement.java) et ce que chacune déclenche. */
@@ -218,7 +198,8 @@ export const CARTES_DE_TEST = [
 
 /**
  * Échec d'un paiement. `type` : "REFUSE" (moyen de paiement refusé, `message` donne le motif),
- * "ERREUR_TECHNIQUE", "PLACE_PRISE" ou "INVALIDE". Ne contient jamais le numéro de carte.
+ * "ERREUR_TECHNIQUE", "PLACE_PRISE", "STATIONNEMENT_TERMINE" (prolongation trop tardive) ou "INVALIDE".
+ * Ne contient jamais le numéro de carte.
  */
 export class ErreurPaiement extends Error {
   constructor(type, message) {
@@ -239,20 +220,22 @@ export async function fetchPlace(placeId) {
 }
 
 /**
- * US2 - POST /api/paiements { placeId, dureeMinutes, moyen, numeroCarte } : paie et démarre le stationnement.
- * Le montant est calculé par le serveur. Renvoie le paiement accepté, ou lève une ErreurPaiement
- * (402 refusé, 503 erreur technique, 409 place déjà prise).
+ * US2 / US17 - POST /api/paiements : paie et démarre un stationnement ({ placeId, ... }), ou paie la
+ * prolongation d'un stationnement en cours ({ stationnementId, ... }). Le montant est calculé par le serveur.
+ * Renvoie le paiement accepté, ou lève une ErreurPaiement (402 refusé, 503 erreur technique,
+ * 409 place déjà prise ou stationnement terminé).
  */
-export async function payerStationnement({ placeId, dureeMinutes, moyen, numeroCarte }) {
+export async function payerStationnement({ placeId, stationnementId, dureeMinutes, moyen, numeroCarte }) {
+  const demande = { placeId, stationnementId, dureeMinutes, moyen, numeroCarte };
   let reponse;
   try {
     reponse = await fetch(`${API_BASE_URL}/api/paiements`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ placeId, dureeMinutes, moyen, numeroCarte }),
+      body: JSON.stringify(demande),
     });
   } catch {
-    return payerEnDemo({ placeId, dureeMinutes, moyen, numeroCarte });
+    return payerEnDemo(demande);
   }
   const corps = await reponse.json().catch(() => null);
   if (reponse.status === 201) {
@@ -261,9 +244,13 @@ export async function payerStationnement({ placeId, dureeMinutes, moyen, numeroC
   }
   if (reponse.status === 402) throw new ErreurPaiement("REFUSE", corps?.message ?? "Le moyen de paiement a été refusé.");
   if (reponse.status === 503 && corps?.code === "ERREUR_TECHNIQUE") throw new ErreurPaiement("ERREUR_TECHNIQUE", corps.message);
-  if (reponse.status === 409) throw new ErreurPaiement("PLACE_PRISE", "Cette place vient d'être prise.");
+  if (reponse.status === 409) {
+    throw stationnementId != null
+      ? new ErreurPaiement("STATIONNEMENT_TERMINE", "Ce stationnement est terminé.")
+      : new ErreurPaiement("PLACE_PRISE", "Cette place vient d'être prise.");
+  }
   // Autre erreur 5xx : le backend est arrêté (c'est le relais de Vite qui répond), comme pour les autres appels.
-  if (reponse.status >= 500) return payerEnDemo({ placeId, dureeMinutes, moyen, numeroCarte });
+  if (reponse.status >= 500) return payerEnDemo(demande);
   throw new ErreurPaiement("INVALIDE", "La demande de paiement n'est pas valide.");
 }
 
@@ -305,10 +292,14 @@ function placeDemo(placeId) {
 }
 
 /** Sans backend, le paiement suit les mêmes règles que le simulateur du serveur, sur les données de démonstration. */
-function payerEnDemo({ placeId, dureeMinutes, moyen, numeroCarte }) {
-  const place = placeDemo(placeId);
-  if (!place) throw new ErreurPaiement("INVALIDE", "La demande de paiement n'est pas valide.");
-  if (place.statut !== "LIBRE") throw new ErreurPaiement("PLACE_PRISE", "Cette place vient d'être prise.");
+function payerEnDemo({ placeId, stationnementId, dureeMinutes, moyen, numeroCarte }) {
+  const prolongation = stationnementId != null;
+  const place = prolongation ? null : placeDemo(placeId);
+  if (prolongation && stationnementDemo().statut !== "EN_COURS") {
+    throw new ErreurPaiement("STATIONNEMENT_TERMINE", "Ce stationnement est terminé.");
+  }
+  if (!prolongation && !place) throw new ErreurPaiement("INVALIDE", "La demande de paiement n'est pas valide.");
+  if (!prolongation && place.statut !== "LIBRE") throw new ErreurPaiement("PLACE_PRISE", "Cette place vient d'être prise.");
   if (moyen === "CB") {
     const chiffres = (numeroCarte ?? "").replace(/[\s-]/g, "");
     const [acceptee, refusee, erreurTechnique] = CARTES_DE_TEST.map((carte) => carte.numero.replace(/\s/g, ""));
@@ -325,36 +316,47 @@ function payerEnDemo({ placeId, dureeMinutes, moyen, numeroCarte }) {
 
   signalerModeDemo(true);
   const maintenant = Date.now();
-  // La place devient occupée et le stationnement de démonstration devient celui qui vient d'être payé.
-  Object.values(MOCK_PLACES).flat().find((p) => p.id === place.id).statut = "OCCUPEE";
-  Object.assign(MOCK_STATIONNEMENT, {
-    statut: "EN_COURS",
-    debut: dateLocaleIso(maintenant),
-    finPrevue: dateLocaleIso(maintenant + dureeMinutes * 60_000),
-    place: place.numero,
-    zone: place.zone,
-    niveau: place.niveau,
-    parkingId: place.parkingId,
-    parking: place.parking,
-    tarifHoraire: place.tarifHoraire,
-  });
+  let periodeDebut;
+  if (prolongation) {
+    // La fin du stationnement de démonstration est repoussée de la durée payée.
+    periodeDebut = MOCK_STATIONNEMENT.finPrevue;
+    MOCK_STATIONNEMENT.finPrevue = dateLocaleIso(new Date(periodeDebut).getTime() + dureeMinutes * 60_000);
+  } else {
+    // La place devient occupée et le stationnement de démonstration devient celui qui vient d'être payé.
+    Object.values(MOCK_PLACES).flat().find((p) => p.id === place.id).statut = "OCCUPEE";
+    periodeDebut = dateLocaleIso(maintenant);
+    Object.assign(MOCK_STATIONNEMENT, {
+      statut: "EN_COURS",
+      debut: periodeDebut,
+      finPrevue: dateLocaleIso(maintenant + dureeMinutes * 60_000),
+      place: place.numero,
+      zone: place.zone,
+      niveau: place.niveau,
+      parkingId: place.parkingId,
+      parking: place.parking,
+      adresse: place.adresse,
+      tarifHoraire: place.tarifHoraire,
+    });
+  }
   const paiement = {
     id: PAIEMENTS_DEMO.size + 1,
+    type: prolongation ? "PROLONGATION" : "INITIAL",
     statut: "VALIDE",
-    montant: Math.round((place.tarifHoraire * dureeMinutes * 100) / 60) / 100,
+    montant: Math.round((MOCK_STATIONNEMENT.tarifHoraire * dureeMinutes * 100) / 60) / 100,
     moyen,
     datePaiement: dateLocaleIso(maintenant),
     referenceTransaction: `DEMO-${String(maintenant).slice(-8)}`,
     stationnementId: MOCK_STATIONNEMENT.id,
-    debut: MOCK_STATIONNEMENT.debut,
+    periodeDebut,
+    periodeFin: MOCK_STATIONNEMENT.finPrevue,
     finPrevue: MOCK_STATIONNEMENT.finPrevue,
-    place: place.numero,
-    zone: place.zone,
-    niveau: place.niveau,
-    parkingId: place.parkingId,
-    parking: place.parking,
-    adresse: place.adresse,
-    tarifHoraire: place.tarifHoraire,
+    place: MOCK_STATIONNEMENT.place,
+    zone: MOCK_STATIONNEMENT.zone,
+    niveau: MOCK_STATIONNEMENT.niveau,
+    parkingId: MOCK_STATIONNEMENT.parkingId,
+    parking: MOCK_STATIONNEMENT.parking,
+    adresse: MOCK_STATIONNEMENT.adresse,
+    tarifHoraire: MOCK_STATIONNEMENT.tarifHoraire,
     immatriculation: MOCK_STATIONNEMENT.immatriculation,
   };
   PAIEMENTS_DEMO.set(String(paiement.id), paiement);

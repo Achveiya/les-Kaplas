@@ -8,6 +8,7 @@ import fr.kaplas.parkandsee.domain.Stationnement;
 import fr.kaplas.parkandsee.domain.StatutPaiement;
 import fr.kaplas.parkandsee.domain.StatutPlace;
 import fr.kaplas.parkandsee.domain.StatutStationnement;
+import fr.kaplas.parkandsee.domain.TypePaiement;
 import fr.kaplas.parkandsee.domain.TypePlace;
 import fr.kaplas.parkandsee.domain.TypeVehicule;
 import fr.kaplas.parkandsee.domain.Utilisateur;
@@ -37,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -108,6 +110,7 @@ class PaiementControllerTest {
         // 2,40 EUR / h pendant 1 h 30 : le serveur doit trouver 3,60 EUR, quel que soit le montant envoyé.
         payer(placeLibre.getId(), 90, "CB", CARTE_ACCEPTEE, "\"montant\": 0.01")
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("INITIAL"))
                 .andExpect(jsonPath("$.statut").value("VALIDE"))
                 .andExpect(jsonPath("$.montant").value(3.60))
                 .andExpect(jsonPath("$.moyen").value("CB"))
@@ -209,7 +212,9 @@ class PaiementControllerTest {
                 .andExpect(jsonPath("$.place").value("A04"))
                 .andExpect(jsonPath("$.zone").value("A"))
                 .andExpect(jsonPath("$.tarifHoraire").value(2.40))
-                .andExpect(jsonPath("$.debut").exists())
+                .andExpect(jsonPath("$.type").value("INITIAL"))
+                .andExpect(jsonPath("$.periodeDebut").exists())
+                .andExpect(jsonPath("$.periodeFin").exists())
                 .andExpect(jsonPath("$.finPrevue").exists());
 
         mockMvc.perform(get("/api/paiements/{id}", 999_999)).andExpect(status().isNotFound());
@@ -257,6 +262,102 @@ class PaiementControllerTest {
     }
 
     @Test
+    void accepteLePaiementDUneProlongationEtRepousseLaFin() throws Exception {
+        LocalDateTime finPrevue = LocalDateTime.now().plusMinutes(5).withNano(0);
+        Stationnement stationnement = stationnementEnCours(finPrevue);
+
+        // 2,40 EUR / h pendant 30 min : 1,20 EUR.
+        prolonger(stationnement.getId(), 30, CARTE_ACCEPTEE)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("PROLONGATION"))
+                .andExpect(jsonPath("$.statut").value("VALIDE"))
+                .andExpect(jsonPath("$.montant").value(1.20))
+                .andExpect(jsonPath("$.referenceTransaction").value(startsWith("SIMU-")))
+                .andExpect(jsonPath("$.stationnementId").value(stationnement.getId()))
+                .andExpect(jsonPath("$.place").value("A05"));
+
+        assertThat(stationnementRepository.findById(stationnement.getId()).orElseThrow().getFinPrevue())
+                .isEqualTo(finPrevue.plusMinutes(30));
+        Paiement paiement = paiementRepository.findAll().get(0);
+        assertThat(paiement.getType()).isEqualTo(TypePaiement.PROLONGATION);
+        assertThat(paiement.getMontant()).isEqualByComparingTo("1.20");
+        // La période payée va de l'ancienne fin à la nouvelle.
+        assertThat(paiement.getPeriodeDebut()).isEqualTo(finPrevue);
+        assertThat(paiement.getPeriodeFin()).isEqualTo(finPrevue.plusMinutes(30));
+    }
+
+    @Test
+    void refuseLaProlongationQuandLaCarteEstRefuseeSansToucherALaFin() throws Exception {
+        LocalDateTime finPrevue = LocalDateTime.now().plusMinutes(5).withNano(0);
+        Stationnement stationnement = stationnementEnCours(finPrevue);
+
+        prolonger(stationnement.getId(), 30, CARTE_REFUSEE)
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.code").value("PAIEMENT_REFUSE"))
+                .andExpect(jsonPath("$.message").value("La carte a été refusée par la banque."));
+
+        assertThat(paiementRepository.count()).isZero();
+        assertThat(stationnementRepository.findById(stationnement.getId()).orElseThrow().getFinPrevue()).isEqualTo(finPrevue);
+    }
+
+    @Test
+    void signaleUneErreurTechniqueSurUneProlongationSansToucherALaFin() throws Exception {
+        LocalDateTime finPrevue = LocalDateTime.now().plusMinutes(5).withNano(0);
+        Stationnement stationnement = stationnementEnCours(finPrevue);
+
+        prolonger(stationnement.getId(), 30, CARTE_ERREUR_TECHNIQUE)
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("ERREUR_TECHNIQUE"));
+
+        assertThat(paiementRepository.count()).isZero();
+        assertThat(stationnementRepository.findById(stationnement.getId()).orElseThrow().getFinPrevue()).isEqualTo(finPrevue);
+    }
+
+    @Test
+    void refuseDeProlongerUnStationnementExpireOuTermine() throws Exception {
+        LocalDateTime finDepassee = LocalDateTime.now().minusMinutes(1).withNano(0);
+        Stationnement expire = stationnementEnCours(finDepassee);
+        prolonger(expire.getId(), 30, CARTE_ACCEPTEE).andExpect(status().isConflict());
+
+        Stationnement termine = stationnementEnCours(LocalDateTime.now().plusMinutes(20));
+        termine.setStatut(StatutStationnement.TERMINE);
+        prolonger(termine.getId(), 30, CARTE_ACCEPTEE).andExpect(status().isConflict());
+
+        assertThat(paiementRepository.count()).isZero();
+        assertThat(stationnementRepository.findById(expire.getId()).orElseThrow().getFinPrevue()).isEqualTo(finDepassee);
+    }
+
+    @Test
+    void refuseUneProlongationDeDureeInvalide() throws Exception {
+        LocalDateTime finPrevue = LocalDateTime.now().plusMinutes(5).withNano(0);
+        Stationnement stationnement = stationnementEnCours(finPrevue);
+
+        prolonger(stationnement.getId(), 0, CARTE_ACCEPTEE).andExpect(status().isBadRequest());
+        prolonger(stationnement.getId(), -30, CARTE_ACCEPTEE).andExpect(status().isBadRequest());
+        prolonger(stationnement.getId(), 24 * 60 + 1, CARTE_ACCEPTEE).andExpect(status().isBadRequest());
+
+        assertThat(paiementRepository.count()).isZero();
+        assertThat(stationnementRepository.findById(stationnement.getId()).orElseThrow().getFinPrevue()).isEqualTo(finPrevue);
+    }
+
+    @Test
+    void renvoie404Ou400PourUneProlongationMalAdressee() throws Exception {
+        Stationnement stationnement = stationnementEnCours(LocalDateTime.now().plusMinutes(5));
+
+        prolonger(999_999L, 30, CARTE_ACCEPTEE).andExpect(status().isNotFound());
+        // Ni place ni stationnement, ou les deux à la fois.
+        mockMvc.perform(post("/api/paiements").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dureeMinutes\": 30, \"moyen\": \"CB\", \"numeroCarte\": \"" + CARTE_ACCEPTEE + "\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/paiements").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"placeId\": " + placeLibre.getId() + ", \"stationnementId\": " + stationnement.getId()
+                                + ", \"dureeMinutes\": 30, \"moyen\": \"CB\", \"numeroCarte\": \"" + CARTE_ACCEPTEE + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        assertThat(paiementRepository.count()).isZero();
+    }
+
+    @Test
     void lesCartesDeTestSontCellesAnnonceesALEcran() {
         assertThat(CARTE_ACCEPTEE.replace(" ", "")).isEqualTo(SimulateurPaiement.CARTE_ACCEPTEE);
         assertThat(CARTE_REFUSEE.replace(" ", "")).isEqualTo(SimulateurPaiement.CARTE_REFUSEE);
@@ -268,6 +369,19 @@ class PaiementControllerTest {
         String corps = "{\"placeId\": " + placeId + ", \"dureeMinutes\": " + dureeMinutes + ", \"moyen\": \"" + moyen
                 + "\", \"numeroCarte\": \"" + numeroCarte + "\"" + (champsEnPlus.length > 0 ? ", " + champsEnPlus[0] : "") + "}";
         return mockMvc.perform(post("/api/paiements").contentType(MediaType.APPLICATION_JSON).content(corps));
+    }
+
+    private ResultActions prolonger(Long stationnementId, int dureeMinutes, String numeroCarte) throws Exception {
+        String corps = "{\"stationnementId\": " + stationnementId + ", \"dureeMinutes\": " + dureeMinutes
+                + ", \"moyen\": \"CB\", \"numeroCarte\": \"" + numeroCarte + "\"}";
+        return mockMvc.perform(post("/api/paiements").contentType(MediaType.APPLICATION_JSON).content(corps));
+    }
+
+    /** Un stationnement du véhicule de test sur la place occupée, qui se termine à l'heure donnée. */
+    private Stationnement stationnementEnCours(LocalDateTime finPrevue) {
+        Vehicule vehicule = vehiculeRepository.findByImmatriculation(PaiementService.IMMATRICULATION_TEST).orElseThrow();
+        return stationnementRepository.save(new Stationnement(vehicule, placeOccupee, vehicule.getProprietaire(),
+                finPrevue.minusHours(1), finPrevue));
     }
 
     private void verifierQueRienNEstEnregistre() {
