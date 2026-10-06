@@ -83,8 +83,9 @@ Ce projet est piloté en **Scrum** sur 3 sprints, avec démo + rétrospective à
 ### Prérequis
 
 - Node.js (pour le frontend React)
-- Java 17+ et Maven (pour le backend Spring Boot)
-- PostgreSQL
+- Un **JDK** 17+ pour le backend Spring Boot : un JRE seul ne suffit pas. Vérifier avec `javac -version` ; sous Fedora : `sudo dnf install java-21-openjdk-devel`
+- Maven n'est **pas** à installer : le dépôt fournit le Maven Wrapper (`./mvnw`), qui télécharge la bonne version au premier lancement
+- PostgreSQL (facultatif en dev : le profil `local` utilise une base en mémoire)
 
 ### Frontend (React)
 
@@ -98,9 +99,14 @@ npm run dev
 
 ```bash
 cd backend
-mvn clean install
-mvn spring-boot:run
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # base en mémoire + données de test
+./mvnw test                                               # lancer les tests
 ```
+
+Sous Windows, utiliser `mvnw.cmd` à la place de `./mvnw`.
+
+Si la compilation échoue avec `release version 17 not supported` ou `No compiler is provided`, le Java utilisé
+est un JRE. Pointer vers un JDK, par exemple : `JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw spring-boot:run`.
 
 ### Base de données
 
