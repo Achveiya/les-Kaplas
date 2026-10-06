@@ -1,0 +1,125 @@
+# US1 – Localiser une place : modèle de données et API de disponibilité
+
+> Schéma à présenter au Daily avant de le figer. Il couvre les besoins des autres US du Sprint 1
+> (dimensions US3, plan US6, badge US10, compte US16, fin prévue US4/US17, paiements US2).
+
+## Modèle de données
+
+```mermaid
+erDiagram
+    PARKING ||--o{ ZONE : contient
+    ZONE ||--o{ PLACE : contient
+    UTILISATEUR ||--o{ VEHICULE : possede
+    VEHICULE ||--o{ STATIONNEMENT : "stationne"
+    PLACE ||--o{ STATIONNEMENT : accueille
+    UTILISATEUR |o--o{ STATIONNEMENT : demarre
+    STATIONNEMENT ||--o{ PAIEMENT : "est payé par"
+
+    PARKING {
+        bigint id PK
+        string nom
+        string adresse
+        double latitude
+        double longitude
+        decimal tarif_horaire "en attendant US20"
+    }
+    ZONE {
+        bigint id PK
+        bigint parking_id FK
+        string code "A, B... unique par parking"
+        string nom
+        int niveau "0, -1... (US6)"
+    }
+    PLACE {
+        bigint id PK
+        bigint zone_id FK
+        string numero "unique par zone"
+        enum type "STANDARD, PMR, ELECTRIQUE, MOTO"
+        enum statut "LIBRE, OCCUPEE, RESERVEE, HORS_SERVICE"
+        double longueur "m (US3)"
+        double largeur "m (US3)"
+        double hauteur_max "m, null = sans limite"
+        int position_x "plan (US6)"
+        int position_y "plan (US6)"
+    }
+    UTILISATEUR {
+        bigint id PK
+        string nom
+        string prenom
+        string email UK
+        string mot_de_passe_hash "US16"
+        enum role "CONDUCTEUR, AGENT, GESTIONNAIRE"
+        string numero_badge UK "US10"
+        datetime date_creation
+    }
+    VEHICULE {
+        bigint id PK
+        string immatriculation UK
+        enum type "VOITURE, MOTO, UTILITAIRE"
+        double longueur "gabarit (US3)"
+        double largeur
+        double hauteur
+        bigint proprietaire_id FK "nullable"
+    }
+    STATIONNEMENT {
+        bigint id PK
+        bigint vehicule_id FK
+        bigint place_id FK
+        bigint utilisateur_id FK "nullable"
+        datetime debut
+        datetime fin_prevue "alerte US4, prolongée par US17"
+        datetime fin_reelle
+        enum statut "EN_COURS, TERMINE"
+    }
+    PAIEMENT {
+        bigint id PK
+        bigint stationnement_id FK
+        decimal montant
+        datetime date_paiement
+        enum moyen "CB, APPLE_PAY"
+        enum statut "EN_ATTENTE, VALIDE, REFUSE"
+        string reference_transaction "prestataire"
+    }
+```
+
+Choix à valider en équipe :
+
+- **Disponibilité = `place.statut`** : c'est l'état temps réel lu par l'API. Il doit être mis à jour à chaque entrée
+  ou sortie de véhicule (capteur, début ou fin de stationnement). L'historique d'occupation (US12) sera à ajouter plus tard.
+- **Plusieurs paiements par stationnement** : le paiement initial (US2), puis un paiement par prolongation (US17).
+- **Tarif unique par parking** pour le Sprint 1 ; les tarifs par zone et par plage horaire relèvent de US20.
+- **Réservation (US5, Sprint 2)** : le statut `RESERVEE` existe déjà, mais l'entité `Reservation` viendra avec US5.
+
+Le code se trouve dans `backend/src/main/java/fr/kaplas/parkandsee/domain/`. Le schéma est généré par Hibernate (`ddl-auto`).
+
+## API de disponibilité
+
+| Méthode | URL | Rôle |
+|---|---|---|
+| GET | `/api/parkings?lat=&lon=` | Parkings avec `nbPlaces` / `nbPlacesLibres`. Si `lat` et `lon` sont fournis, ajoute `distanceMetres` et trie du plus proche au plus loin |
+| GET | `/api/parkings/{parkingId}/zones` | Zones du parking (triées par niveau) avec leurs places libres |
+| GET | `/api/zones/{zoneId}/places?statut=LIBRE` | Places de la zone (numéro, type, statut, dimensions, position). `statut` est facultatif |
+
+Erreurs : `404` si le parking ou la zone n'existe pas, `400` si le statut est invalide.
+
+Exemple de réponse de `GET /api/zones/1/places?statut=LIBRE` :
+
+```json
+[
+  {"id":1,"numero":"A01","type":"PMR","statut":"LIBRE","longueur":5.0,"largeur":3.3,"hauteurMax":2.1,"positionX":0,"positionY":0}
+]
+```
+
+## Lancer en local (sans PostgreSQL)
+
+```bash
+cd backend
+mvn spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+Ce profil utilise une base H2 en mémoire et charge un jeu de données de test : 2 parkings, 3 zones, 24 places,
+1 conducteur, 1 agent, 1 véhicule et 1 stationnement payé. La console H2 est disponible sur `http://localhost:8080/h2-console`
+(JDBC URL `jdbc:h2:mem:parkandsee`).
+
+Pour utiliser PostgreSQL avec les mêmes données : créer la base `parkandsee_db`, puis lancer avec le profil `seed`
+(identifiants surchargeables via `DB_URL`, `DB_USER`, `DB_PASSWORD`).
