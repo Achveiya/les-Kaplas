@@ -14,6 +14,8 @@ erDiagram
     PLACE ||--o{ STATIONNEMENT : accueille
     UTILISATEUR |o--o{ STATIONNEMENT : demarre
     STATIONNEMENT ||--o{ PAIEMENT : "est payé par"
+    UTILISATEUR |o--o{ PAIEMENT : paie
+    UTILISATEUR ||--o{ SESSION_UTILISATEUR : ouvre
 
     PARKING {
         bigint id PK
@@ -47,7 +49,7 @@ erDiagram
         string nom
         string prenom
         string email UK
-        string mot_de_passe_hash "US16"
+        string mot_de_passe_hash "BCrypt (US16)"
         enum role "CONDUCTEUR, AGENT, GESTIONNAIRE"
         string numero_badge UK "US10"
         datetime date_creation
@@ -65,7 +67,7 @@ erDiagram
         bigint id PK
         bigint vehicule_id FK
         bigint place_id FK
-        bigint utilisateur_id FK "nullable"
+        bigint utilisateur_id FK "conducteur connecté, null sans compte"
         datetime debut
         datetime fin_prevue "alerte US4, prolongée par US17"
         datetime fin_reelle
@@ -78,7 +80,18 @@ erDiagram
         datetime date_paiement
         enum moyen "CB, APPLE_PAY"
         enum statut "EN_ATTENTE, VALIDE, REFUSE"
-        string reference_transaction "prestataire"
+        string reference_transaction "SIMU-... (paiement simulé)"
+        enum type "INITIAL, PROLONGATION"
+        datetime periode_debut "début de la période payée"
+        datetime periode_fin "fin de la période payée"
+        bigint utilisateur_id FK "conducteur connecté, null sans compte"
+    }
+    SESSION_UTILISATEUR {
+        bigint id PK
+        string jeton_hash UK "SHA-256 du jeton de session"
+        bigint utilisateur_id FK
+        datetime cree_le
+        datetime expire_le "7 jours après la connexion"
     }
 ```
 
@@ -87,6 +100,12 @@ Choix à valider en équipe :
 - **Disponibilité = `place.statut`** : c'est l'état temps réel lu par l'API. Il doit être mis à jour à chaque entrée
   ou sortie de véhicule (capteur, début ou fin de stationnement). L'historique d'occupation (US12) sera à ajouter plus tard.
 - **Plusieurs paiements par stationnement** : le paiement initial (US2), puis un paiement par prolongation (US17).
+  Chaque paiement garde son `type` et la période qu'il a payée : pour une prolongation, de l'ancienne à la
+  nouvelle fin du stationnement.
+- **Compte facultatif (US16)** : `utilisateur_id` est renseigné sur le stationnement et sur le paiement quand le
+  conducteur est connecté, et reste vide pour un paiement sans compte. Voir
+  [authentification-us16.md](authentification-us16.md).
+- **Sessions** : seule l'empreinte du jeton est enregistrée, jamais le jeton lui-même.
 - **Tarif unique par parking** pour le Sprint 1 ; les tarifs par zone et par plage horaire relèvent de US20.
 - **Réservation (US5, Sprint 2)** : le statut `RESERVEE` existe déjà, mais l'entité `Reservation` viendra avec US5.
 
