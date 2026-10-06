@@ -24,6 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,11 +48,15 @@ public class DonneesDeTest implements CommandLineRunner {
     private final VehiculeRepository vehiculeRepository;
     private final StationnementRepository stationnementRepository;
     private final PaiementRepository paiementRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    /** Mot de passe des comptes de démonstration (Camille Martin, Sami Durand). */
+    public static final String MOT_DE_PASSE_DEMO = "demo-kaplas";
 
     public DonneesDeTest(ParkingRepository parkingRepository, ZoneRepository zoneRepository,
                          PlaceRepository placeRepository, UtilisateurRepository utilisateurRepository,
                          VehiculeRepository vehiculeRepository, StationnementRepository stationnementRepository,
-                         PaiementRepository paiementRepository) {
+                         PaiementRepository paiementRepository, PasswordEncoder passwordEncoder) {
         this.parkingRepository = parkingRepository;
         this.zoneRepository = zoneRepository;
         this.placeRepository = placeRepository;
@@ -59,6 +64,7 @@ public class DonneesDeTest implements CommandLineRunner {
         this.vehiculeRepository = vehiculeRepository;
         this.stationnementRepository = stationnementRepository;
         this.paiementRepository = paiementRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -88,10 +94,10 @@ public class DonneesDeTest implements CommandLineRunner {
         creerPlaces(descartesB, 10, 2.00);
 
         Utilisateur conducteur = new Utilisateur("Martin", "Camille", "camille.martin@example.com",
-                "{noop}a-remplacer-par-US16", Role.CONDUCTEUR);
+                passwordEncoder.encode(MOT_DE_PASSE_DEMO), Role.CONDUCTEUR);
         utilisateurRepository.save(conducteur);
         Utilisateur agent = new Utilisateur("Durand", "Sami", "sami.durand@example.com",
-                "{noop}a-remplacer-par-US16", Role.AGENT);
+                passwordEncoder.encode(MOT_DE_PASSE_DEMO), Role.AGENT);
         agent.setNumeroBadge("BADGE-0001");
         utilisateurRepository.save(agent);
 
