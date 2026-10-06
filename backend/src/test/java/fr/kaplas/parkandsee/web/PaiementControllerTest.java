@@ -1,5 +1,6 @@
 package fr.kaplas.parkandsee.web;
 
+import com.jayway.jsonpath.JsonPath;
 import fr.kaplas.parkandsee.domain.Paiement;
 import fr.kaplas.parkandsee.domain.Parking;
 import fr.kaplas.parkandsee.domain.Place;
@@ -31,12 +32,14 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -358,6 +361,95 @@ class PaiementControllerTest {
     }
 
     @Test
+    void rattacheLePaiementEtLeStationnementAuCompteConnecte() throws Exception {
+        String jeton = jetonDUnNouveauCompte("ines.bernard@example.com");
+        Utilisateur ines = utilisateurRepository.findByEmailIgnoreCase("ines.bernard@example.com").orElseThrow();
+
+        payerConnecte(jeton, corpsPlace(placeLibre.getId(), 60))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.statut").value("VALIDE"))
+                .andExpect(jsonPath("$.payeur").value("Inès B."));
+
+        Paiement paiement = paiementRepository.findAll().get(0);
+        assertThat(paiement.getUtilisateur().getId()).isEqualTo(ines.getId());
+        assertThat(paiement.getStationnement().getUtilisateur().getId()).isEqualTo(ines.getId());
+    }
+
+    @Test
+    void unPaiementSansJetonResteUnPaiementSansCompte() throws Exception {
+        String reponse = payer(placeLibre.getId(), 60, "CB", CARTE_ACCEPTEE)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.payeur").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        // Le reçu d'un paiement sans compte ne change pas : il n'a pas de champ "payeur".
+        assertThat(reponse).doesNotContain("payeur");
+
+        Paiement paiement = paiementRepository.findAll().get(0);
+        assertThat(paiement.getUtilisateur()).isNull();
+        assertThat(paiement.getStationnement().getUtilisateur()).isNull();
+    }
+
+    @Test
+    void refuseLePaiementAvecUnJetonInvalideSansRienEnregistrer() throws Exception {
+        payerConnecte("jeton-inconnu", corpsPlace(placeLibre.getId(), 60))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("NON_AUTHENTIFIE"));
+        verifierQueRienNEstEnregistre();
+
+        // Un jeton fermé par une déconnexion est refusé de la même façon.
+        String jeton = jetonDUnNouveauCompte("ines.bernard@example.com");
+        mockMvc.perform(post("/api/auth/deconnexion").header(HttpHeaders.AUTHORIZATION, "Bearer " + jeton))
+                .andExpect(status().isNoContent());
+        payerConnecte(jeton, corpsPlace(placeLibre.getId(), 60)).andExpect(status().isUnauthorized());
+        verifierQueRienNEstEnregistre();
+    }
+
+    @Test
+    void rattacheLaProlongationAuCompteConnecte() throws Exception {
+        LocalDateTime finPrevue = LocalDateTime.now().plusMinutes(5).withNano(0);
+        Stationnement stationnement = stationnementEnCours(finPrevue);
+        Long conducteurDuStationnement = stationnement.getUtilisateur().getId();
+        String jeton = jetonDUnNouveauCompte("ines.bernard@example.com");
+        Utilisateur ines = utilisateurRepository.findByEmailIgnoreCase("ines.bernard@example.com").orElseThrow();
+
+        payerConnecte(jeton, corpsProlongation(stationnement.getId(), 30))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("PROLONGATION"))
+                .andExpect(jsonPath("$.payeur").value("Inès B."));
+
+        Paiement paiement = paiementRepository.findAll().get(0);
+        assertThat(paiement.getUtilisateur().getId()).isEqualTo(ines.getId());
+        // La prolongation repousse la fin ; le stationnement reste celui du conducteur qui l'a démarré.
+        Stationnement prolonge = stationnementRepository.findById(stationnement.getId()).orElseThrow();
+        assertThat(prolonge.getFinPrevue()).isEqualTo(finPrevue.plusMinutes(30));
+        assertThat(prolonge.getUtilisateur().getId()).isEqualTo(conducteurDuStationnement);
+    }
+
+    @Test
+    void listeLesPaiementsDuCompteConnecteEtSeulementLesSiens() throws Exception {
+        String jeton = jetonDUnNouveauCompte("ines.bernard@example.com");
+        Place autrePlace = placeRepository.save(
+                new Place(placeLibre.getZone(), "A06", TypePlace.STANDARD, 5.0, 2.5, null));
+        payer(autrePlace.getId(), 60, "CB", CARTE_ACCEPTEE).andExpect(status().isCreated());
+        payerConnecte(jeton, corpsPlace(placeLibre.getId(), 60)).andExpect(status().isCreated());
+        Long stationnementId = paiementRepository.findAll().stream()
+                .filter(paiement -> paiement.getUtilisateur() != null)
+                .findFirst().orElseThrow().getStationnement().getId();
+        payerConnecte(jeton, corpsProlongation(stationnementId, 30)).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/auth/moi/paiements").header(HttpHeaders.AUTHORIZATION, "Bearer " + jeton))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].type").value("PROLONGATION"))
+                .andExpect(jsonPath("$[1].type").value("INITIAL"))
+                .andExpect(jsonPath("$[1].place").value("A04"))
+                .andExpect(jsonPath("$[1].referenceTransaction").value(startsWith("SIMU-")));
+
+        mockMvc.perform(get("/api/auth/moi/paiements"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void lesCartesDeTestSontCellesAnnonceesALEcran() {
         assertThat(CARTE_ACCEPTEE.replace(" ", "")).isEqualTo(SimulateurPaiement.CARTE_ACCEPTEE);
         assertThat(CARTE_REFUSEE.replace(" ", "")).isEqualTo(SimulateurPaiement.CARTE_REFUSEE);
@@ -375,6 +467,32 @@ class PaiementControllerTest {
         String corps = "{\"stationnementId\": " + stationnementId + ", \"dureeMinutes\": " + dureeMinutes
                 + ", \"moyen\": \"CB\", \"numeroCarte\": \"" + numeroCarte + "\"}";
         return mockMvc.perform(post("/api/paiements").contentType(MediaType.APPLICATION_JSON).content(corps));
+    }
+
+    private static String corpsPlace(Long placeId, int dureeMinutes) {
+        return "{\"placeId\": " + placeId + ", \"dureeMinutes\": " + dureeMinutes
+                + ", \"moyen\": \"CB\", \"numeroCarte\": \"" + CARTE_ACCEPTEE + "\"}";
+    }
+
+    private static String corpsProlongation(Long stationnementId, int dureeMinutes) {
+        return "{\"stationnementId\": " + stationnementId + ", \"dureeMinutes\": " + dureeMinutes
+                + ", \"moyen\": \"CB\", \"numeroCarte\": \"" + CARTE_ACCEPTEE + "\"}";
+    }
+
+    /** Un paiement envoyé avec le jeton de session, comme le fait l'application pour un conducteur connecté. */
+    private ResultActions payerConnecte(String jeton, String corps) throws Exception {
+        return mockMvc.perform(post("/api/paiements").header(HttpHeaders.AUTHORIZATION, "Bearer " + jeton)
+                .contentType(MediaType.APPLICATION_JSON).content(corps));
+    }
+
+    /** Crée le compte d'Inès Bernard par l'API et renvoie le jeton de sa session. */
+    private String jetonDUnNouveauCompte(String email) throws Exception {
+        String reponse = mockMvc.perform(post("/api/auth/inscription").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"prenom\": \"Inès\", \"nom\": \"Bernard\", \"email\": \"" + email
+                                + "\", \"motDePasse\": \"un-mot-de-passe\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return JsonPath.read(reponse, "$.jeton");
     }
 
     /** Un stationnement du véhicule de test sur la place occupée, qui se termine à l'heure donnée. */
