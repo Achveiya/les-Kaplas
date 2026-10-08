@@ -27,25 +27,37 @@ const MOCK_ZONES = {
   ],
 };
 
+/** Véhicule de démonstration : celui du jeu de données de test du backend, avec son gabarit en mètres. */
+const MOCK_VEHICULE = { immatriculation: "AB-123-CD", type: "VOITURE", longueur: 4.2, largeur: 1.8, hauteur: 1.5 };
+
+/** US3 - La même règle que le serveur (CompatibilitePlace.entre) : la place est-elle adaptée au véhicule ? */
+function compatibiliteDemo(place, vehicule) {
+  if (place.longueur < vehicule.longueur) return "TROP_COURTE";
+  if (place.largeur < vehicule.largeur) return "TROP_ETROITE";
+  if (place.hauteurMax != null && place.hauteurMax < vehicule.hauteur) return "TROP_BASSE";
+  return "ADAPTEE";
+}
+
 /**
  * Places d'une zone, générées comme dans DonneesDeTest.creerPlaces : la première PMR, la deuxième
- * électrique, une sur trois occupée, cinq par rangée.
+ * électrique, la cinquième pour les motos, une sur trois occupée, cinq par rangée.
  */
 function placesDemo(premierId, code, nombre, hauteurMax) {
   return Array.from({ length: nombre }, (_, index) => {
     const i = index + 1;
-    const type = i === 1 ? "PMR" : i === 2 ? "ELECTRIQUE" : "STANDARD";
-    return {
+    const type = i === 1 ? "PMR" : i === 2 ? "ELECTRIQUE" : i === 5 ? "MOTO" : "STANDARD";
+    const place = {
       id: premierId + index,
       numero: `${code}${String(i).padStart(2, "0")}`,
       type,
       statut: i % 3 === 0 ? "OCCUPEE" : "LIBRE",
-      longueur: 5.0,
-      largeur: type === "PMR" ? 3.3 : 2.5,
+      longueur: type === "MOTO" ? 2.2 : 5.0,
+      largeur: type === "PMR" ? 3.3 : type === "MOTO" ? 1.2 : 2.5,
       hauteurMax,
       positionX: (index % 5) * 30,
       positionY: Math.floor(index / 5) * 60,
     };
+    return { ...place, compatibilite: compatibiliteDemo(place, MOCK_VEHICULE) };
   });
 }
 
@@ -174,6 +186,19 @@ export async function fetchPlaces(zoneId, statut) {
     return await getJson(`/api/zones/${zoneId}/places${query}`);
   } catch (err) {
     return secours(err, `/api/zones/${zoneId}/places`, MOCK_PLACES[zoneId] ?? []);
+  }
+}
+
+/**
+ * US3 - GET /api/vehicule : le véhicule du conducteur et son gabarit (longueur, largeur, hauteur en mètres),
+ * auquel le serveur compare chaque place ("compatibilite" des places). Null si aucun véhicule n'est connu.
+ */
+export async function fetchVehicule() {
+  try {
+    return await getJson("/api/vehicule");
+  } catch (err) {
+    if (err.reponseBackend) return null;
+    return secours(err, "/api/vehicule", MOCK_VEHICULE);
   }
 }
 

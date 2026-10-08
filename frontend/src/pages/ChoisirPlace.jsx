@@ -1,6 +1,7 @@
 /**
  * Écran : Choisir une place
- * User Story : US1 (bouton "Choisir" de la carte) / US6 – Consulter le plan du parking
+ * User Story : US1 (bouton "Choisir" de la carte) / US6 – Consulter le plan du parking /
+ *              US3 – Consulter les dimensions de la place (SCRUM-9)
  * Responsable : Mélissa Tefit (plan et sélection d'une place) ; US6 : Daniel Murugarajah
  * Concept du plan : prototype d'Achveiya Appudurai (demo/plan-parking/). L'écran en reprend la navigation
  *           "Précédent / liste des parkings / Suivant", la route et les flèches d'entrée / sortie, les places
@@ -15,6 +16,11 @@
  * La place du stationnement en cours du conducteur (GET /api/stationnements/{id}) porte l'étiquette "Vous".
  * Une place libre se choisit d'un clic, puis "Choisir cette place" mène au paiement (US2).
  *
+ * US3 : la fiche de la place choisie affiche sa longueur, sa largeur et sa hauteur maximale, et dit si elle est
+ * adaptée au véhicule du conducteur (GET /api/vehicule pour son gabarit ; le serveur compare et renvoie
+ * "compatibilite" avec chaque place). Si elle est trop petite, la fiche dit pourquoi et propose la place libre
+ * et adaptée la plus proche. Sans dimensions de véhicule connues, rien n'est affirmé.
+ *
  * Adresse de l'écran : /choisir-place?parkingId=1 (l'ancienne adresse /plan-parking y redirige).
  *
  * Mise en page : le plan à gauche et la fiche de la place à droite sur ordinateur ; une colonne sur
@@ -22,7 +28,7 @@
  */
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchParking, fetchParkings, fetchPlaces, fetchStationnement, fetchZones } from "../api";
+import { fetchParking, fetchParkings, fetchPlaces, fetchStationnement, fetchVehicule, fetchZones } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
 import {
   BoutonChoisir,
@@ -53,6 +59,8 @@ export default function ChoisirPlace() {
   /** Places du niveau affiché, zone par zone : [{ zone, places }]. */
   const [plan, setPlan] = useState([]);
   const [placeId, setPlaceId] = useState(null);
+  /** Le véhicule du conducteur (US3), pour rappeler son gabarit à côté des dimensions de la place. */
+  const [vehicule, setVehicule] = useState(null);
   const [loading, setLoading] = useState(true);
   const [erreur, setErreur] = useState(null);
 
@@ -62,6 +70,18 @@ export default function ChoisirPlace() {
     fetchParkings()
       .then((data) => {
         if (!annule) setParkings([...data].sort((a, b) => a.id - b.id));
+      })
+      .catch(() => {});
+    return () => {
+      annule = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let annule = false;
+    fetchVehicule()
+      .then((data) => {
+        if (!annule) setVehicule(data);
       })
       .catch(() => {});
     return () => {
@@ -136,6 +156,9 @@ export default function ChoisirPlace() {
   const maPlace = plan.find((p) => p.zone.id === maZone?.id)?.places.find((p) => p.numero === stationnement?.place) ?? null;
 
   const selection = plan.flatMap((p) => p.places.map((place) => ({ place, zone: p.zone }))).find((s) => s.place.id === placeId) ?? null;
+
+  // US3 - Si la place choisie n'est pas adaptée au véhicule, la place libre et adaptée la plus proche sur le plan.
+  const autrePlace = selection && estNonAdaptee(selection.place) ? placeAdapteeLaPlusProche(selection.place, toutesLesPlaces) : null;
 
   function ouvrirParking(id) {
     setParametres({ parkingId: id }, { replace: true });
@@ -229,6 +252,9 @@ export default function ChoisirPlace() {
                   place={selection.place}
                   zone={selection.zone}
                   tarifHoraire={parking?.tarifHoraire}
+                  vehicule={vehicule}
+                  autrePlace={autrePlace}
+                  onChoisir={setPlaceId}
                   onFermer={() => setPlaceId(null)}
                 />
               ) : (
@@ -251,7 +277,10 @@ export default function ChoisirPlace() {
         <div className="choix-barre">
           <div>
             <div className="choix-barre-place">
-              <strong>Place {selection.place.numero}</strong>
+              <strong>
+                Place {selection.place.numero}
+                {estNonAdaptee(selection.place) && <em> · non adaptée</em>}
+              </strong>
               {parking?.tarifHoraire != null && <span>{formatTarif(parking.tarifHoraire)} / h</span>}
             </div>
             <BoutonChoisir place={selection.place} />
@@ -355,8 +384,91 @@ function ResumeParking({ parking, niveaux, nbLibresNiveau, maPlace }) {
   );
 }
 
-/** La place choisie : type, dimensions, tarif et bouton vers le paiement. */
-function FichePlaceChoisie({ place, zone, tarifHoraire, onFermer }) {
+/** US3 - La place est comparée au véhicule par le serveur : "compatibilite" vaut ADAPTEE, ou la raison du refus. */
+function estNonAdaptee(place) {
+  return place.compatibilite != null && place.compatibilite !== "ADAPTEE";
+}
+
+/** La place libre et adaptée la plus proche de la place donnée sur le plan ; null s'il n'y en a pas à ce niveau. */
+function placeAdapteeLaPlusProche(place, places) {
+  const distance = (autre) => Math.hypot((autre.positionX ?? 0) - (place.positionX ?? 0), (autre.positionY ?? 0) - (place.positionY ?? 0));
+  return (
+    places
+      .filter((autre) => autre.id !== place.id && autre.statut === "LIBRE" && autre.compatibilite === "ADAPTEE")
+      .sort((a, b) => distance(a) - distance(b))[0] ?? null
+  );
+}
+
+/** Pourquoi la place ne convient pas, avec les deux mesures comparées. */
+function motifNonAdaptee(place, vehicule) {
+  const mesures = {
+    TROP_COURTE: ["trop courte", place.longueur, vehicule?.longueur, "de long"],
+    TROP_ETROITE: ["trop étroite", place.largeur, vehicule?.largeur, "de large"],
+    TROP_BASSE: ["trop basse", place.hauteurMax, vehicule?.hauteur, "de haut"],
+  }[place.compatibilite];
+  if (!mesures) return null;
+  const [defaut, cotePlace, coteVehicule, unite] = mesures;
+  return coteVehicule != null
+    ? `Place ${defaut} : ${formatMetres(cotePlace)} pour un véhicule de ${formatMetres(coteVehicule)} ${unite}.`
+    : `Place ${defaut} pour votre véhicule.`;
+}
+
+/** US3 - La place est-elle adaptée au véhicule du conducteur ? Sinon, pourquoi, et quelle autre place prendre. */
+function CompatibiliteVehicule({ place, vehicule, autrePlace, onChoisir }) {
+  if (place.compatibilite == null) return null;
+  const gabarit =
+    vehicule?.longueur != null && vehicule?.largeur != null
+      ? `${vehicule.immatriculation} · ${formatMetres(vehicule.longueur)} × ${formatMetres(vehicule.largeur)}${vehicule.hauteur != null ? ` · hauteur ${formatMetres(vehicule.hauteur)}` : ""}`
+      : null;
+
+  if (!estNonAdaptee(place)) {
+    return (
+      <div className="choix-compat choix-compat--oui">
+        <strong>
+          <CocheIcon /> Adaptée à votre véhicule
+        </strong>
+        {gabarit && <span>{gabarit}</span>}
+      </div>
+    );
+  }
+  return (
+    <div className="choix-compat choix-compat--non" role="status">
+      <strong>
+        <AttentionIcon /> Non adaptée à votre véhicule
+      </strong>
+      <span>{motifNonAdaptee(place, vehicule)}</span>
+      {gabarit && <span>{gabarit}</span>}
+      {autrePlace ? (
+        <button type="button" onClick={() => onChoisir(autrePlace.id)}>
+          Voir la place {autrePlace.numero}, adaptée
+        </button>
+      ) : (
+        <span>Aucune autre place adaptée n'est libre à ce niveau : changez de niveau ou de parking.</span>
+      )}
+    </div>
+  );
+}
+
+function CocheIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="5 12.5 10 17.5 19 7" />
+    </svg>
+  );
+}
+
+function AttentionIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 4 2.5 20h19L12 4z" />
+      <line x1="12" y1="10" x2="12" y2="14.5" />
+      <line x1="12" y1="17.5" x2="12" y2="17.6" />
+    </svg>
+  );
+}
+
+/** La place choisie : type, dimensions, adaptation au véhicule (US3), tarif et bouton vers le paiement. */
+function FichePlaceChoisie({ place, zone, tarifHoraire, vehicule, autrePlace, onChoisir, onFermer }) {
   return (
     // La clé relance la courte animation d'apparition à chaque changement de place.
     <section key={place.id} className="choix-carte choix-fiche" aria-live="polite">
@@ -396,6 +508,8 @@ function FichePlaceChoisie({ place, zone, tarifHoraire, onFermer }) {
           <dt>Hauteur max</dt>
         </div>
       </dl>
+
+      <CompatibiliteVehicule place={place} vehicule={vehicule} autrePlace={autrePlace} onChoisir={onChoisir} />
 
       {tarifHoraire != null && (
         <div className="choix-tarif">
@@ -531,6 +645,17 @@ const STYLES_CHOIX = `
     background: ${theme.chip}; color: ${theme.muted}; font-size: 12.5px; font-weight: 700;
   }
   .choix-badges .choix-badge-libre { background: ${theme.planLibreFond}; color: ${theme.planLibreTexte}; }
+  .choix-compat { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.4; }
+  .choix-compat strong { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+  .choix-compat--oui { background: ${theme.planLibreFond}; color: ${theme.planLibreTexte}; }
+  .choix-compat--non { background: ${theme.warningBg}; border: 1px solid ${theme.warningBorder}; color: ${theme.warningText}; }
+  .choix-compat button {
+    align-self: flex-start; margin-top: 4px; cursor: pointer; min-height: 40px; padding: 0 14px; border-radius: 10px;
+    border: 1px solid ${theme.warningText}; background: ${theme.surface}; color: ${theme.warningText};
+    font-family: inherit; font-size: 13.5px; font-weight: 700;
+  }
+  .choix-compat button:focus-visible { outline: 3px solid ${theme.ink}; outline-offset: 2px; }
+  .choix-barre-place em { font-style: normal; font-weight: 600; color: ${theme.warningText}; }
   .choix-tarif { display: flex; justify-content: space-between; align-items: baseline; padding-top: 14px; border-top: 1px solid ${theme.border}; font-size: 13.5px; color: ${theme.muted}; }
   .choix-tarif strong { font-size: 17px; font-weight: 800; color: ${theme.ink}; }
   .choix-tarif small { font-size: 13px; font-weight: 600; color: ${theme.muted}; }
