@@ -118,7 +118,22 @@ Le code se trouve dans `backend/src/main/java/fr/kaplas/parkandsee/domain/`. Le 
 | GET | `/api/parkings?lat=&lon=&type=` | Parkings avec `tarifHoraire`, `nbPlaces` / `nbPlacesLibres`. Si `lat` et `lon` sont fournis, ajoute `distanceMetres` et trie du plus proche au plus loin. Avec `type` (`PMR`, `ELECTRIQUE`...), seules les places de ce type sont comptées |
 | GET | `/api/parkings/{parkingId}` | Un parking (nom, adresse, tarif horaire, places libres) |
 | GET | `/api/parkings/{parkingId}/zones` | Zones du parking (triées par niveau) avec leurs places libres |
-| GET | `/api/zones/{zoneId}/places?statut=LIBRE` | Places de la zone (numéro, type, statut, dimensions, position). `statut` est facultatif |
+| GET | `/api/zones/{zoneId}/places?statut=LIBRE` | Places de la zone (numéro, type, statut, dimensions, position). `statut` est facultatif. `compatibilite` dit si la place est adaptée au véhicule du conducteur (US3) |
+| GET | `/api/vehicule` | Le véhicule du conducteur et son gabarit en mètres (US3) ; `404` s'il n'est pas connu |
+
+### Dimensions de la place et véhicule (US3, SCRUM-9)
+
+Chaque place renvoie `longueur`, `largeur` et `hauteurMax` (en mètres), et `compatibilite` :
+
+| Valeur | Cas |
+|---|---|
+| `ADAPTEE` | La place est au moins aussi longue et aussi large que le véhicule, et sa hauteur maximale le laisse passer |
+| `TROP_COURTE` / `TROP_ETROITE` / `TROP_BASSE` | La place est trop petite, avec la raison |
+| `null` | Les dimensions du véhicule (ou de la place) ne sont pas renseignées : rien n'est affirmé |
+
+Le véhicule comparé est le véhicule de test (`AB-123-CD`, 4,20 × 1,80 × 1,50 m), utilisé pour tous les
+stationnements tant que les comptes n'ont pas leurs véhicules. Dans les données de test, la cinquième place de
+chaque zone est une place moto (2,20 × 1,20 m), trop petite pour lui.
 
 Erreurs : `404` si le parking ou la zone n'existe pas, `400` si le statut ou le type est invalide.
 
