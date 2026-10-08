@@ -123,15 +123,18 @@ public class DonneesDeTest implements CommandLineRunner {
     }
 
     /**
-     * Crée des places numérotées (la première PMR, la deuxième électrique, les autres standard)
-     * dont une sur trois est occupée ; renvoie la dernière place occupée.
+     * Crée des places numérotées (la première PMR, la deuxième électrique, la cinquième pour les motos,
+     * les autres standard) dont une sur trois est occupée ; renvoie la dernière place occupée.
+     * La place moto est trop petite pour la voiture de test : elle montre une place "non adaptée" (US3).
      */
     private Place creerPlaces(Zone zone, int nombre, Double hauteurMax) {
         Place derniereOccupee = null;
         for (int i = 1; i <= nombre; i++) {
-            TypePlace type = i == 1 ? TypePlace.PMR : i == 2 ? TypePlace.ELECTRIQUE : TypePlace.STANDARD;
-            double largeur = type == TypePlace.PMR ? 3.30 : 2.50;
-            Place place = new Place(zone, zone.getCode() + String.format("%02d", i), type, 5.00, largeur, hauteurMax);
+            TypePlace type = i == 1 ? TypePlace.PMR : i == 2 ? TypePlace.ELECTRIQUE
+                    : i == 5 ? TypePlace.MOTO : TypePlace.STANDARD;
+            double longueur = type == TypePlace.MOTO ? 2.20 : 5.00;
+            double largeur = type == TypePlace.PMR ? 3.30 : type == TypePlace.MOTO ? 1.20 : 2.50;
+            Place place = new Place(zone, zone.getCode() + String.format("%02d", i), type, longueur, largeur, hauteurMax);
             place.setPosition((i - 1) % 5 * 30, (i - 1) / 5 * 60);
             if (i % 3 == 0) {
                 place.setStatut(StatutPlace.OCCUPEE);
