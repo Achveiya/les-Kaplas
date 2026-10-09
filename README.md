@@ -21,26 +21,34 @@ Développé en équipe selon la méthode **Agile/Scrum** dans le cadre de la **C
 
 ###  Fonctionnalités visées (Sprint 1)
 
-- [ ] Localisation des places disponibles en temps réel
-- [ ] Paiement du stationnement depuis l'interface usager
-- [ ] Confirmation de paiement
-- [ ] Consultation du statut de paiement d'un véhicule par plaque d'immatriculation (agent)
+- [x] Localisation des places disponibles en temps réel (carte, infos du parking, plan des places)
+- [x] Paiement du stationnement depuis l'interface usager (paiement simulé, aucun débit réel)
+- [x] Confirmation de paiement et reçu
+- [x] Consultation du statut de paiement d'un véhicule par plaque d'immatriculation (agent)
+- [x] Identification du type de véhicule stationné (affiché à l'agent lors du contrôle)
 - [ ] Vue d'occupation en temps réel des parkings (agent)
-- [ ] Identification du type de véhicule stationné
 
-*(À cocher au fur et à mesure de l'avancement des sprints — cette liste suit le backlog produit dans Jira.)*
+Livré en plus au Sprint 1 :
+
+- Dimensions de la place et place adaptée ou non au véhicule
+- Alerte avant l'expiration du stationnement et prolongation payante
+- Compte conducteur : inscription, connexion, « Mon compte », liste des paiements
+- Compte agent : écran de contrôle réservé aux agents
+
+*(Cette liste suit le backlog produit dans Jira.)*
 
 ## ⚙️ Stack technique
 
 | Couche | Technologie |
 |---|---|
-| Frontend | React |
-| Backend | Java, Spring Boot |
-| Persistance | JPA / Hibernate, PostgreSQL |
-| API | REST API |
+| Frontend | React 18, Vite, React Router ; carte Leaflet sur fonds OpenStreetMap |
+| Backend | Java 17, Spring Boot 3.5 (Spring Web, Spring Data JPA) |
+| Persistance | JPA / Hibernate ; PostgreSQL, ou H2 en mémoire avec le profil `local` (développement, démo, tests) |
+| API | REST, JSON |
+| Sécurité | Mots de passe hachés avec BCrypt ; sessions par jeton (`Authorization: Bearer`) ; contrôle réservé au rôle agent |
+| Tests | JUnit 5 et MockMvc (63 tests backend) |
 | Gestion de version | Git, GitHub |
-| CI/CD | GitHub Actions |
-| Assistance au développement | GitHub Copilot |
+| CI/CD | GitHub Actions (prévu, pas encore en place) |
 | Gestion de projet | Jira (Scrum/Agile) |
 | Communication | Teams |
 
@@ -65,18 +73,19 @@ Ce projet est piloté en **Scrum** sur 3 sprints, avec démo + rétrospective à
 
 | Nom | Rôle |
 |---|---|
-| Achveiya Appudurai | *(à préciser)* |
-| Guillaume Derville | *(à préciser)* |
-| Daniel Murugarajah | *(à préciser)* |
-| Mélissa Tefit | *(à préciser)* |
-| Léo Wimart | *(à préciser)* |
+| Achveiya Appudurai | Développeuse |
+| Guillaume Derville | Scrum Master 2 |
+| Daniel Murugarajah | Développeur |
+| Mélissa Tefit | Développeuse full stack |
+| Léo Wimart | Scrum Master 1 |
 
 
 ##  Liens utiles
 
 - Backlog & Sprint Board (Jira) : *[lien à ajouter]*
 - Canal Teams équipe 5 : *[lien à ajouter]*
-- Maquettes (Figma) : *[lien à ajouter, si utilisé]*
+- Maquettes des écrans et schéma du parcours : dossier [docs/ux-ui/](docs/ux-ui/)
+- Toute la documentation : [docs/README.md](docs/README.md)
 
 ##  Installation & démarrage
 
@@ -108,27 +117,112 @@ Sous Windows, utiliser `mvnw.cmd` à la place de `./mvnw`.
 Si la compilation échoue avec `release version 17 not supported` ou `No compiler is provided`, le Java utilisé
 est un JRE. Pointer vers un JDK, par exemple : `JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw spring-boot:run`.
 
+Le backend répond sur `http://localhost:8080` et le frontend sur `http://localhost:3000`. En développement, le
+frontend relaie les appels `/api` vers le backend (voir `frontend/vite.config.js`) : il n'y a rien à configurer.
+
 ### Base de données
 
-1. Créer une base PostgreSQL locale (ex. `parkandsee_db`).
-2. Configurer les identifiants dans `backend/src/main/resources/application.properties`.
-3. Les migrations/schémas sont gérés via JPA/Hibernate (`ddl-auto` en dev).
+- **Profil `local` (recommandé pour développer et pour la démo)** : base H2 en mémoire, sans installation. Elle est
+  créée et remplie avec les données de test à chaque démarrage, et disparaît à l'arrêt du serveur. Console :
+  `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:mem:parkandsee`, utilisateur `sa`, sans mot de passe).
+- **PostgreSQL** (sans le profil `local`) :
+  1. Créer une base locale (ex. `parkandsee_db`).
+  2. Donner l'adresse et les identifiants par les variables d'environnement `DB_URL`, `DB_USER` et `DB_PASSWORD`
+     (valeurs par défaut dans `backend/src/main/resources/application.properties`).
+  3. Hibernate crée et met à jour les tables à partir des entités (`ddl-auto`) : il n'y a pas de script SQL.
 
-L'application backend sera accessible sur `http://localhost:8080` et le frontend sur `http://localhost:3000` (à ajuster selon la configuration retenue).
+### Comptes de démonstration
 
-## Structure du dépôt (proposée)
+Avec le profil `local`, deux comptes existent dans les données de test (mot de passe : voir
+[docs/authentification-us16.md](docs/authentification-us16.md)) :
+
+| Profil | E-mail | Arrive sur |
+|---|---|---|
+| Conducteur | `camille.martin@example.com` | La carte des parkings |
+| Agent de contrôle | `sami.durand@example.com` | L'écran de contrôle des plaques |
+
+« Continuer sans compte » permet aussi de parcourir l'application sans se connecter. Les plaques à essayer pour le
+contrôle sont dans [docs/controle-us10.md](docs/controle-us10.md).
+
+## Structure du dépôt
 
 ```
-park-and-see/
-├── frontend/          # Application React (usager + interface agent)
-├── backend/           # API Spring Boot (Java)
-│   ├── src/main/java/ # Code source
-│   └── src/main/resources/
-├── docs/              # Documentation technique, DoD, critères d'acceptation
-├── .github/
-│   └── workflows/     # Pipelines GitHub Actions (CI/CD)
-└── README.md
+les-Kaplas/
+├── README.md                    # Ce fichier : présentation, installation, organisation
+│
+├── frontend/                    # Application React : ce que voient l'usager et l'agent
+│   ├── package.json             # Dépendances et commandes (npm run dev, npm run build)
+│   ├── vite.config.js           # Serveur de développement (port 3000) et relais de /api vers le backend
+│   ├── index.html               # Page qui charge l'application
+│   └── src/
+│       ├── main.jsx             # Point d'entrée
+│       ├── App.jsx              # Les routes : quelle adresse ouvre quel écran
+│       ├── api.js               # Appels à l'API (parkings, places, paiement, stationnement) et données de secours
+│       ├── session.js           # Compte et session : inscription, connexion, déconnexion, jeton
+│       ├── controle.js          # Appel de contrôle d'une plaque (agent)
+│       ├── theme.js             # Couleurs partagées par tous les écrans
+│       ├── pages/               # Un fichier par écran (voir pages/README.md)
+│       │   ├── Connexion.jsx, Inscription.jsx, MonCompte.jsx
+│       │   ├── CarteRecherche.jsx, InfosParking.jsx, ChoisirPlace.jsx
+│       │   ├── Paiement.jsx, Confirmation.jsx
+│       │   ├── StationnementActif.jsx, Prolongation.jsx
+│       │   └── ControleVerification.jsx, ControleResultat.jsx
+│       ├── components/          # Éléments réutilisés par plusieurs écrans (plan des places, mise en page...)
+│       └── hooks/               # Fonctions React partagées (téléphone ou ordinateur)
+│
+├── backend/                     # API Spring Boot (Java) : les règles et les données
+│   ├── pom.xml                  # Dépendances et configuration Maven
+│   ├── mvnw, mvnw.cmd           # Maven Wrapper : lance Maven sans l'installer
+│   └── src/
+│       ├── main/java/fr/kaplas/parkandsee/
+│       │   ├── ParkAndSeeApplication.java   # Démarrage de l'application
+│       │   ├── DonneesDeTest.java           # Données d'exemple chargées avec le profil local
+│       │   ├── ConfigurationSecurite.java   # Hachage des mots de passe (BCrypt)
+│       │   ├── domain/          # Les entités, une par table : Parking, Zone, Place, Vehicule,
+│       │   │                    #   Utilisateur, Stationnement, Paiement, SessionUtilisateur
+│       │   ├── repository/      # Lecture et écriture en base (Spring Data JPA)
+│       │   ├── service/         # Les règles métier : disponibilité, paiement, stationnement,
+│       │   │                    #   authentification, contrôle
+│       │   └── web/             # Les routes de l'API (contrôleurs)
+│       │       └── dto/         # Les formats des requêtes et des réponses
+│       ├── main/resources/
+│       │   ├── application.properties        # Configuration par défaut (PostgreSQL)
+│       │   └── application-local.properties  # Profil local : base H2 en mémoire
+│       └── test/java/fr/kaplas/parkandsee/web/   # Tests de l'API, une classe par contrôleur
+│
+├── docs/                        # Documentation (index : docs/README.md)
+│   ├── besoins.pdf, bdd.pdf     # Expression des besoins, modélisation de la base
+│   ├── ux-ui/                   # Design UX/UI, maquettes des écrans, schéma du parcours
+│   ├── modele-donnees-us1.md    # Modèle de données et API de disponibilité
+│   ├── paiement-us2.md          # Paiement simulé et prolongation
+│   ├── authentification-us16.md # Comptes, connexion, sessions
+│   └── controle-us10.md         # Contrôle d'un véhicule par sa plaque
+│
+└── demo/
+    └── plan-parking/            # Prototype Python du plan de parking, à l'origine de l'écran « Choisir une place »
 ```
+
+### Comment une demande traverse le code
+
+Exemple : le conducteur ouvre le plan d'un parking.
+
+1. `frontend/src/pages/ChoisirPlace.jsx` affiche l'écran et demande les places avec `fetchPlaces` (`api.js`).
+2. L'appel `GET /api/zones/{id}/places` arrive dans `backend/.../web/DisponibiliteController.java`.
+3. Le contrôleur délègue à `service/DisponibiliteService.java`, qui applique les règles.
+4. Le service lit la base par `repository/PlaceRepository.java`, qui renvoie des entités `domain/Place.java`.
+5. La réponse repart au format décrit dans `web/dto/PlaceDto.java`, et l'écran l'affiche.
+
+Tous les écrans suivent ce chemin : **page → api.js → contrôleur → service → repository → entité**.
+
+### Les routes de l'API
+
+| Routes | Rôle | Détail |
+|---|---|---|
+| `/api/parkings`, `/api/zones`, `/api/places`, `/api/vehicule` | Disponibilité, plan, dimensions | [docs/modele-donnees-us1.md](docs/modele-donnees-us1.md) |
+| `/api/paiements` | Paiement et prolongation | [docs/paiement-us2.md](docs/paiement-us2.md) |
+| `/api/stationnements` | Suivi du stationnement en cours et alerte d'expiration | Commentaires de `StationnementController.java` |
+| `/api/auth` | Inscription, connexion, compte | [docs/authentification-us16.md](docs/authentification-us16.md) |
+| `/api/controle` | Contrôle d'une plaque par un agent | [docs/controle-us10.md](docs/controle-us10.md) |
 
 ##  Workflow Git
 
@@ -136,7 +230,7 @@ park-and-see/
 - Branche `develop` : intégration continue des fonctionnalités.
 - Une branche par user story : `feat/us1-localiser-place`, `feat/us8-verbaliser`, etc.
 - Chaque fonctionnalité est développée sur sa branche, testée, puis fusionnée dans `develop` via une Pull Request revue par un pair.
-- Un `release/x.x` est créé pour préparer chaque démo de fin de sprint.
+- À la fin de chaque sprint, `develop` est fusionnée dans `main` par une Pull Request.
 
 ##  Definition of Done (DoD)
 
