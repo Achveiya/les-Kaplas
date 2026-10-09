@@ -91,8 +91,8 @@ public class DonneesDeTest implements CommandLineRunner {
         creerPlaces(gareA, 20, 2.10);
         creerPlaces(gareB, 15, 1.90);
         Place occupee = creerPlaces(mairieA, 16, null);
-        creerPlaces(descartesA, 15, null);
-        creerPlaces(descartesB, 10, 2.00);
+        Place occupeeDescartesA = creerPlaces(descartesA, 15, null);
+        Place occupeeDescartesB = creerPlaces(descartesB, 10, 2.00);
 
         Utilisateur conducteur = new Utilisateur("Martin", "Camille", "camille.martin@example.com",
                 passwordEncoder.encode(MOT_DE_PASSE_DEMO), Role.CONDUCTEUR);
@@ -118,6 +118,15 @@ public class DonneesDeTest implements CommandLineRunner {
         paiement.setReferenceTransaction("SIMU-DEMO0001");
         paiement.setUtilisateur(conducteur);
         paiementRepository.save(paiement);
+
+        // US10 - Véhicules à contrôler : un en règle, un dont le stationnement a expiré, un sans stationnement.
+        Vehicule enRegle = vehiculeRepository.save(new Vehicule("GH-789-JK", TypeVehicule.VOITURE, null));
+        stationnementRepository.save(new Stationnement(enRegle, occupeeDescartesB, null,
+                maintenant.minusMinutes(30), maintenant.plusHours(4)));
+        Vehicule expire = vehiculeRepository.save(new Vehicule("EF-456-GH", TypeVehicule.UTILITAIRE, null));
+        stationnementRepository.save(new Stationnement(expire, occupeeDescartesA, null,
+                maintenant.minusMinutes(85), maintenant.minusMinutes(25)));
+        vehiculeRepository.save(new Vehicule("JK-012-LM", TypeVehicule.MOTO, null));
 
         log.info("Données de test chargées : {} parkings, {} places", parkingRepository.count(), placeRepository.count());
     }

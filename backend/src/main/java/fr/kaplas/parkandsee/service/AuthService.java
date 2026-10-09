@@ -25,6 +25,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -101,6 +102,18 @@ public class AuthService {
     @Transactional(readOnly = true)
     public Long idUtilisateurConnecte(String enTeteAuthorization) {
         return sessionValide(enTeteAuthorization).getUtilisateur().getId();
+    }
+
+    /**
+     * Pour les routes réservées à certains rôles (le contrôle par un agent) : 401 sans jeton valide,
+     * 403 si le compte connecté n'a aucun des rôles attendus.
+     */
+    @Transactional(readOnly = true)
+    public void exigerRole(String enTeteAuthorization, Role... roles) {
+        Role role = sessionValide(enTeteAuthorization).getUtilisateur().getRole();
+        if (!Set.of(roles).contains(role)) {
+            throw new AuthException(HttpStatus.FORBIDDEN, "ACCES_REFUSE", "Cet écran est réservé aux agents de contrôle.");
+        }
     }
 
     /**
