@@ -1,0 +1,27 @@
+# Documentation de Park & See
+
+## Cadrage
+
+| Document | Contenu |
+|---|---|
+| [besoins.pdf](besoins.pdf) | Présentation du projet et expression des besoins |
+| [bdd.pdf](bdd.pdf) | Modélisation des données : architecture de la base de données |
+| [ux-ui/design-ux-ui.pdf](ux-ui/design-ux-ui.pdf) | Design UX/UI : contenu, identité visuelle et écrans |
+
+## Maquettes (dossier [ux-ui/](ux-ui/))
+
+| Fichier | Contenu |
+|---|---|
+| [parcours-ecrans.png](ux-ui/parcours-ecrans.png) | Schéma du parcours : les écrans et le passage de l'un à l'autre |
+| [park-and-see-maquette.excalidraw](ux-ui/park-and-see-maquette.excalidraw) | Source modifiable du schéma (à ouvrir sur excalidraw.com) |
+| `maquette-01-connexion.png` à `maquette-11-plan-parking.png` | Maquettes des 11 écrans, au format téléphone |
+| [prototype-plan-parking.jpeg](ux-ui/prototype-plan-parking.jpeg) | Capture du prototype du plan de parking (voir `demo/plan-parking/`) |
+
+## Documentation technique
+
+| Document | Contenu |
+|---|---|
+| [modele-donnees-us1.md](modele-donnees-us1.md) | Modèle de données et API de disponibilité (US1, US3) |
+| [paiement-us2.md](paiement-us2.md) | Paiement simulé et prolongation payante (US2, US17) |
+| [authentification-us16.md](authentification-us16.md) | Comptes, connexion et sessions (US16) |
+| [controle-us10.md](controle-us10.md) | Contrôle d'un véhicule par sa plaque (US10) |
