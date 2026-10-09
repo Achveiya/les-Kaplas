@@ -12,14 +12,16 @@
  * "Continuer sans compte" laisse utiliser l'application sans se connecter : le compte est facultatif,
  * y compris pour payer.
  *
- * Le bloc "Mode démonstration" (rappel de l'e-mail du compte de test) n'existe qu'en développement :
+ * Un agent de contrôle connecté arrive sur son écran de contrôle (US10), un conducteur sur la carte.
+ *
+ * Le bloc "Mode démonstration" (rappel des e-mails des comptes de test) n'existe qu'en développement :
  * il est absent de l'application compilée pour la production.
  */
 import React, { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, useRetourApresConnexion } from "../components/Compte";
 import { STYLES_STATIONNEMENT } from "../components/Stationnement";
-import { EMAIL_COMPTE_DEMO, continuerSansCompte, seConnecter, useSession } from "../session";
+import { EMAIL_AGENT_DEMO, EMAIL_COMPTE_DEMO, continuerSansCompte, seConnecter, useSession } from "../session";
 
 export default function Connexion() {
   const session = useSession();
@@ -100,22 +102,29 @@ export default function Connexion() {
         {import.meta.env.DEV && (
           <details className="cpt-demo">
             <summary>Mode démonstration</summary>
+            {[
+              ["Conducteur", EMAIL_COMPTE_DEMO],
+              ["Agent de contrôle", EMAIL_AGENT_DEMO],
+            ].map(([profil, adresse]) => (
+              <div key={adresse}>
+                <span>
+                  {profil} : <code>{adresse}</code>
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Utiliser le compte ${profil.toLowerCase()}`}
+                  onClick={() => {
+                    setEmail(adresse);
+                    setErreur(null);
+                    document.getElementById("mot-de-passe")?.focus();
+                  }}
+                >
+                  Utiliser
+                </button>
+              </div>
+            ))}
             <div>
-              <span>
-                Compte de test : <code>{EMAIL_COMPTE_DEMO}</code>
-                <br />
-                Son mot de passe est celui des données de test.
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail(EMAIL_COMPTE_DEMO);
-                  setErreur(null);
-                  document.getElementById("mot-de-passe")?.focus();
-                }}
-              >
-                Utiliser
-              </button>
+              <span>Le mot de passe est celui des données de test.</span>
             </div>
           </details>
         )}
