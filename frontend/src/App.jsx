@@ -17,6 +17,7 @@ import Prolongation from "./pages/Prolongation";
 import ControleVerification from "./pages/ControleVerification";
 import ControleResultat from "./pages/ControleResultat";
 import ChoisirPlace from "./pages/ChoisirPlace";
+import { peutControler } from "./controle";
 import { estInvite, useSession, verifierSession } from "./session";
 
 export default function App() {
@@ -52,10 +53,12 @@ export default function App() {
 
 /**
  * Écran de lancement : la carte pour un conducteur connecté ou qui a choisi « Continuer sans compte »,
- * sinon l'écran de connexion. Les autres écrans restent accessibles sans compte.
+ * l'écran de contrôle pour un agent connecté (US10), sinon l'écran de connexion.
+ * Les écrans du conducteur restent accessibles sans compte.
  */
 function Accueil() {
   const session = useSession();
+  if (session && peutControler(session.utilisateur)) return <Navigate to="/controle-verification" replace />;
   return session || estInvite() ? <CarteRecherche /> : <Navigate to="/connexion" replace />;
 }
 
