@@ -1,23 +1,32 @@
 package fr.kaplas.parkandsee.service;
 
 import fr.kaplas.parkandsee.domain.Parking;
+import fr.kaplas.parkandsee.domain.Place;
 import fr.kaplas.parkandsee.domain.StatutPlace;
+import fr.kaplas.parkandsee.domain.TypePlace;
+import fr.kaplas.parkandsee.domain.Vehicule;
 import fr.kaplas.parkandsee.domain.Zone;
 import fr.kaplas.parkandsee.repository.CompteurPlaces;
 import fr.kaplas.parkandsee.repository.ParkingRepository;
 import fr.kaplas.parkandsee.repository.PlaceRepository;
+import fr.kaplas.parkandsee.repository.VehiculeRepository;
 import fr.kaplas.parkandsee.repository.ZoneRepository;
 import fr.kaplas.parkandsee.web.dto.DisponibiliteParkingDto;
 import fr.kaplas.parkandsee.web.dto.DisponibiliteZoneDto;
+import fr.kaplas.parkandsee.web.dto.PlaceDetailDto;
 import fr.kaplas.parkandsee.web.dto.PlaceDto;
+import fr.kaplas.parkandsee.web.dto.VehiculeDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -31,20 +40,24 @@ public class DisponibiliteService {
     private final ParkingRepository parkingRepository;
     private final ZoneRepository zoneRepository;
     private final PlaceRepository placeRepository;
+    private final VehiculeRepository vehiculeRepository;
 
     public DisponibiliteService(ParkingRepository parkingRepository, ZoneRepository zoneRepository,
-                                PlaceRepository placeRepository) {
+                                PlaceRepository placeRepository, VehiculeRepository vehiculeRepository) {
         this.parkingRepository = parkingRepository;
         this.zoneRepository = zoneRepository;
         this.placeRepository = placeRepository;
+        this.vehiculeRepository = vehiculeRepository;
     }
 
     /**
-     * Tous les parkings avec leur nombre de places libres. Si la position du conducteur est fournie,
-     * la distance est calculée et les parkings sont triés du plus proche au plus éloigné.
+     * Tous les parkings avec leur nombre de places libres, éventuellement limité à un type de place
+     * (ex. PMR). Si la position du conducteur est fournie, la distance est calculée et les parkings
+     * sont triés du plus proche au plus éloigné.
      */
-    public List<DisponibiliteParkingDto> listerParkings(Double latitude, Double longitude) {
-        Map<Long, CompteurPlaces> compteurs = indexer(placeRepository.compterParParking(StatutPlace.LIBRE));
+    public List<DisponibiliteParkingDto> listerParkings(Double latitude, Double longitude, TypePlace type) {
+        Set<TypePlace> types = type == null ? EnumSet.allOf(TypePlace.class) : EnumSet.of(type);
+        Map<Long, CompteurPlaces> compteurs = indexer(placeRepository.compterParParking(StatutPlace.LIBRE, types));
         boolean avecPosition = latitude != null && longitude != null;
 
         List<DisponibiliteParkingDto> parkings = parkingRepository.findAll().stream()
@@ -56,6 +69,15 @@ public class DisponibiliteService {
             parkings.sort(Comparator.comparing(DisponibiliteParkingDto::distanceMetres));
         }
         return parkings;
+    }
+
+    /** Un parking avec son nombre de places libres (en-tête de la fiche place). */
+    public DisponibiliteParkingDto trouverParking(Long parkingId) {
+        Parking parking = parkingRepository.findById(parkingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parking introuvable : " + parkingId));
+        Map<Long, CompteurPlaces> compteurs = indexer(
+                placeRepository.compterParParking(StatutPlace.LIBRE, EnumSet.allOf(TypePlace.class)));
+        return versDto(parking, compteurs.get(parkingId), null);
     }
 
     /** Les zones d'un parking (par niveau) avec leur nombre de places libres. */
@@ -70,7 +92,10 @@ public class DisponibiliteService {
                 .toList();
     }
 
-    /** Les places d'une zone (libres et occupées, pour la carte), éventuellement filtrées par statut. */
+    /**
+     * Les places d'une zone (libres et occupées, pour la carte), éventuellement filtrées par statut.
+     * US3 : chaque place porte ses dimensions et dit si elle est adaptée au véhicule du conducteur.
+     */
     public List<PlaceDto> listerPlaces(Long zoneId, StatutPlace statut) {
         if (!zoneRepository.existsById(zoneId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Zone introuvable : " + zoneId);
@@ -78,7 +103,33 @@ public class DisponibiliteService {
         var places = statut == null
                 ? placeRepository.findByZoneIdOrderByNumeroAsc(zoneId)
                 : placeRepository.findByZoneIdAndStatutOrderByNumeroAsc(zoneId, statut);
-        return places.stream().map(PlaceDto::depuis).toList();
+        Vehicule vehicule = vehiculeDuConducteur().orElse(null);
+        return places.stream().map(place -> PlaceDto.depuis(place, vehicule)).toList();
+    }
+
+    /** US3 - Le véhicule du conducteur et son gabarit ; 404 s'il n'est pas connu. */
+    public VehiculeDto trouverVehicule() {
+        return vehiculeDuConducteur().map(VehiculeDto::depuis)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aucun véhicule n'est renseigné."));
+    }
+
+    /**
+     * Le véhicule auquel les places sont comparées : tant que les comptes n'ont pas leurs véhicules, c'est le
+     * véhicule de test utilisé pour tous les stationnements (voir PaiementService).
+     */
+    private Optional<Vehicule> vehiculeDuConducteur() {
+        return vehiculeRepository.findByImmatriculation(PaiementService.IMMATRICULATION_TEST);
+    }
+
+    /** Une place avec sa zone, son parking et le tarif appliqué (récapitulatif avant paiement, US2). */
+    public PlaceDetailDto trouverPlace(Long placeId) {
+        Place place = placeRepository.findById(placeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Place introuvable : " + placeId));
+        Zone zone = place.getZone();
+        Parking parking = zone.getParking();
+        return new PlaceDetailDto(place.getId(), place.getNumero(), place.getType(), place.getStatut(),
+                zone.getCode(), zone.getNiveau(), parking.getId(), parking.getNom(), parking.getAdresse(),
+                parking.getTarifHoraire());
     }
 
     private static Map<Long, CompteurPlaces> indexer(List<CompteurPlaces> compteurs) {
@@ -87,7 +138,8 @@ public class DisponibiliteService {
 
     private static DisponibiliteParkingDto versDto(Parking parking, CompteurPlaces compteur, Long distance) {
         return new DisponibiliteParkingDto(parking.getId(), parking.getNom(), parking.getAdresse(),
-                parking.getLatitude(), parking.getLongitude(), total(compteur), libres(compteur), distance);
+                parking.getLatitude(), parking.getLongitude(), parking.getTarifHoraire(),
+                total(compteur), libres(compteur), distance);
     }
 
     private static DisponibiliteZoneDto versDto(Zone zone, CompteurPlaces compteur) {

@@ -1,0 +1,439 @@
+/**
+ * Écran : Mon compte (tableau de bord du conducteur)
+ * User Story : US16 – Créer un compte / se connecter (SCRUM-32)
+ * Responsable : Mélissa Tefit
+ *
+ * Maquette de référence : artboard "2. Accueil conducteur"
+ *
+ * L'accueil du conducteur connecté : "Bonjour, <prénom>", son stationnement en cours s'il en a un,
+ * l'accès à la carte ("Trouver une place"), à ses paiements, au plan du parking, à son profil et à son
+ * mot de passe, et la déconnexion.
+ *
+ * Chaque rubrique s'ouvre dans la même page (/mon-compte?vue=paiements, profil ou mot-de-passe) :
+ * - "Mes paiements" : les paiements faits en étant connecté (GET /api/auth/moi/paiements), avec un lien vers
+ *   chaque reçu ;
+ * - "Mon profil" : prénom, nom, e-mail (PATCH /api/auth/moi) ;
+ * - "Mot de passe" : l'ancien est exigé (PATCH /api/auth/moi/mot-de-passe).
+ *
+ * Le stationnement en cours est déduit des paiements du compte : celui dont la fin payée n'est pas passée.
+ * Sans session, l'écran renvoie à la connexion.
+ */
+import React, { useEffect, useState } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, initiales } from "../components/Compte";
+import { EcranStationnement, EnTeteEcran, formatEuros } from "../components/Stationnement";
+import { changerMotDePasse, fetchMesPaiements, modifierProfil, seDeconnecter, useSession } from "../session";
+import { theme } from "../theme";
+import { MOT_DE_PASSE_MIN } from "./Inscription";
+
+const ACCUEIL = "/mon-compte";
+/** Parking ouvert par "Plan du parking" quand le conducteur n'a pas de stationnement en cours. */
+const PARKING_PAR_DEFAUT = 1;
+
+export default function MonCompte() {
+  const session = useSession();
+  const navigate = useNavigate();
+  const [parametres] = useSearchParams();
+  const vue = parametres.get("vue");
+
+  /** Les paiements du compte : null pendant le chargement. */
+  const [paiements, setPaiements] = useState(null);
+  const [erreurPaiements, setErreurPaiements] = useState(null);
+  const connecte = session != null;
+
+  useEffect(() => {
+    if (!connecte) return undefined;
+    let annule = false;
+    fetchMesPaiements()
+      .then((liste) => {
+        if (!annule) setPaiements(liste);
+      })
+      .catch((echec) => {
+        if (!annule) setErreurPaiements(echec.message);
+      });
+    return () => {
+      annule = true;
+    };
+  }, [connecte]);
+
+  if (!session) return <Navigate to="/connexion" replace />;
+  const { utilisateur } = session;
+
+  function deconnecter() {
+    seDeconnecter();
+    navigate("/connexion", { replace: true });
+  }
+
+  if (vue === "paiements") {
+    return (
+      <Rubrique titre="Mes paiements">
+        <MesPaiements paiements={paiements} erreur={erreurPaiements} />
+      </Rubrique>
+    );
+  }
+  if (vue === "profil") {
+    return (
+      <Rubrique titre="Mon profil">
+        <FormulaireProfil utilisateur={utilisateur} />
+      </Rubrique>
+    );
+  }
+  if (vue === "mot-de-passe") {
+    return (
+      <Rubrique titre="Mot de passe">
+        <FormulaireMotDePasse />
+      </Rubrique>
+    );
+  }
+
+  return (
+    <EcranStationnement>
+      <style>{STYLES_COMPTE + STYLES_ACCUEIL}</style>
+
+      <header className="acc-entete">
+        <Link to="/" aria-label="Retour à la carte" className="sta-retour">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={theme.ink} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </Link>
+        <span className="acc-pastille" aria-hidden="true">
+          {initiales(utilisateur)}
+        </span>
+      </header>
+
+      <div className="acc-bonjour">
+        <h1>Bonjour, {utilisateur.prenom}</h1>
+        <p>Où vous garez-vous aujourd'hui ?</p>
+      </div>
+
+      <StationnementEnCours paiements={paiements} />
+
+      <Link to="/" className="acc-principal">
+        <span className="acc-icone" aria-hidden="true">
+          <Icone>
+            <circle cx="11" cy="11" r="7" />
+            <line x1="20" y1="20" x2="16" y2="16" />
+          </Icone>
+        </span>
+        <span>
+          <strong>Trouver une place</strong>
+          <small>Voir les places libres autour de vous</small>
+        </span>
+      </Link>
+
+      <Link to={`${ACCUEIL}?vue=paiements`} className="acc-ligne">
+        <span className="acc-icone" aria-hidden="true">
+          <Icone>
+            <rect x="3" y="5" width="18" height="14" rx="2.5" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <line x1="7" y1="15" x2="10" y2="15" />
+          </Icone>
+        </span>
+        <span>
+          <strong>Mes paiements</strong>
+          <small>{resumePaiements(paiements, erreurPaiements)}</small>
+        </span>
+        <Chevron />
+      </Link>
+
+      <nav className="acc-tuiles" aria-label="Mon compte">
+        <Link to={`/choisir-place?parkingId=${stationnementEnCours(paiements)?.parkingId ?? PARKING_PAR_DEFAUT}`} className="acc-tuile">
+          <Icone>
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+            <line x1="9" y1="3" x2="9" y2="18" />
+            <line x1="15" y1="6" x2="15" y2="21" />
+          </Icone>
+          Plan du parking
+        </Link>
+        <Link to={`${ACCUEIL}?vue=profil`} className="acc-tuile">
+          <Icone>
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+          </Icone>
+          Mon profil
+        </Link>
+        <Link to={`${ACCUEIL}?vue=mot-de-passe`} className="acc-tuile">
+          <Icone>
+            <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+            <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+          </Icone>
+          Mot de passe
+        </Link>
+        <button type="button" onClick={deconnecter} className="acc-tuile">
+          <Icone>
+            <path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10" />
+            <polyline points="15 8 19 12 15 16" />
+            <line x1="19" y1="12" x2="9" y2="12" />
+          </Icone>
+          Se déconnecter
+        </button>
+      </nav>
+    </EcranStationnement>
+  );
+}
+
+/** Une rubrique du compte, avec le retour à l'accueil du compte. */
+function Rubrique({ titre, children }) {
+  return (
+    <EcranStationnement>
+      <style>{STYLES_COMPTE}</style>
+      <EnTeteEcran titre={titre} retour={ACCUEIL} libelleRetour="Retour à mon compte" />
+      {children}
+    </EcranStationnement>
+  );
+}
+
+/** Le stationnement payé avec ce compte dont la fin n'est pas passée ; celui qui se termine le plus tôt s'il y en a plusieurs. */
+function stationnementEnCours(paiements, maintenant = Date.now()) {
+  return (paiements ?? [])
+    .filter((paiement) => new Date(paiement.finPrevue).getTime() > maintenant)
+    .sort((a, b) => new Date(a.finPrevue) - new Date(b.finPrevue))[0];
+}
+
+function resumePaiements(paiements, erreur) {
+  if (erreur) return "Liste indisponible pour le moment";
+  if (!paiements) return "Chargement...";
+  if (paiements.length === 0) return "Aucun paiement pour le moment";
+  return paiements.length === 1 ? "1 paiement · voir le reçu" : `${paiements.length} paiements · voir les reçus`;
+}
+
+/** "10 min", "1 h 05" */
+function formatReste(millisecondes) {
+  const minutes = Math.max(1, Math.ceil(millisecondes / 60_000));
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** Bandeau du stationnement en cours, vers son suivi ; rien si le conducteur n'en a pas. */
+function StationnementEnCours({ paiements }) {
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  useEffect(() => {
+    const minuterie = setInterval(() => setMaintenant(Date.now()), 30_000);
+    return () => clearInterval(minuterie);
+  }, []);
+
+  const enCours = stationnementEnCours(paiements, maintenant);
+  if (!enCours) return null;
+  return (
+    <Link to={`/stationnement-actif?stationnementId=${enCours.stationnementId}`} className="acc-en-cours">
+      <span className="acc-icone" aria-hidden="true">
+        <Icone>
+          <circle cx="12" cy="12" r="8.5" />
+          <polyline points="12 7.5 12 12 15 14" />
+        </Icone>
+      </span>
+      <span>
+        <strong>Stationnement en cours</strong>
+        <small>
+          Place {enCours.place} · {enCours.parking} · expire dans {formatReste(new Date(enCours.finPrevue).getTime() - maintenant)}
+        </small>
+      </span>
+      <Chevron />
+    </Link>
+  );
+}
+
+function Icone({ children }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg className="acc-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="9 6 15 12 9 18" />
+    </svg>
+  );
+}
+
+const formatDatePaiement = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** Les paiements rattachés au compte, du plus récent au plus ancien ; chacun ouvre son reçu. */
+function MesPaiements({ paiements, erreur }) {
+  return (
+    <section className="sta-carte" aria-label="Mes paiements">
+      {erreur && <Retour erreur={`Vos paiements n'ont pas pu être chargés. ${erreur}`} />}
+      {!erreur && !paiements && <div role="status" aria-label="Chargement des paiements" className="sta-squelette" style={{ height: 64, borderRadius: 12 }} />}
+      {paiements?.length === 0 && (
+        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: theme.muted }}>
+          Aucun paiement pour le moment. Les stationnements payés en étant connecté apparaîtront ici.
+        </p>
+      )}
+      {paiements?.length > 0 && (
+        <ul className="cpt-paiements">
+          {paiements.map((paiement) => (
+            <li key={paiement.id}>
+              <Link to={`/confirmation?paiementId=${paiement.id}`}>
+                <span>
+                  <strong>{paiement.type === "PROLONGATION" ? "Prolongation" : "Stationnement"} · {paiement.parking}</strong>
+                  <small>
+                    {formatDatePaiement.format(new Date(paiement.datePaiement))} · {paiement.referenceTransaction ?? "sans référence"}
+                  </small>
+                </span>
+                <strong className="cpt-montant">{formatEuros(paiement.montant)}</strong>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="sta-note" style={{ textAlign: "left" }}>
+        Paiements simulés : aucun débit réel.
+      </p>
+    </section>
+  );
+}
+
+function FormulaireProfil({ utilisateur }) {
+  const [champs, setChamps] = useState({ prenom: utilisateur.prenom, nom: utilisateur.nom, email: utilisateur.email });
+  const [retour, setRetour] = useState({});
+  const [envoi, setEnvoi] = useState(false);
+  const modifier = (cle) => (e) => setChamps((actuels) => ({ ...actuels, [cle]: e.target.value }));
+
+  function enregistrer(evenement) {
+    evenement.preventDefault();
+    setEnvoi(true);
+    setRetour({});
+    modifierProfil(champs)
+      .then((enregistre) => {
+        // Le serveur renvoie les valeurs retenues (espaces retirés, e-mail en minuscules).
+        setChamps({ prenom: enregistre.prenom, nom: enregistre.nom, email: enregistre.email });
+        setRetour({ succes: "Votre profil est à jour." });
+      })
+      .catch((echec) => setRetour({ erreur: echec.message }))
+      .finally(() => setEnvoi(false));
+  }
+
+  return (
+    <form onSubmit={enregistrer} className="sta-carte cpt-formulaire" aria-label="Mon profil">
+      <Champ id="prenom" libelle="Prénom" autoComplete="given-name" value={champs.prenom} onChange={modifier("prenom")} required />
+      <Champ id="nom" libelle="Nom" autoComplete="family-name" value={champs.nom} onChange={modifier("nom")} required />
+      <Champ id="email" libelle="Adresse e-mail" type="email" autoComplete="email" value={champs.email} onChange={modifier("email")} required />
+      <Retour {...retour} />
+      <button type="submit" disabled={envoi} className="sta-bouton">
+        {envoi ? "Enregistrement..." : "Enregistrer"}
+      </button>
+    </form>
+  );
+}
+
+function FormulaireMotDePasse() {
+  const vide = { ancien: "", nouveau: "", confirmation: "" };
+  const [champs, setChamps] = useState(vide);
+  const [retour, setRetour] = useState({});
+  const [envoi, setEnvoi] = useState(false);
+  const modifier = (cle) => (e) => setChamps((actuels) => ({ ...actuels, [cle]: e.target.value }));
+
+  function changer(evenement) {
+    evenement.preventDefault();
+    if (champs.nouveau !== champs.confirmation) {
+      setRetour({ erreur: "Les deux nouveaux mots de passe ne sont pas identiques." });
+      return;
+    }
+    setEnvoi(true);
+    setRetour({});
+    changerMotDePasse({ ancienMotDePasse: champs.ancien, nouveauMotDePasse: champs.nouveau })
+      .then(() => {
+        setChamps(vide);
+        setRetour({ succes: "Votre mot de passe a été changé." });
+      })
+      .catch((echec) => setRetour({ erreur: echec.message }))
+      .finally(() => setEnvoi(false));
+  }
+
+  return (
+    <form onSubmit={changer} className="sta-carte cpt-formulaire" aria-label="Changer le mot de passe">
+      <ChampMotDePasse
+        id="ancien-mot-de-passe"
+        libelle="Mot de passe actuel"
+        autoComplete="current-password"
+        value={champs.ancien}
+        onChange={modifier("ancien")}
+        required
+      />
+      <ChampMotDePasse
+        id="nouveau-mot-de-passe"
+        libelle="Nouveau mot de passe"
+        autoComplete="new-password"
+        minLength={MOT_DE_PASSE_MIN}
+        aide={`${MOT_DE_PASSE_MIN} caractères au minimum.`}
+        value={champs.nouveau}
+        onChange={modifier("nouveau")}
+        required
+      />
+      <ChampMotDePasse
+        id="confirmation-mot-de-passe"
+        libelle="Confirmer le nouveau mot de passe"
+        autoComplete="new-password"
+        value={champs.confirmation}
+        onChange={modifier("confirmation")}
+        required
+      />
+      <Retour {...retour} />
+      <button type="submit" disabled={envoi} className="sta-bouton">
+        {envoi ? "Changement..." : "Changer le mot de passe"}
+      </button>
+    </form>
+  );
+}
+
+/** Accueil du compte : les survols, le focus clavier et les tailles selon l'écran ne s'écrivent pas en styles en ligne. */
+const STYLES_ACCUEIL = `
+  .acc-entete { display: flex; align-items: center; justify-content: space-between; }
+  .acc-pastille {
+    width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: ${theme.accent}; color: #FFFFFF; font-size: 15px; font-weight: 800;
+  }
+  .acc-bonjour { margin: 4px 0 6px; }
+  .acc-bonjour h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .acc-bonjour p { margin: 4px 0 0; font-size: 14.5px; color: ${theme.muted}; }
+
+  .acc-en-cours, .acc-principal, .acc-ligne {
+    display: flex; align-items: center; gap: 14px; border-radius: 16px; text-decoration: none;
+    transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  .acc-en-cours > span:nth-child(2), .acc-principal > span:nth-child(2), .acc-ligne > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .acc-en-cours strong, .acc-ligne strong { font-size: 15px; font-weight: 700; }
+  .acc-en-cours small, .acc-principal small, .acc-ligne small { font-size: 13px; line-height: 1.35; }
+  .acc-icone { flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+  .acc-chevron { flex-shrink: 0; }
+
+  .acc-en-cours { padding: 16px; background: ${theme.ink}; color: #FFFFFF; }
+  .acc-en-cours small { color: #C9D0DA; }
+  .acc-en-cours .acc-icone { width: 40px; height: 40px; background: rgba(255, 255, 255, 0.14); }
+
+  .acc-principal { padding: 22px 20px; background: ${theme.accent}; color: #FFFFFF; box-shadow: 0 6px 16px rgba(29, 111, 224, 0.22); }
+  .acc-principal strong { font-size: 18px; font-weight: 800; }
+  .acc-principal small { color: #E4EEFC; }
+  .acc-principal .acc-icone { width: 48px; height: 48px; background: rgba(255, 255, 255, 0.18); }
+
+  .acc-ligne { padding: 16px; background: ${theme.surface}; border: 1px solid ${theme.border}; color: ${theme.ink}; }
+  .acc-ligne small { color: ${theme.muted}; }
+  .acc-ligne .acc-icone { width: 44px; height: 44px; background: #E8F0FD; color: ${theme.accent}; }
+  .acc-ligne .acc-chevron { color: ${theme.mutedLight}; }
+
+  .acc-tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .acc-tuile {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-height: 92px; padding: 16px; box-sizing: border-box;
+    border-radius: 16px; background: ${theme.surface}; border: 1px solid ${theme.border}; color: ${theme.ink};
+    font-family: inherit; font-size: 14.5px; font-weight: 700; line-height: 1.2; text-align: left; text-decoration: none; cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  .acc-en-cours:focus-visible, .acc-principal:focus-visible, .acc-ligne:focus-visible, .acc-tuile:focus-visible {
+    outline: 3px solid ${theme.ink}; outline-offset: 3px;
+  }
+  .acc-en-cours:focus-visible { outline-color: ${theme.accent}; }
+  @media (hover: hover) {
+    .acc-ligne:hover, .acc-tuile:hover { border-color: ${theme.borderStrong}; box-shadow: 0 4px 12px rgba(18, 21, 28, 0.06); }
+    .acc-en-cours:hover, .acc-principal:hover { transform: translateY(-1px); }
+  }
+  @media (min-width: 900px) {
+    .acc-bonjour h1 { font-size: 28px; }
+    .acc-tuile { min-height: 104px; padding: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .acc-en-cours, .acc-principal, .acc-ligne, .acc-tuile { transition: none; }
+    .acc-en-cours:hover, .acc-principal:hover { transform: none; }
+  }
+`;

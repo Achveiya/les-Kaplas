@@ -14,6 +14,8 @@ erDiagram
     PLACE ||--o{ STATIONNEMENT : accueille
     UTILISATEUR |o--o{ STATIONNEMENT : demarre
     STATIONNEMENT ||--o{ PAIEMENT : "est payé par"
+    UTILISATEUR |o--o{ PAIEMENT : paie
+    UTILISATEUR ||--o{ SESSION_UTILISATEUR : ouvre
 
     PARKING {
         bigint id PK
@@ -47,7 +49,7 @@ erDiagram
         string nom
         string prenom
         string email UK
-        string mot_de_passe_hash "US16"
+        string mot_de_passe_hash "BCrypt (US16)"
         enum role "CONDUCTEUR, AGENT, GESTIONNAIRE"
         string numero_badge UK "US10"
         datetime date_creation
@@ -65,7 +67,7 @@ erDiagram
         bigint id PK
         bigint vehicule_id FK
         bigint place_id FK
-        bigint utilisateur_id FK "nullable"
+        bigint utilisateur_id FK "conducteur connecté, null sans compte"
         datetime debut
         datetime fin_prevue "alerte US4, prolongée par US17"
         datetime fin_reelle
@@ -78,7 +80,18 @@ erDiagram
         datetime date_paiement
         enum moyen "CB, APPLE_PAY"
         enum statut "EN_ATTENTE, VALIDE, REFUSE"
-        string reference_transaction "prestataire"
+        string reference_transaction "SIMU-... (paiement simulé)"
+        enum type "INITIAL, PROLONGATION"
+        datetime periode_debut "début de la période payée"
+        datetime periode_fin "fin de la période payée"
+        bigint utilisateur_id FK "conducteur connecté, null sans compte"
+    }
+    SESSION_UTILISATEUR {
+        bigint id PK
+        string jeton_hash UK "SHA-256 du jeton de session"
+        bigint utilisateur_id FK
+        datetime cree_le
+        datetime expire_le "7 jours après la connexion"
     }
 ```
 
@@ -87,6 +100,12 @@ Choix à valider en équipe :
 - **Disponibilité = `place.statut`** : c'est l'état temps réel lu par l'API. Il doit être mis à jour à chaque entrée
   ou sortie de véhicule (capteur, début ou fin de stationnement). L'historique d'occupation (US12) sera à ajouter plus tard.
 - **Plusieurs paiements par stationnement** : le paiement initial (US2), puis un paiement par prolongation (US17).
+  Chaque paiement garde son `type` et la période qu'il a payée : pour une prolongation, de l'ancienne à la
+  nouvelle fin du stationnement.
+- **Compte facultatif (US16)** : `utilisateur_id` est renseigné sur le stationnement et sur le paiement quand le
+  conducteur est connecté, et reste vide pour un paiement sans compte. Voir
+  [authentification-us16.md](authentification-us16.md).
+- **Sessions** : seule l'empreinte du jeton est enregistrée, jamais le jeton lui-même.
 - **Tarif unique par parking** pour le Sprint 1 ; les tarifs par zone et par plage horaire relèvent de US20.
 - **Réservation (US5, Sprint 2)** : le statut `RESERVEE` existe déjà, mais l'entité `Reservation` viendra avec US5.
 
@@ -96,11 +115,27 @@ Le code se trouve dans `backend/src/main/java/fr/kaplas/parkandsee/domain/`. Le 
 
 | Méthode | URL | Rôle |
 |---|---|---|
-| GET | `/api/parkings?lat=&lon=` | Parkings avec `nbPlaces` / `nbPlacesLibres`. Si `lat` et `lon` sont fournis, ajoute `distanceMetres` et trie du plus proche au plus loin |
+| GET | `/api/parkings?lat=&lon=&type=` | Parkings avec `tarifHoraire`, `nbPlaces` / `nbPlacesLibres`. Si `lat` et `lon` sont fournis, ajoute `distanceMetres` et trie du plus proche au plus loin. Avec `type` (`PMR`, `ELECTRIQUE`...), seules les places de ce type sont comptées |
+| GET | `/api/parkings/{parkingId}` | Un parking (nom, adresse, tarif horaire, places libres) |
 | GET | `/api/parkings/{parkingId}/zones` | Zones du parking (triées par niveau) avec leurs places libres |
-| GET | `/api/zones/{zoneId}/places?statut=LIBRE` | Places de la zone (numéro, type, statut, dimensions, position). `statut` est facultatif |
+| GET | `/api/zones/{zoneId}/places?statut=LIBRE` | Places de la zone (numéro, type, statut, dimensions, position). `statut` est facultatif. `compatibilite` dit si la place est adaptée au véhicule du conducteur (US3) |
+| GET | `/api/vehicule` | Le véhicule du conducteur et son gabarit en mètres (US3) ; `404` s'il n'est pas connu |
 
-Erreurs : `404` si le parking ou la zone n'existe pas, `400` si le statut est invalide.
+### Dimensions de la place et véhicule (US3, SCRUM-9)
+
+Chaque place renvoie `longueur`, `largeur` et `hauteurMax` (en mètres), et `compatibilite` :
+
+| Valeur | Cas |
+|---|---|
+| `ADAPTEE` | La place est au moins aussi longue et aussi large que le véhicule, et sa hauteur maximale le laisse passer |
+| `TROP_COURTE` / `TROP_ETROITE` / `TROP_BASSE` | La place est trop petite, avec la raison |
+| `null` | Les dimensions du véhicule (ou de la place) ne sont pas renseignées : rien n'est affirmé |
+
+Le véhicule comparé est le véhicule de test (`AB-123-CD`, 4,20 × 1,80 × 1,50 m), utilisé pour tous les
+stationnements tant que les comptes n'ont pas leurs véhicules. Dans les données de test, la cinquième place de
+chaque zone est une place moto (2,20 × 1,20 m), trop petite pour lui.
+
+Erreurs : `404` si le parking ou la zone n'existe pas, `400` si le statut ou le type est invalide.
 
 Exemple de réponse de `GET /api/zones/1/places?statut=LIBRE` :
 
@@ -117,7 +152,7 @@ cd backend
 mvn spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-Ce profil utilise une base H2 en mémoire et charge un jeu de données de test : 2 parkings, 3 zones, 24 places,
+Ce profil utilise une base H2 en mémoire et charge un jeu de données de test : 3 parkings, 5 zones, 76 places,
 1 conducteur, 1 agent, 1 véhicule et 1 stationnement payé. La console H2 est disponible sur `http://localhost:8080/h2-console`
 (JDBC URL `jdbc:h2:mem:parkandsee`).
 
