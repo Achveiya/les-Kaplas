@@ -14,11 +14,12 @@
  * - un message d'erreur si la plaque est mal saisie, avec le retour à la saisie pour la corriger.
  * Sous le résultat : le véhicule et le stationnement contrôlé, puis "Nouveau contrôle".
  *
- * Le contrôle ne fait que lire. La saisie du procès-verbal relève de l'US8 (verbaliser), qui n'est pas encore
- * codée : "Verbaliser" l'indique et n'enregistre rien.
+ * Le contrôle ne fait que lire. "Verbaliser ce véhicule" ouvre l'écran de verbalisation (US13, Verbalisation.jsx)
+ * avec la plaque et le motif du contrôle.
  */
 import React, { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { ADRESSE_VERBALISATION } from "../components/NavigationAgent";
 import { EcranStationnement, formatHeure } from "../components/Stationnement";
 import { peutControler, verifierPlaque } from "../controle";
 import { seDeconnecter, useSession } from "../session";
@@ -40,7 +41,6 @@ export default function ControleResultat() {
 
   const [controle, setControle] = useState(null);
   const [erreur, setErreur] = useState(null);
-  const [verbalisationOuverte, setVerbalisationOuverte] = useState(false);
   const agent = session != null && peutControler(session.utilisateur);
 
   useEffect(() => {
@@ -48,7 +48,6 @@ export default function ControleResultat() {
     let annule = false;
     setControle(null);
     setErreur(null);
-    setVerbalisationOuverte(false);
     verifierPlaque(plaque)
       .then((resultat) => {
         if (!annule) setControle(resultat);
@@ -136,28 +135,17 @@ export default function ControleResultat() {
           </section>
 
           {controle.verbalisationPossible && (
-            <>
-              <button
-                type="button"
-                onClick={() => setVerbalisationOuverte(true)}
-                aria-expanded={verbalisationOuverte}
-                aria-controls="verbalisation"
-                className="sta-bouton sta-bouton--secondaire"
-              >
-                Verbaliser ce véhicule
-              </button>
-              {verbalisationOuverte && (
-                <p id="verbalisation" role="status" className="ctl-note">
-                  La saisie du procès-verbal n'est pas encore disponible dans l'application : aucune verbalisation n'est
-                  enregistrée. Relevez la plaque, le motif et l'heure du contrôle affichés ci-dessus.
-                </p>
-              )}
-            </>
+            <Link
+              to={`${ADRESSE_VERBALISATION}?plaque=${controle.immatriculation}&motif=${controle.motif ?? ""}`}
+              className="sta-bouton ctl-verbaliser"
+            >
+              Verbaliser ce véhicule
+            </Link>
           )}
         </>
       )}
 
-      <Link to={ADRESSE_CONTROLE} className="sta-bouton">
+      <Link to={ADRESSE_CONTROLE} className={controle?.verbalisationPossible ? "sta-bouton sta-bouton--secondaire" : "sta-bouton"}>
         {erreur && erreur.code !== "VEHICULE_INCONNU" ? "Corriger la plaque" : "Nouveau contrôle"}
       </Link>
     </EcranStationnement>

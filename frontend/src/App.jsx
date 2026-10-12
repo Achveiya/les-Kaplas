@@ -16,6 +16,9 @@ import StationnementActif from "./pages/StationnementActif";
 import Prolongation from "./pages/Prolongation";
 import ControleVerification from "./pages/ControleVerification";
 import ControleResultat from "./pages/ControleResultat";
+import HistoriqueInfractions from "./pages/HistoriqueInfractions";
+import Verbalisation from "./pages/Verbalisation";
+import VerbalisationResultat from "./pages/VerbalisationResultat";
 import ChoisirPlace from "./pages/ChoisirPlace";
 import { peutControler } from "./controle";
 import { estInvite, useSession, verifierSession } from "./session";
@@ -42,6 +45,9 @@ export default function App() {
       <Route path="/prolongation" element={<Prolongation />} />
       <Route path="/controle-verification" element={<ControleVerification />} />
       <Route path="/controle-resultat" element={<ControleResultat />} />
+      <Route path="/controle-historique" element={<HistoriqueInfractions />} />
+      <Route path="/verbalisation" element={<Verbalisation />} />
+      <Route path="/verbalisation-resultat" element={<VerbalisationResultat />} />
       <Route path="/choisir-place" element={<ChoisirPlace />} />
       {/* Ancienne adresse du plan du parking */}
       <Route path="/plan-parking" element={<RedirectionChoisirPlace />} />

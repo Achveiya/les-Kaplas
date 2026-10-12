@@ -16,6 +16,11 @@ erDiagram
     STATIONNEMENT ||--o{ PAIEMENT : "est payé par"
     UTILISATEUR |o--o{ PAIEMENT : paie
     UTILISATEUR ||--o{ SESSION_UTILISATEUR : ouvre
+    ZONE ||--o{ INFRACTION : concerne
+    PLACE |o--o{ INFRACTION : concerne
+    VEHICULE |o--o{ INFRACTION : concerne
+    STATIONNEMENT |o--o{ INFRACTION : "contrôlé"
+    UTILISATEUR ||--o{ INFRACTION : "relève (agent)"
 
     PARKING {
         bigint id PK
@@ -93,6 +98,25 @@ erDiagram
         datetime cree_le
         datetime expire_le "7 jours après la connexion"
     }
+    INFRACTION {
+        bigint id PK
+        string immatriculation "plaque relevée"
+        bigint vehicule_id FK "null si plaque inconnue"
+        bigint zone_id FK "historique par zone (US14)"
+        bigint place_id FK "facultatif"
+        bigint stationnement_id FK "facultatif"
+        bigint agent_id FK
+        enum motif "STATIONNEMENT_EXPIRE, AUCUN_STATIONNEMENT, STATIONNEMENT_GENANT, PLACE_NON_AUTORISEE, AUTRE"
+        datetime date_infraction
+        decimal montant
+        enum statut "EMISE, PAYEE, CONTESTEE, ANNULEE"
+        string commentaire
+        enum statut_transmission "EN_ATTENTE, TRANSMISE, REJETEE, ECHEC (US13)"
+        string reference_externe "numéro d'avis"
+        int tentatives_transmission
+        datetime derniere_tentative
+        string message_transmission
+    }
 ```
 
 Choix à valider en équipe :
@@ -107,6 +131,9 @@ Choix à valider en équipe :
   [authentification-us16.md](authentification-us16.md).
 - **Sessions** : seule l'empreinte du jeton est enregistrée, jamais le jeton lui-même.
 - **Tarif unique par parking** pour le Sprint 1 ; les tarifs par zone et par plage horaire relèvent de US20.
+- **Infractions (US14)** : la zone est portée par l'infraction pour lire l'historique d'une zone sans jointure ;
+  détail et index dans [infractions-us14.md](infractions-us14.md). Chaque infraction garde l'état de son envoi à
+  l'API de verbalisation à distance (US13, [verbalisation-us13.md](verbalisation-us13.md)).
 - **Réservation (US5, Sprint 2)** : le statut `RESERVEE` existe déjà, mais l'entité `Reservation` viendra avec US5.
 
 Le code se trouve dans `backend/src/main/java/fr/kaplas/parkandsee/domain/`. Le schéma est généré par Hibernate (`ddl-auto`).
@@ -153,7 +180,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
 Ce profil utilise une base H2 en mémoire et charge un jeu de données de test : 3 parkings, 5 zones, 76 places,
-1 conducteur, 1 agent, 1 véhicule et 1 stationnement payé. La console H2 est disponible sur `http://localhost:8080/h2-console`
+1 conducteur, 1 agent, 4 véhicules, 3 stationnements et 11 infractions (US14). La console H2 est disponible sur `http://localhost:8080/h2-console`
 (JDBC URL `jdbc:h2:mem:parkandsee`).
 
 Pour utiliser PostgreSQL avec les mêmes données : créer la base `parkandsee_db`, puis lancer avec le profil `seed`

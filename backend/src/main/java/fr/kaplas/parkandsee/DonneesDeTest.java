@@ -1,11 +1,14 @@
 package fr.kaplas.parkandsee;
 
+import fr.kaplas.parkandsee.domain.Infraction;
+import fr.kaplas.parkandsee.domain.MotifInfraction;
 import fr.kaplas.parkandsee.domain.MoyenPaiement;
 import fr.kaplas.parkandsee.domain.Paiement;
 import fr.kaplas.parkandsee.domain.Parking;
 import fr.kaplas.parkandsee.domain.Place;
 import fr.kaplas.parkandsee.domain.Role;
 import fr.kaplas.parkandsee.domain.Stationnement;
+import fr.kaplas.parkandsee.domain.StatutInfraction;
 import fr.kaplas.parkandsee.domain.StatutPaiement;
 import fr.kaplas.parkandsee.domain.StatutPlace;
 import fr.kaplas.parkandsee.domain.TypePaiement;
@@ -14,6 +17,7 @@ import fr.kaplas.parkandsee.domain.TypeVehicule;
 import fr.kaplas.parkandsee.domain.Utilisateur;
 import fr.kaplas.parkandsee.domain.Vehicule;
 import fr.kaplas.parkandsee.domain.Zone;
+import fr.kaplas.parkandsee.repository.InfractionRepository;
 import fr.kaplas.parkandsee.repository.PaiementRepository;
 import fr.kaplas.parkandsee.repository.ParkingRepository;
 import fr.kaplas.parkandsee.repository.PlaceRepository;
@@ -49,6 +53,7 @@ public class DonneesDeTest implements CommandLineRunner {
     private final VehiculeRepository vehiculeRepository;
     private final StationnementRepository stationnementRepository;
     private final PaiementRepository paiementRepository;
+    private final InfractionRepository infractionRepository;
     private final PasswordEncoder passwordEncoder;
 
     /** Mot de passe des comptes de démonstration (Camille Martin, Sami Durand). */
@@ -57,7 +62,8 @@ public class DonneesDeTest implements CommandLineRunner {
     public DonneesDeTest(ParkingRepository parkingRepository, ZoneRepository zoneRepository,
                          PlaceRepository placeRepository, UtilisateurRepository utilisateurRepository,
                          VehiculeRepository vehiculeRepository, StationnementRepository stationnementRepository,
-                         PaiementRepository paiementRepository, PasswordEncoder passwordEncoder) {
+                         PaiementRepository paiementRepository, InfractionRepository infractionRepository,
+                         PasswordEncoder passwordEncoder) {
         this.parkingRepository = parkingRepository;
         this.zoneRepository = zoneRepository;
         this.placeRepository = placeRepository;
@@ -65,6 +71,7 @@ public class DonneesDeTest implements CommandLineRunner {
         this.vehiculeRepository = vehiculeRepository;
         this.stationnementRepository = stationnementRepository;
         this.paiementRepository = paiementRepository;
+        this.infractionRepository = infractionRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -126,9 +133,61 @@ public class DonneesDeTest implements CommandLineRunner {
         Vehicule expire = vehiculeRepository.save(new Vehicule("EF-456-GH", TypeVehicule.UTILITAIRE, null));
         stationnementRepository.save(new Stationnement(expire, occupeeDescartesA, null,
                 maintenant.minusMinutes(85), maintenant.minusMinutes(25)));
-        vehiculeRepository.save(new Vehicule("JK-012-LM", TypeVehicule.MOTO, null));
+        Vehicule sansStationnement = vehiculeRepository.save(new Vehicule("JK-012-LM", TypeVehicule.MOTO, null));
 
-        log.info("Données de test chargées : {} parkings, {} places", parkingRepository.count(), placeRepository.count());
+        // US14 - Historique des infractions relevées par l'agent : toutes les zones, tous les motifs et statuts,
+        // sur les 40 derniers jours. Les plaques absentes de la table vehicule n'ont pas de véhicule rattaché.
+        // EF-456-GH (stationnement expiré) n'est pas encore verbalisé : c'est le véhicule de la démo de l'US13.
+        infraction("PQ-234-RS", null, descartesA, place(descartesA, "A12"), null, agent,
+                MotifInfraction.STATIONNEMENT_GENANT, maintenant.minusMinutes(40), "35.00", StatutInfraction.EMISE,
+                "Véhicule garé dans l'allée de circulation.");
+        infraction("JK-012-LM", sansStationnement, gareA, place(gareA, "A04"), null, agent,
+                MotifInfraction.AUCUN_STATIONNEMENT, maintenant.minusHours(2), "35.00", StatutInfraction.EMISE, null);
+        infraction("LM-345-NP", null, gareA, place(gareA, "A07"), null, agent,
+                MotifInfraction.AUCUN_STATIONNEMENT, maintenant.minusDays(1), "35.00", StatutInfraction.PAYEE, null);
+        infraction("QR-678-ST", null, gareA, place(gareA, "A01"), null, agent,
+                MotifInfraction.PLACE_NON_AUTORISEE, maintenant.minusDays(1).minusHours(3), "135.00",
+                StatutInfraction.EMISE, "Place PMR occupée sans carte de stationnement.");
+        infraction("UV-901-WX", null, gareB, place(gareB, "B03"), null, agent,
+                MotifInfraction.STATIONNEMENT_EXPIRE, maintenant.minusDays(2), "35.00", StatutInfraction.CONTESTEE,
+                "Le conducteur indique un horodateur en panne.");
+        infraction("CD-234-EF", null, mairieA, place(mairieA, "A06"), null, agent,
+                MotifInfraction.AUCUN_STATIONNEMENT, maintenant.minusDays(3), "35.00", StatutInfraction.EMISE, null);
+        infraction("AB-123-CD", vehicule, mairieA, occupee, null, agent,
+                MotifInfraction.STATIONNEMENT_EXPIRE, maintenant.minusDays(5), "35.00", StatutInfraction.PAYEE, null);
+        infraction("GH-567-IJ", null, descartesB, place(descartesB, "B02"), null, agent,
+                MotifInfraction.PLACE_NON_AUTORISEE, maintenant.minusDays(6), "35.00", StatutInfraction.ANNULEE,
+                "Véhicule électrique en charge : verbalisation annulée.");
+        infraction("KL-890-MN", null, gareA, place(gareA, "A10"), null, agent,
+                MotifInfraction.STATIONNEMENT_EXPIRE, maintenant.minusDays(12), "35.00", StatutInfraction.PAYEE, null);
+        infraction("NP-123-QR", null, descartesA, null, null, agent,
+                MotifInfraction.AUTRE, maintenant.minusDays(20), "35.00", StatutInfraction.EMISE,
+                "Véhicule stationné en travers de deux places.");
+        infraction("ST-456-UV", null, gareB, place(gareB, "B09"), null, agent,
+                MotifInfraction.AUCUN_STATIONNEMENT, maintenant.minusDays(40), "35.00", StatutInfraction.PAYEE, null);
+
+        log.info("Données de test chargées : {} parkings, {} places, {} infractions", parkingRepository.count(),
+                placeRepository.count(), infractionRepository.count());
+    }
+
+    private Place place(Zone zone, String numero) {
+        return placeRepository.findByZoneIdOrderByNumeroAsc(zone.getId()).stream()
+                .filter(place -> place.getNumero().equals(numero))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private void infraction(String immatriculation, Vehicule vehicule, Zone zone, Place place,
+                            Stationnement stationnement, Utilisateur agent, MotifInfraction motif,
+                            LocalDateTime date, String montant, StatutInfraction statut, String commentaire) {
+        Infraction infraction = new Infraction(immatriculation, vehicule, zone, place, stationnement, agent, motif, date);
+        infraction.setMontant(new BigDecimal(montant));
+        infraction.setStatut(statut);
+        infraction.setCommentaire(commentaire);
+        // Infractions déjà acceptées par l'API de verbalisation à distance (US13).
+        infraction.nouvelleTentative(date.plusSeconds(2));
+        infraction.marquerTransmise(String.format("SIMU-AVIS-%d-9%05d", date.getYear(), infractionRepository.count() + 1));
+        infractionRepository.save(infraction);
     }
 
     /**

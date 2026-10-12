@@ -14,9 +14,11 @@
  *   l'écran ne lui est pas destiné.
  *
  * Seule la vérification par plaque est faite ; la vérification par badge prévue au départ ne l'est pas.
+ * Les onglets en haut mènent aussi à l'historique des infractions par zone (US14, HistoriqueInfractions.jsx).
  */
 import React, { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
+import NavigationAgent from "../components/NavigationAgent";
 import { EcranStationnement } from "../components/Stationnement";
 import { normaliserPlaque, peutControler } from "../controle";
 import { seDeconnecter, useSession } from "../session";
@@ -57,6 +59,7 @@ export default function ControleVerification() {
     <EcranStationnement>
       <style>{STYLES_CONTROLE}</style>
       <EnTeteAgent utilisateur={utilisateur} onDeconnecter={deconnecter} />
+      {peutControler(utilisateur) && <NavigationAgent actif="controle" />}
 
       {!peutControler(utilisateur) ? (
         <section className="sta-carte" role="alert">
@@ -159,6 +162,7 @@ export const STYLES_CONTROLE = `
   .ctl-verdict strong { font-size: 28px; font-weight: 800; letter-spacing: 0.01em; }
   .ctl-verdict span { font-size: 16px; font-weight: 600; line-height: 1.4; }
   .ctl-verdict .ctl-immat { padding: 6px 14px; border-radius: 10px; background: #FFFFFF; color: ${theme.ink}; font: 800 24px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.05em; }
+  .ctl-verbaliser { background: #B91C1C; border-color: #B91C1C; }
   .ctl-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: ${theme.warningBg}; border: 1px solid ${theme.warningBorder}; color: ${theme.warningText}; font-size: 14px; line-height: 1.45; }
   @media (min-width: 900px) {
     .ctl-plaque { font-size: 40px; min-height: 88px; }

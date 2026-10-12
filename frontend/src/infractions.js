@@ -1,0 +1,103 @@
+// US13 - Verbalisation d'un véhicule et US14 - historique des infractions, par un agent.
+// Les appels portent le jeton de la session de l'agent.
+import { ErreurControle } from "./controle";
+import { jetonSession, oublierSession } from "./session";
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
+
+/** Libellés des motifs (MotifInfraction côté serveur), dans l'ordre des filtres. */
+export const MOTIFS = {
+  STATIONNEMENT_EXPIRE: "Dépassement de temps",
+  AUCUN_STATIONNEMENT: "Absence de paiement ou de réservation",
+  STATIONNEMENT_GENANT: "Stationnement gênant",
+  PLACE_NON_AUTORISEE: "Place réservée occupée sans droit",
+  AUTRE: "Autre motif",
+};
+
+/** US13 - Où en est l'envoi de l'infraction à l'API de verbalisation à distance (StatutTransmission côté serveur). */
+export const TRANSMISSIONS = {
+  EN_ATTENTE: "Transmission en attente",
+  TRANSMISE: "Transmise",
+  REJETEE: "Refusée par le service distant",
+  ECHEC: "Transmission en échec",
+};
+
+/** Libellés des statuts (StatutInfraction côté serveur). */
+export const STATUTS = {
+  EMISE: "Émise",
+  PAYEE: "Payée",
+  CONTESTEE: "Contestée",
+  ANNULEE: "Annulée",
+};
+
+/**
+ * GET /api/infractions : une page de l'historique, de la plus récente à la plus ancienne.
+ * Filtres facultatifs : { zoneId, parkingId, motif, du, au, plaque, page, taille } (du / au : "AAAA-MM-JJ", inclus).
+ * Renvoie { infractions, page, taille, total, totalPages }.
+ */
+export function fetchHistoriqueInfractions(filtres = {}) {
+  return appeler("/api/infractions", filtres);
+}
+
+/**
+ * GET /api/infractions/par-zone : le nombre d'infractions de chaque zone sur la période, détaillé par motif
+ * (zones sans infraction comprises). Filtres facultatifs : { parkingId, du, au }.
+ */
+export function fetchInfractionsParZone(filtres = {}) {
+  return appeler("/api/infractions/par-zone", filtres);
+}
+
+/**
+ * US13 - POST /api/infractions : verbalise un véhicule. `demande` : { plaque, motif, zoneId?, placeId?, commentaire? }.
+ * L'infraction est enregistrée puis envoyée à l'API de verbalisation à distance ; la réponse dit où en est l'envoi
+ * (statutTransmission, referenceExterne = numéro d'avis). Lève une ErreurControle (code et message) sinon.
+ */
+export function verbaliser(demande) {
+  return appeler("/api/infractions", {}, { method: "POST", corps: demande });
+}
+
+/** US13 - GET /api/infractions/{id} : une infraction et l'état de sa transmission. */
+export function fetchInfraction(infractionId) {
+  return appeler(`/api/infractions/${infractionId}`);
+}
+
+/** US13 - POST /api/infractions/{id}/transmission : renvoie tout de suite une infraction en attente ou en échec. */
+export function retransmettre(infractionId) {
+  return appeler(`/api/infractions/${infractionId}/transmission`, {}, { method: "POST" });
+}
+
+/** US13 - GET /api/infractions/bareme : [{ motif, montant }], le montant de l'amende de chaque motif. */
+export function fetchBareme() {
+  return appeler("/api/infractions/bareme");
+}
+
+async function appeler(chemin, filtres = {}, { method = "GET", corps } = {}) {
+  const parametres = new URLSearchParams();
+  Object.entries(filtres).forEach(([cle, valeur]) => {
+    if (valeur !== undefined && valeur !== null && valeur !== "") parametres.set(cle, valeur);
+  });
+  const requete = parametres.toString();
+  const jeton = jetonSession();
+  const enTetes = jeton ? { Authorization: `Bearer ${jeton}` } : {};
+  if (corps !== undefined) enTetes["Content-Type"] = "application/json";
+  let reponse;
+  try {
+    reponse = await fetch(`${API_BASE_URL}${chemin}${requete ? `?${requete}` : ""}`, {
+      method,
+      headers: enTetes,
+      body: corps === undefined ? undefined : JSON.stringify(corps),
+    });
+  } catch {
+    throw new ErreurControle("SERVEUR_INJOIGNABLE", "Le serveur est injoignable : réessayez dans un instant.");
+  }
+  const contenu = await reponse.json().catch(() => null);
+  if (reponse.ok && contenu) return contenu;
+  if (reponse.status === 401) {
+    oublierSession();
+    throw new ErreurControle("NON_AUTHENTIFIE", "Votre session a expiré : reconnectez-vous.");
+  }
+  if (reponse.status >= 500 || !contenu?.code) {
+    throw new ErreurControle("SERVEUR_INJOIGNABLE", "Le serveur est injoignable : réessayez dans un instant.");
+  }
+  throw new ErreurControle(contenu.code, contenu.message);
+}
