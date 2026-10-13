@@ -25,3 +25,4 @@
 | [paiement-us2.md](paiement-us2.md) | Paiement simulé et prolongation payante (US2, US17) |
 | [authentification-us16.md](authentification-us16.md) | Comptes, connexion et sessions (US16) |
 | [controle-us10.md](controle-us10.md) | Contrôle d'un véhicule par sa plaque (US10) |
+| [reservation-us5.md](reservation-us5.md) | Réservation d'une place à l'avance (US5) |
