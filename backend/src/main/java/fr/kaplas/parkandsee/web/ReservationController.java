@@ -41,7 +41,8 @@ public class ReservationController {
     /**
      * POST /api/reservations { placeId, debut, dureeMinutes } : réserve la place sur le créneau. 201 avec la
      * confirmation (référence, créneau, limite de présentation) ; la place passe au statut "réservée".
-     * 400 créneau invalide ; 404 place inconnue ; 409 place indisponible ou réservation déjà en cours.
+     * 400 créneau invalide ; 403 compte agent ou gestionnaire (la réservation est faite pour les conducteurs) ;
+     * 404 place inconnue ; 409 place indisponible ou réservation déjà en cours.
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

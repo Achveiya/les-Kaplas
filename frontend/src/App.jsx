@@ -14,6 +14,8 @@ import Paiement from "./pages/Paiement";
 import Confirmation from "./pages/Confirmation";
 import StationnementActif from "./pages/StationnementActif";
 import Prolongation from "./pages/Prolongation";
+import Reservation from "./pages/Reservation";
+import ReservationDetail from "./pages/ReservationDetail";
 import ControleVerification from "./pages/ControleVerification";
 import ControleResultat from "./pages/ControleResultat";
 import ChoisirPlace from "./pages/ChoisirPlace";
@@ -40,6 +42,8 @@ export default function App() {
       <Route path="/confirmation" element={<Confirmation />} />
       <Route path="/stationnement-actif" element={<StationnementActif />} />
       <Route path="/prolongation" element={<Prolongation />} />
+      <Route path="/reservation" element={<Reservation />} />
+      <Route path="/reservation-detail" element={<ReservationDetail />} />
       <Route path="/controle-verification" element={<ControleVerification />} />
       <Route path="/controle-resultat" element={<ControleResultat />} />
       <Route path="/choisir-place" element={<ChoisirPlace />} />

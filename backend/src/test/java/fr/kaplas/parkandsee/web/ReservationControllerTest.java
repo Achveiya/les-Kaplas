@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath;
 import fr.kaplas.parkandsee.domain.Parking;
 import fr.kaplas.parkandsee.domain.Place;
 import fr.kaplas.parkandsee.domain.Reservation;
+import fr.kaplas.parkandsee.domain.Role;
 import fr.kaplas.parkandsee.domain.StatutPlace;
 import fr.kaplas.parkandsee.domain.StatutReservation;
 import fr.kaplas.parkandsee.domain.TypePlace;
@@ -210,6 +211,22 @@ class ReservationControllerTest {
         mockMvc.perform(get("/api/reservations")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/reservations/1")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/reservations/1")).andExpect(status().isUnauthorized());
+
+        assertThat(reservationRepository.count()).isZero();
+        assertThat(placeRepository.findById(placeLibre.getId()).orElseThrow().getStatut()).isEqualTo(StatutPlace.LIBRE);
+    }
+
+    @Test
+    void refuseLaReservationAUnCompteAgent() throws Exception {
+        // Le compte créé par l'inscription est un compte conducteur : il devient agent pour ce test.
+        Utilisateur agent = utilisateurRepository.findByEmailIgnoreCase("noa.reservation@example.com").orElseThrow();
+        agent.setRole(Role.AGENT);
+        utilisateurRepository.save(agent);
+
+        reserver(jetonNoa, placeLibre.getId(), dans(30), 60)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("RESERVE_AUX_CONDUCTEURS"))
+                .andExpect(jsonPath("$.message").value(containsString("conducteur")));
 
         assertThat(reservationRepository.count()).isZero();
         assertThat(placeRepository.findById(placeLibre.getId()).orElseThrow().getStatut()).isEqualTo(StatutPlace.LIBRE);

@@ -3,6 +3,7 @@ package fr.kaplas.parkandsee.service;
 import fr.kaplas.parkandsee.domain.Parking;
 import fr.kaplas.parkandsee.domain.Place;
 import fr.kaplas.parkandsee.domain.Reservation;
+import fr.kaplas.parkandsee.domain.Role;
 import fr.kaplas.parkandsee.domain.Stationnement;
 import fr.kaplas.parkandsee.domain.StatutPlace;
 import fr.kaplas.parkandsee.domain.StatutReservation;
@@ -67,11 +68,17 @@ public class ReservationService {
 
     /**
      * Réserve la place pour le conducteur connecté et renvoie la confirmation.
-     * 400 créneau invalide ; 404 place inconnue ; 409 place indisponible, ou réservation déjà en cours.
+     * 400 créneau invalide ; 403 compte agent ou gestionnaire ; 404 place inconnue ; 409 place indisponible, ou
+     * réservation déjà en cours.
      */
     @Transactional
     public ReservationDto reserver(ReservationRequete requete, Long utilisateurId) {
         LocalDateTime maintenant = LocalDateTime.now();
+        Utilisateur utilisateur = utilisateurRepository.findById(utilisateurId).orElseThrow();
+        if (utilisateur.getRole() != Role.CONDUCTEUR) {
+            throw new ReservationException(HttpStatus.FORBIDDEN, "RESERVE_AUX_CONDUCTEURS",
+                    "La réservation d'une place est réservée aux comptes conducteur.");
+        }
         if (requete.placeId() == null) {
             throw new ReservationException(HttpStatus.BAD_REQUEST, "PLACE_REQUISE", "Indiquez la place à réserver.");
         }
@@ -92,7 +99,6 @@ public class ReservationService {
             throw new ReservationException(HttpStatus.CONFLICT, "PLACE_INDISPONIBLE",
                     "Cette place n'est plus disponible : choisissez-en une autre.");
         }
-        Utilisateur utilisateur = utilisateurRepository.findById(utilisateurId).orElseThrow();
         Vehicule vehicule = vehiculeRepository.findByImmatriculation(PaiementService.IMMATRICULATION_TEST)
                 .orElseThrow(() -> new ReservationException(HttpStatus.INTERNAL_SERVER_ERROR, "VEHICULE_ABSENT",
                         "Le véhicule de test est absent de la base."));
