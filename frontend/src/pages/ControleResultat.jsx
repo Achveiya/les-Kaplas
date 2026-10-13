@@ -12,14 +12,15 @@
  *   l'action "Verbaliser" ;
  * - "Aucun véhicule trouvé" pour une plaque inconnue ; aucune verbalisation n'est créée ;
  * - un message d'erreur si la plaque est mal saisie, avec le retour à la saisie pour la corriger.
- * Sous le résultat : le véhicule et le stationnement contrôlé, puis "Nouveau contrôle".
+ * Sous le résultat : le véhicule et le stationnement contrôlé, puis "Retour à l'accueil" (AccueilAgent.jsx, où se
+ * saisit la plaque suivante).
  *
  * Le contrôle ne fait que lire. "Verbaliser ce véhicule" ouvre l'écran de verbalisation (US13, Verbalisation.jsx)
  * avec la plaque et le motif du contrôle.
  */
 import React, { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { ADRESSE_VERBALISATION } from "../components/NavigationAgent";
+import { ADRESSE_ACCUEIL_AGENT, ADRESSE_VERBALISATION } from "../components/NavigationAgent";
 import { EcranStationnement, formatHeure } from "../components/Stationnement";
 import { peutControler, verifierPlaque } from "../controle";
 import { seDeconnecter, useSession } from "../session";
@@ -61,7 +62,7 @@ export default function ControleResultat() {
   }, [agent, plaque]);
 
   if (!session) return <Navigate to="/connexion" replace state={{ retour: ADRESSE_CONTROLE }} />;
-  if (!agent || !plaque) return <Navigate to={ADRESSE_CONTROLE} replace />;
+  if (!agent || !plaque) return <Navigate to={ADRESSE_ACCUEIL_AGENT} replace />;
 
   function deconnecter() {
     seDeconnecter();
@@ -145,8 +146,8 @@ export default function ControleResultat() {
         </>
       )}
 
-      <Link to={ADRESSE_CONTROLE} className={controle?.verbalisationPossible ? "sta-bouton sta-bouton--secondaire" : "sta-bouton"}>
-        {erreur && erreur.code !== "VEHICULE_INCONNU" ? "Corriger la plaque" : "Nouveau contrôle"}
+      <Link to={ADRESSE_ACCUEIL_AGENT} className={controle?.verbalisationPossible ? "sta-bouton sta-bouton--secondaire" : "sta-bouton"}>
+        Retour à l'accueil
       </Link>
     </EcranStationnement>
   );

@@ -17,6 +17,7 @@ import Prolongation from "./pages/Prolongation";
 import ControleVerification from "./pages/ControleVerification";
 import ControleResultat from "./pages/ControleResultat";
 import HistoriqueInfractions from "./pages/HistoriqueInfractions";
+import AccueilAgent from "./pages/AccueilAgent";
 import Verbalisation from "./pages/Verbalisation";
 import VerbalisationResultat from "./pages/VerbalisationResultat";
 import ChoisirPlace from "./pages/ChoisirPlace";
@@ -43,6 +44,7 @@ export default function App() {
       <Route path="/confirmation" element={<Confirmation />} />
       <Route path="/stationnement-actif" element={<StationnementActif />} />
       <Route path="/prolongation" element={<Prolongation />} />
+      <Route path="/agent" element={<AccueilAgent />} />
       <Route path="/controle-verification" element={<ControleVerification />} />
       <Route path="/controle-resultat" element={<ControleResultat />} />
       <Route path="/controle-historique" element={<HistoriqueInfractions />} />
@@ -59,12 +61,12 @@ export default function App() {
 
 /**
  * Écran de lancement : la carte pour un conducteur connecté ou qui a choisi « Continuer sans compte »,
- * l'écran de contrôle pour un agent connecté (US10), sinon l'écran de connexion.
+ * le tableau de bord pour un agent connecté (US11, AccueilAgent.jsx), sinon l'écran de connexion.
  * Les écrans du conducteur restent accessibles sans compte.
  */
 function Accueil() {
   const session = useSession();
-  if (session && peutControler(session.utilisateur)) return <Navigate to="/controle-verification" replace />;
+  if (session && peutControler(session.utilisateur)) return <Navigate to="/agent" replace />;
   return session || estInvite() ? <CarteRecherche /> : <Navigate to="/connexion" replace />;
 }
 

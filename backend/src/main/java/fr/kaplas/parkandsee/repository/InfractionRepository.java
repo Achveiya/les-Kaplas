@@ -14,6 +14,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -62,4 +63,25 @@ public interface InfractionRepository extends JpaRepository<Infraction, Long>, J
             """)
     List<Long> aRelancer(@Param("statut") StatutTransmission statut, @Param("avant") LocalDateTime avant,
                          Pageable pageable);
+
+    /**
+     * Tableau de bord : nombre et montant des infractions relevées par un agent depuis {@code depuis} (hors annulées).
+     * Le montant est null s'il n'y en a aucune.
+     */
+    @Query("""
+            select count(i) as nombre, sum(i.montant) as montant
+            from Infraction i
+            where i.agent.id = :agentId and i.dateInfraction >= :depuis and i.statut <> :annulee
+            """)
+    ResumeInfractions resumer(@Param("agentId") Long agentId, @Param("depuis") LocalDateTime depuis,
+                              @Param("annulee") StatutInfraction annulee);
+
+    /** Tableau de bord : infractions relevées par toute l'équipe depuis {@code depuis} (hors annulées). */
+    long countByDateInfractionGreaterThanEqualAndStatutNot(LocalDateTime depuis, StatutInfraction statut);
+
+    /** Tableau de bord : les infractions d'un agent dont l'envoi au service distant est à reprendre. */
+    long countByAgentIdAndStatutTransmissionIn(Long agentId, Collection<StatutTransmission> statuts);
+
+    List<Infraction> findTop5ByAgentIdAndStatutTransmissionInOrderByDateInfractionDesc(
+            Long agentId, Collection<StatutTransmission> statuts);
 }

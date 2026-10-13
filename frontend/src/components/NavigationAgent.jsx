@@ -2,21 +2,22 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { theme } from "../theme";
 
-/** Adresses des écrans de l'agent : contrôle (US10), verbalisation (US13), historique (US14). */
+/** Adresses des écrans de l'agent : accueil (US11), contrôle (US10), verbalisation (US13), historique (US14). */
+export const ADRESSE_ACCUEIL_AGENT = "/agent";
 export const ADRESSE_HISTORIQUE = "/controle-historique";
 export const ADRESSE_VERBALISATION = "/verbalisation";
-const ADRESSE_CONTROLE = "/controle-verification";
 
-/** Onglets des écrans de l'agent. */
+/**
+ * Onglets des écrans de l'agent : Accueil et Historique. Le contrôle et la verbalisation se lancent depuis l'accueil
+ * (AccueilAgent.jsx) : leurs écrans sont des étapes de l'onglet Accueil, qui reste alors sélectionné.
+ */
 export default function NavigationAgent({ actif }) {
+  const accueil = actif === "accueil" || actif === "controle" || actif === "verbalisation";
   return (
     <nav className="nav-agent" aria-label="Écrans de l'agent">
       <style>{STYLES}</style>
-      <Link to={ADRESSE_CONTROLE} aria-current={actif === "controle" ? "page" : undefined}>
-        Contrôler
-      </Link>
-      <Link to={ADRESSE_VERBALISATION} aria-current={actif === "verbalisation" ? "page" : undefined}>
-        Verbaliser
+      <Link to={ADRESSE_ACCUEIL_AGENT} aria-current={accueil ? "page" : undefined}>
+        Accueil
       </Link>
       <Link to={ADRESSE_HISTORIQUE} aria-current={actif === "historique" ? "page" : undefined}>
         Historique
@@ -28,7 +29,7 @@ export default function NavigationAgent({ actif }) {
 const STYLES = `
   .nav-agent { display: flex; gap: 6px; padding: 4px; border-radius: 14px; background: ${theme.chip}; border: 1px solid ${theme.border}; }
   .nav-agent a {
-    flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 0 8px;
+    flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 0 8px;
     border-radius: 10px; color: ${theme.muted}; font-size: 14px; font-weight: 700; text-decoration: none; text-align: center;
   }
   .nav-agent a:hover { color: ${theme.ink}; }

@@ -13,7 +13,7 @@
  */
 import React, { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import NavigationAgent, { ADRESSE_HISTORIQUE, ADRESSE_VERBALISATION } from "../components/NavigationAgent";
+import NavigationAgent, { ADRESSE_ACCUEIL_AGENT, ADRESSE_HISTORIQUE, ADRESSE_VERBALISATION } from "../components/NavigationAgent";
 import { EcranStationnement, formatEuros, formatHeure } from "../components/Stationnement";
 import { peutControler } from "../controle";
 import { fetchInfraction, MOTIFS, retransmettre } from "../infractions";
@@ -171,8 +171,8 @@ export default function VerbalisationResultat() {
         </>
       )}
 
-      <Link to={ADRESSE_CONTROLE} className="sta-bouton">
-        Nouveau contrôle
+      <Link to={ADRESSE_ACCUEIL_AGENT} className="sta-bouton">
+        Retour à l'accueil
       </Link>
       <Link to={`${ADRESSE_HISTORIQUE}?periode=jour`} className="sta-bouton sta-bouton--secondaire">
         Voir l'historique du jour

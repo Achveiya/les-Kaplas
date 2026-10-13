@@ -8,7 +8,9 @@ infraction.
 
 ## Parcours
 
-1. L'agent se connecte : il arrive sur l'écran de contrôle, `/controle-verification`.
+1. L'agent se connecte : il arrive sur son tableau de bord (`/agent`, voir [accueil-agent-us11.md](accueil-agent-us11.md)).
+   Il saisit la plaque dans « Contrôler ou verbaliser » et appuie sur « Vérifier » ; l'écran `/controle-verification`
+   reste accessible par son adresse.
 2. Il saisit la plaque et appuie sur « Vérifier ».
 3. Le résultat s'affiche : `/controle-resultat?plaque=AB-123-CD`.
 4. « Nouveau contrôle » revient à la saisie.

@@ -5,7 +5,8 @@
  *
  * Maquette de référence : artboard "9. Contrôle - vérification (US10)"
  *
- * Écran de l'agent de contrôle, ouvert après sa connexion. Il saisit une plaque dans un grand champ, lisible sur
+ * Écran de l'agent de contrôle (après sa connexion, l'agent arrive sur AccueilAgent.jsx, qui a aussi la saisie de plaque).
+ * Il saisit une plaque dans un grand champ, lisible sur
  * le terrain, puis "Vérifier" ouvre le résultat (ControleResultat.jsx : /controle-resultat?plaque=AB-123-CD).
  *
  * - Plaque mal saisie : un message d'erreur invite à la corriger, sans appeler le serveur. Le format attendu est
@@ -14,7 +15,7 @@
  *   l'écran ne lui est pas destiné.
  *
  * Seule la vérification par plaque est faite ; la vérification par badge prévue au départ ne l'est pas.
- * Les onglets en haut mènent aussi à l'historique des infractions par zone (US14, HistoriqueInfractions.jsx).
+ * Les onglets en haut mènent à l'accueil de l'agent et à l'historique des infractions (US11, US14).
  */
 import React, { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";

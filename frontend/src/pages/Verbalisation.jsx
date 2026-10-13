@@ -4,7 +4,8 @@
  * Responsable : Daniel Murugarajah
  *
  * Ouvert depuis le résultat d'un contrôle (« Verbaliser ce véhicule » : /verbalisation?plaque=EF-456-GH&motif=...)
- * ou depuis l'onglet « Verbaliser » (plaque à saisir, par exemple pour un stationnement gênant).
+ * ou depuis le bouton « Verbaliser » de l'accueil de l'agent (plaque saisie ou à saisir, par exemple pour un
+ * stationnement gênant).
  *
  * 1. Saisie : la plaque est contrôlée (GET /api/controle/verifier) pour proposer les seuls motifs possibles :
  *    un véhicule en règle ne peut pas être verbalisé pour dépassement de temps ou absence de paiement, mais il peut

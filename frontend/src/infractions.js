@@ -66,6 +66,15 @@ export function retransmettre(infractionId) {
   return appeler(`/api/infractions/${infractionId}/transmission`, {}, { method: "POST" });
 }
 
+/**
+ * US11 - GET /api/agent/tableau-de-bord : écran d'accueil de l'agent. Renvoie
+ * { genereLe, journee: { infractionsRelevees, montantTotal, infractionsEquipe, aReprendre, infractionsAReprendre },
+ *   totalAControler, aControler: [véhicules au stationnement expiré], occupation: [parkings avec leurs zones] }.
+ */
+export function fetchTableauDeBord() {
+  return appeler("/api/agent/tableau-de-bord");
+}
+
 /** US13 - GET /api/infractions/bareme : [{ motif, montant }], le montant de l'amende de chaque motif. */
 export function fetchBareme() {
   return appeler("/api/infractions/bareme");

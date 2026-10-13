@@ -19,6 +19,13 @@
 
     <properties>
         <java.version>17</java.version>
+        <!--
+            ./mvnw spring-boot:run démarre avec le profil "local" (base H2 en mémoire + données de test) :
+            aucune installation de PostgreSQL n'est nécessaire en développement.
+            Pour PostgreSQL : ./mvnw spring-boot:run "-Dspring-boot.run.profiles=default"
+            Ne concerne que spring-boot:run : le jar construit (et les tests) n'activent aucun profil par défaut.
+        -->
+        <spring-boot.run.profiles>local</spring-boot.run.profiles>
     </properties>
 
     <dependencies>

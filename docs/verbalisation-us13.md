@@ -11,7 +11,8 @@ l'État type ANTAI, ou prestataire de recouvrement).
 ## Parcours
 
 1. Depuis le résultat d'un contrôle en infraction, « Verbaliser ce véhicule » ouvre `/verbalisation?plaque=…&motif=…`.
-   L'onglet « Verbaliser » ouvre le même écran avec une plaque à saisir (par exemple pour un stationnement gênant).
+   Le bouton « Verbaliser » de l'accueil de l'agent ouvre le même écran, avec la plaque saisie ou une plaque à saisir
+   (par exemple pour un stationnement gênant).
 2. **Plaque** : elle est contrôlée tout de suite. L'écran dit si le véhicule est en règle, en infraction ou inconnu,
    et signale une infraction déjà relevée aujourd'hui.
 3. **Motif** : seuls les motifs possibles sont proposés, avec le montant de chacun. Un véhicule en règle ne peut pas

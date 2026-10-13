@@ -8,8 +8,8 @@ filtre la liste par zone, parking, période, motif ou plaque.
 
 ## Parcours
 
-1. L'agent se connecte : il arrive sur l'écran de contrôle. Les onglets en haut mènent à « Historique des
-   infractions » : `/controle-historique`.
+1. L'agent se connecte : il arrive sur son tableau de bord. L'onglet « Historique » mène à l'historique des
+   infractions : `/controle-historique`.
 2. Les filtres : parking, période (aujourd'hui, 7 jours, 30 jours par défaut, tout l'historique), motif et plaque.
 3. « Par zone » : une carte par zone avec le nombre d'infractions sur la période et le détail par motif. Toucher une
    carte filtre la liste sur cette zone ; « Toutes les zones » retire ce filtre.
