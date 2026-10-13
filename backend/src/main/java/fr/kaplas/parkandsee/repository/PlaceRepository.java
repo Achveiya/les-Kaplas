@@ -3,18 +3,29 @@ package fr.kaplas.parkandsee.repository;
 import fr.kaplas.parkandsee.domain.Place;
 import fr.kaplas.parkandsee.domain.StatutPlace;
 import fr.kaplas.parkandsee.domain.TypePlace;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface PlaceRepository extends JpaRepository<Place, Long> {
 
     List<Place> findByZoneIdOrderByNumeroAsc(Long zoneId);
 
     List<Place> findByZoneIdAndStatutOrderByNumeroAsc(Long zoneId, StatutPlace statut);
+
+    /**
+     * La place, verrouillée en écriture jusqu'à la fin de la transaction : la réservation (US5) vérifie qu'elle est
+     * libre puis la réserve sans qu'un autre conducteur puisse la prendre entre les deux.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Place p where p.id = :id")
+    Optional<Place> verrouiller(@Param("id") Long id);
 
     /** Comptage par parking, limité aux places des types demandés (tous les types pour ne pas filtrer). */
     @Query("""

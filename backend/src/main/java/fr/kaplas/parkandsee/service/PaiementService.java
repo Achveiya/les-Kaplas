@@ -3,6 +3,7 @@ package fr.kaplas.parkandsee.service;
 import fr.kaplas.parkandsee.domain.Paiement;
 import fr.kaplas.parkandsee.domain.Parking;
 import fr.kaplas.parkandsee.domain.Place;
+import fr.kaplas.parkandsee.domain.Reservation;
 import fr.kaplas.parkandsee.domain.Stationnement;
 import fr.kaplas.parkandsee.domain.StatutPaiement;
 import fr.kaplas.parkandsee.domain.StatutPlace;
@@ -49,16 +50,19 @@ public class PaiementService {
     private final PaiementRepository paiementRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final SimulateurPaiement simulateurPaiement;
+    private final ReservationService reservationService;
 
     public PaiementService(PlaceRepository placeRepository, VehiculeRepository vehiculeRepository,
                            StationnementRepository stationnementRepository, PaiementRepository paiementRepository,
-                           UtilisateurRepository utilisateurRepository, SimulateurPaiement simulateurPaiement) {
+                           UtilisateurRepository utilisateurRepository, SimulateurPaiement simulateurPaiement,
+                           ReservationService reservationService) {
         this.placeRepository = placeRepository;
         this.vehiculeRepository = vehiculeRepository;
         this.stationnementRepository = stationnementRepository;
         this.paiementRepository = paiementRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.simulateurPaiement = simulateurPaiement;
+        this.reservationService = reservationService;
     }
 
     /**
@@ -84,7 +88,11 @@ public class PaiementService {
         Place place = placeRepository.findById(requete.placeId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Place introuvable : " + requete.placeId()));
-        if (place.getStatut() != StatutPlace.LIBRE) {
+        LocalDateTime maintenant = LocalDateTime.now();
+        // US5 - Une place réservée ne se paie que par le conducteur qui l'a réservée, avant la limite de présentation.
+        Reservation reservation = place.getStatut() == StatutPlace.RESERVEE
+                ? reservationService.reservationActive(place.getId(), payeur, maintenant).orElse(null) : null;
+        if (place.getStatut() != StatutPlace.LIBRE && reservation == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette place n'est plus libre.");
         }
         Vehicule vehicule = vehiculeRepository.findByImmatriculation(IMMATRICULATION_TEST)
@@ -94,11 +102,14 @@ public class PaiementService {
         BigDecimal montant = calculerMontant(place.getZone().getParking().getTarifHoraire(), requete.dureeMinutes());
         String reference = simulateurPaiement.autoriser(requete.moyen(), requete.numeroCarte());
 
-        LocalDateTime maintenant = LocalDateTime.now();
         LocalDateTime fin = maintenant.plusMinutes(requete.dureeMinutes());
         Stationnement stationnement = stationnementRepository.save(new Stationnement(vehicule, place,
                 payeur, maintenant, fin));
         place.setStatut(StatutPlace.OCCUPEE);
+        if (reservation != null) {
+            // Le conducteur s'est présenté : sa réservation est honorée.
+            reservationService.honorer(reservation, stationnement, maintenant);
+        }
 
         return enregistrer(stationnement, payeur, montant, requete, reference, maintenant,
                 TypePaiement.INITIAL, maintenant, fin);
