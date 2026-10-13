@@ -35,7 +35,7 @@ export function Onglets({ label, options, actif, onChoisir }) {
  * Plan d'une zone : les places gardent leur rangée et leur colonne réelles (positionX / positionY),
  * et les rangées sont séparées deux à deux par une allée de circulation, comme dans le parking.
  */
-export function PlanZone({ places, placeId, maPlaceId, zone, enChargement, onChoisir, sansCadre }) {
+export function PlanZone({ places, placeId, maPlaceId, placeReserveeId, zone, enChargement, onChoisir, sansCadre }) {
   const { colonnes, rangees, cases } = useMemo(() => disposerPlaces(places), [places]);
 
   // Lignes de la grille : chaque rangée de places, avec une allée après une rangée sur deux.
@@ -67,6 +67,7 @@ export function PlanZone({ places, placeId, maPlaceId, zone, enChargement, onCho
           place={place}
           active={place.id === placeId}
           mienne={place.id === maPlaceId}
+          reservee={place.id === placeReserveeId}
           onClick={() => onChoisir(place.id)}
           style={{ gridColumn: colonne + 1, gridRow: ligneDeRangee(rangee) }}
         />
@@ -83,11 +84,14 @@ export function PlanZone({ places, placeId, maPlaceId, zone, enChargement, onCho
   );
 }
 
-function CasePlace({ place, active, mienne, onClick, style }) {
-  const libre = place.statut === "LIBRE" && !mienne;
-  const etat = mienne ? "mienne" : !libre ? "occupee" : active ? "active" : "libre";
+/** `mienne` : la place du stationnement en cours du conducteur ; `reservee` : celle qu'il a réservée (US5). */
+function CasePlace({ place, active, mienne, reservee, onClick, style }) {
+  const aMoi = mienne || reservee;
+  const libre = place.statut === "LIBRE" && !aMoi;
+  const etat = aMoi ? "mienne" : !libre ? "occupee" : active ? "active" : "libre";
   const precision = place.type === "STANDARD" ? "" : `, ${formatType(place.type)}`;
-  const libelleEtat = mienne ? "votre place" : !libre ? "occupée" : active ? "libre, sélectionnée" : "libre";
+  const indisponible = place.statut === "RESERVEE" ? "réservée" : place.statut === "HORS_SERVICE" ? "hors service" : "occupée";
+  const libelleEtat = mienne ? "votre place" : reservee ? "réservée pour vous" : !libre ? indisponible : active ? "libre, sélectionnée" : "libre";
 
   return (
     <button
@@ -101,6 +105,8 @@ function CasePlace({ place, active, mienne, onClick, style }) {
       <span className="fiche-place-icone" aria-hidden="true">
         {mienne ? (
           <span className="fiche-place-vous">Vous</span>
+        ) : reservee ? (
+          <span className="fiche-place-vous">Réservée</span>
         ) : !libre ? (
           <VoitureIcon />
         ) : place.type === "PMR" ? (
@@ -111,6 +117,15 @@ function CasePlace({ place, active, mienne, onClick, style }) {
       </span>
       <span className="fiche-place-numero">{place.numero}</span>
     </button>
+  );
+}
+
+/** Lien vers la réservation de la place choisie, pour plus tard (US5). */
+export function BoutonReserver({ place }) {
+  return (
+    <Link to={`/reservation?placeId=${place.id}`} className="fiche-bouton-reserver">
+      Réserver cette place
+    </Link>
   );
 }
 
@@ -259,6 +274,14 @@ export const STYLES_FICHE = `
     }
     .fiche-bouton-choisir:hover { filter: brightness(0.93); }
   }
+
+  .fiche-bouton-reserver {
+    display: block; text-align: center; padding: 15px 16px; border-radius: 12px; box-sizing: border-box;
+    background: ${theme.surface}; border: 1px solid ${theme.borderStrong}; color: ${theme.ink};
+    font-size: 15px; font-weight: 700; text-decoration: none; transition: border-color 0.15s ease;
+  }
+  .fiche-bouton-reserver:focus-visible { outline: 3px solid ${theme.ink}; outline-offset: 2px; }
+  @media (hover: hover) { .fiche-bouton-reserver:hover { border-color: ${theme.accent}; } }
 
   .fiche-bouton-choisir {
     display: block; text-align: center; padding: 16px; border-radius: 12px;
