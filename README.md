@@ -144,6 +144,10 @@ Avec le profil `local`, deux comptes existent dans les données de test (mot de 
 « Continuer sans compte » permet aussi de parcourir l'application sans se connecter. Les plaques à essayer pour le
 contrôle sont dans [docs/controle-us10.md](docs/controle-us10.md).
 
+Pour montrer la réservation à l'avance (compte conducteur) : carte → « Choisir » → une place libre → « Réserver
+cette place » → créneau → confirmation, puis « Mon compte » → « Mes réservations ». Le détail du parcours est dans
+[docs/reservation-us5.md](docs/reservation-us5.md).
+
 ## Structure du dépôt
 
 ```

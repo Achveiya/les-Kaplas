@@ -20,6 +20,8 @@ Maquette complète (11 écrans, parcours cliquable) : le lien n'est pas conserv�
 | `Paiement.jsx` | US2 | Mélissa Tefit (repris de Léo Wimart) | ✅ codé (paiement simulé, aucun débit réel ; avec ou sans compte) |
 | `Confirmation.jsx` | US2 | Mélissa Tefit (repris de Léo Wimart) | ✅ codé (paiement validé + reçu) |
 | `StationnementActif.jsx` | US4 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé |
+| `Reservation.jsx` | US5 | Mélissa Tefit | ✅ codé (choix du créneau, récapitulatif, confirmation) |
+| `ReservationDetail.jsx` | US5 | Mélissa Tefit | ✅ codé (référence, temps restant, payer à l'arrivée, annuler) |
 | `Prolongation.jsx` | US4 / US17 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé (durée à ajouter, puis paiement du complément et reçu) |
 | `ControleVerification.jsx` | US10 | Mélissa Tefit (repris d'Achveiya Appudurai) | ✅ codé (saisie de la plaque, réservé aux agents) |
 | `ControleResultat.jsx` | US10 | Mélissa Tefit (repris d'Achveiya Appudurai) | ✅ codé (en règle / en infraction / véhicule inconnu) |
