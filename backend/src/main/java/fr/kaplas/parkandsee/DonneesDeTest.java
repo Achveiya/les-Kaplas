@@ -156,7 +156,7 @@ public class DonneesDeTest implements CommandLineRunner {
         infraction("AB-123-CD", vehicule, mairieA, occupee, null, agent,
                 MotifInfraction.STATIONNEMENT_EXPIRE, maintenant.minusDays(5), "35.00", StatutInfraction.PAYEE, null);
         infraction("GH-567-IJ", null, descartesB, place(descartesB, "B02"), null, agent,
-                MotifInfraction.PLACE_NON_AUTORISEE, maintenant.minusDays(6), "35.00", StatutInfraction.ANNULEE,
+                MotifInfraction.PLACE_NON_AUTORISEE, maintenant.minusDays(6), "135.00", StatutInfraction.ANNULEE,
                 "Véhicule électrique en charge : verbalisation annulée.");
         infraction("KL-890-MN", null, gareA, place(gareA, "A10"), null, agent,
                 MotifInfraction.STATIONNEMENT_EXPIRE, maintenant.minusDays(12), "35.00", StatutInfraction.PAYEE, null);
