@@ -5,15 +5,6 @@
  *
  * Confirmation et suivi d'une réservation : /reservation-detail?id=4 (GET /api/reservations/{id}).
  * Ouvert après la confirmation (Reservation.jsx) et depuis « Mes réservations » (MonCompte.jsx).
- *
- * - Réservation en cours : la référence RES-…, le créneau, le temps qu'il reste pour se présenter,
- *   « Je suis arrivé : payer ma place » (écran de paiement existant, Paiement.jsx) et « Annuler ma réservation »,
- *   avec une demande de confirmation (DELETE /api/reservations/{id}).
- * - Réservation utilisée, annulée ou expirée : son état, et de quoi repartir (suivi du stationnement ou carte).
- * Le temps restant est recalculé à l'écran ; quand la limite de présentation est atteinte, la réservation est
- * relue : le serveur la donne alors comme expirée.
- *
- * Un conducteur ne voit que ses propres réservations ; sans session, l'écran renvoie à la connexion.
  */
 import React, { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
@@ -31,10 +22,6 @@ import { useSession } from "../session";
 import { formatDuree } from "./Paiement";
 
 const MES_RESERVATIONS = "/mon-compte?vue=reservations";
-/**
- * Durées que propose l'écran de paiement. Celle du créneau y est présélectionnée ; si elle n'en fait pas partie,
- * c'est la plus proche (3 h pour un créneau de 4 h), et la plus longue des deux à égale distance.
- */
 const DUREES_PAIEMENT = [30, 60, 120, 180];
 
 function dureePaiementLaPlusProche(dureeMinutes) {
@@ -42,9 +29,8 @@ function dureePaiementLaPlusProche(dureeMinutes) {
     Math.abs(duree - dureeMinutes) <= Math.abs(proche - dureeMinutes) ? duree : proche
   );
 }
-/** En dessous de ce temps restant, le compte à rebours passe en couleur d'alerte. */
-const SEUIL_URGENCE_MS = 5 * 60_000;
 
+const SEUIL_URGENCE_MS = 5 * 60_000;
 const TITRES = {
   CONFIRMEE: "Réservation confirmée",
   HONOREE: "Réservation utilisée",
@@ -57,29 +43,30 @@ export default function ReservationDetail() {
   const location = useLocation();
   const [parametres] = useSearchParams();
   const reservationId = parametres.get("id");
-  /** Vrai quand on arrive juste après avoir confirmé : le titre le dit. */
   const nouvelle = location.state?.nouvelle === true;
-
   const [reservation, setReservation] = useState(null);
   const [erreur, setErreur] = useState(null);
   const [essai, setEssai] = useState(0);
   const [annulation, setAnnulation] = useState({ envoi: false, erreur: null });
+  // État de la modal de notification
+  const [voirDetailNotif, setVoirDetailNotif] = useState(false);
   const dialogue = useRef(null);
   const boutonGarder = useRef(null);
 
-  /** Ouvre la demande de confirmation, le curseur sur « Non » : un appui involontaire sur Entrée n'annule rien. */
   function demanderAnnulation() {
     dialogue.current?.showModal();
     boutonGarder.current?.focus();
   }
 
   const [maintenant, setMaintenant] = useState(() => Date.now());
+
   useEffect(() => {
     const minuterie = setInterval(() => setMaintenant(Date.now()), 1000);
     return () => clearInterval(minuterie);
   }, []);
 
   const connecte = session != null;
+
   useEffect(() => {
     if (!connecte || !reservationId) return undefined;
     let annule = false;
@@ -96,9 +83,9 @@ export default function ReservationDetail() {
     };
   }, [connecte, reservationId, essai]);
 
-  // Limite de présentation atteinte pendant que l'écran est ouvert : la réservation est relue (elle a expiré).
   const limite = reservation ? new Date(reservation.limitePresentation).getTime() : null;
   const echue = reservation?.statut === "CONFIRMEE" && limite != null && maintenant >= limite;
+
   useEffect(() => {
     if (echue) setEssai((n) => n + 1);
   }, [echue]);
@@ -117,7 +104,6 @@ export default function ReservationDetail() {
       .catch((echec) => {
         setAnnulation({ envoi: false, erreur: echec.message ?? "L'annulation n'a pas pu être enregistrée. Réessayez dans un instant." });
         dialogue.current?.close();
-        // La réservation a pu changer entre-temps (expirée, utilisée) : son état est relu.
         if (echec.code === "RESERVATION_CLOTUREE") setEssai((n) => n + 1);
       });
   }
@@ -131,7 +117,6 @@ export default function ReservationDetail() {
     <EcranStationnement>
       <style>{STYLES_RESERVATION}</style>
       <EnTeteEcran titre="Ma réservation" retour={MES_RESERVATIONS} libelleRetour="Retour à mes réservations" />
-
       {erreur && (
         <ErreurReservationMessage>
           <strong>{erreur.message}</strong>
@@ -147,7 +132,143 @@ export default function ReservationDetail() {
       {!erreur && !reservation && (
         <div role="status" aria-label="Chargement de la réservation" className="sta-squelette" style={{ height: 360, borderRadius: 16 }} />
       )}
-
+      {/* BANDEAU VERT DE NOTIFICATION */}
+      {reservation?.statut === "CONFIRMEE" && (
+        <div
+          onClick={() => setVoirDetailNotif(true)}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            backgroundColor: "#dcfce7",
+            border: "1px solid #86efac",
+            color: "#166534",
+            padding: "12px 16px",
+            borderRadius: "12px",
+            marginBottom: "16px",
+            cursor: "pointer",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <span
+              style={{
+                background: "#166534",
+                color: "#ffffff",
+                borderRadius: "50%",
+                width: "24px",
+                height: "24px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: "bold",
+              }}
+            >
+              ✓
+            </span>
+            <div>
+              <strong>Votre réservation est confirmée !</strong>
+              <p style={{ margin: "2px 0 0", fontSize: "13px", color: "#15803d" }}>
+                Un e-mail de confirmation vous a été envoyé. <u>Cliquez pour voir les détails</u>.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* MODAL DÉTAILS DE LA CONFIRMATION */}
+      {voirDetailNotif && reservation && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: "rgba(0, 0, 0, 0.5)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+          }}
+          onClick={() => setVoirDetailNotif(false)}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "16px",
+              padding: "24px",
+              maxWidth: "400px",
+              width: "90%",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "16px",
+              }}
+            >
+              <h3 style={{ margin: 0, fontSize: "18px" }}>Détails de la confirmation</h3>
+              <button
+                type="button"
+                onClick={() => setVoirDetailNotif(false)}
+                style={{ background: "none", border: "none", fontSize: "18px", cursor: "pointer" }}
+              >
+                ✕
+              </button>
+            </div>
+            <p style={{ color: "#166534", fontWeight: "bold", margin: "0 0 12px" }}>
+              ✓ Notification envoyée avec succès
+            </p>
+            <div
+              style={{
+                background: "#f8fafc",
+                padding: "12px 16px",
+                borderRadius: "12px",
+                margin: "12px 0",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px" }}>
+                <span style={{ color: "#64748b" }}>Parking</span>
+                <strong>{reservation.parking}</strong>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px" }}>
+                <span style={{ color: "#64748b" }}>Numéro de place</span>
+                <strong>Place {reservation.place}</strong>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px" }}>
+                <span style={{ color: "#64748b" }}>Heure limite d'arrivée</span>
+                <strong style={{ color: "#d97706" }}>
+                  {formatHeure(reservation.limitePresentation)}
+                </strong>
+              </div>
+            </div>
+            <p style={{ fontSize: "12.5px", color: "#64748b", lineHeight: "1.4", marginBottom: "20px" }}>
+              Un e-mail contenant votre référence unique (<strong>{reservation.reference}</strong>) a été transmis à votre adresse.
+            </p>
+            <button
+              type="button"
+              onClick={() => setVoirDetailNotif(false)}
+              style={{
+                width: "100%",
+                padding: "12px",
+                background: "#2563eb",
+                color: "#ffffff",
+                border: "none",
+                borderRadius: "10px",
+                fontWeight: "700",
+                cursor: "pointer",
+              }}
+            >
+              Compris
+            </button>
+          </div>
+        </div>
+      )}
       {reservation && !erreur && (
         <>
           <section role="status" className={`sta-carte sta-apparition res-etat res-etat--${statut.toLowerCase()}`}>
@@ -161,9 +282,8 @@ export default function ReservationDetail() {
               {reservation.reference}
             </div>
           </section>
-
           {enCours && (
-            <div className={`res-compte${limite - maintenant <= SEUIL_URGENCE_MS ? " res-compte--urgent" : ""}`} role="timer" aria-live="off">
+            <div className={`res-compte${limite && limite - maintenant <= SEUIL_URGENCE_MS ? " res-compte--urgent" : ""}`} role="timer" aria-live="off">
               <span>{maintenant < debut ? `Arrivée prévue ${formatJourHeure(debut, maintenant)}` : "Votre créneau a commencé"}</span>
               <strong>
                 {maintenant < debut ? `Dans ${formatReste(debut - maintenant)}` : `Il vous reste ${formatReste(limite - maintenant)}`}
@@ -173,19 +293,16 @@ export default function ReservationDetail() {
               </span>
             </div>
           )}
-
           {annulation.erreur && (
             <ErreurReservationMessage>
               <strong>{annulation.erreur}</strong>
             </ErreurReservationMessage>
           )}
-
           {enCours && (
             <Link to={`/paiement?placeId=${reservation.placeId}&duree=${dureePaiementLaPlusProche(dureeMinutes)}`} className="sta-bouton">
               Je suis arrivé : payer ma place
             </Link>
           )}
-
           <section className="sta-carte" aria-label="Détail de la réservation">
             <div className="sta-lignes">
               <div className="sta-ligne">
@@ -232,7 +349,6 @@ export default function ReservationDetail() {
               </p>
             )}
           </section>
-
           {enCours && (
             <button type="button" onClick={demanderAnnulation} className="sta-bouton res-bouton-danger">
               Annuler ma réservation
@@ -248,12 +364,10 @@ export default function ReservationDetail() {
               Réserver une autre place
             </Link>
           )}
-
           <dialog ref={dialogue} className="res-dialogue" aria-labelledby="res-dialogue-titre" aria-describedby="res-dialogue-texte">
             <h2 id="res-dialogue-titre">Voulez-vous annuler cette réservation ?</h2>
             <p id="res-dialogue-texte">
-              La place {reservation.place} du {reservation.parking} sera remise à disposition des autres conducteurs. Vous
-              pourrez réserver à nouveau tant qu'une place est libre.
+              La place {reservation.place} du {reservation.parking} sera remise à disposition des autres conducteurs. Vous pourrez réserver à nouveau tant qu'une place est libre.
             </p>
             <div className="res-dialogue-actions">
               <button type="button" onClick={confirmerAnnulation} disabled={annulation.envoi} className="sta-bouton res-bouton-danger">

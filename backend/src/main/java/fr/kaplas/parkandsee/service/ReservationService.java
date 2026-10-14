@@ -56,14 +56,16 @@ public class ReservationService {
     private final PlaceRepository placeRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final VehiculeRepository vehiculeRepository;
+    private final NotificationService notificationService;
     private final SecureRandom aleatoire = new SecureRandom();
 
     public ReservationService(ReservationRepository reservationRepository, PlaceRepository placeRepository,
-                              UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository) {
+                              UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository, NotificationService notificationService) {
         this.reservationRepository = reservationRepository;
         this.placeRepository = placeRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.vehiculeRepository = vehiculeRepository;
+        this.notificationService = notificationService;
     }
 
     /**
@@ -107,6 +109,9 @@ public class ReservationService {
                 vehicule, debut, debut.plusMinutes(duree), debut.plusMinutes(DELAI_PRESENTATION_MINUTES),
                 maintenant.truncatedTo(ChronoUnit.SECONDS)));
         place.setStatut(StatutPlace.RESERVEE);
+
+        notificationService.envoyerConfirmationReservation(reservation);
+
         return versDto(reservation, maintenant);
     }
 
