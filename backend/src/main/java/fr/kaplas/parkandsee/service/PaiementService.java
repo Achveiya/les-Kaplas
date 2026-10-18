@@ -85,7 +85,9 @@ public class PaiementService {
 
     /** Paiement accepté : le stationnement est créé (au nom du payeur s'il est connecté) et la place passe à "occupée". */
     private PaiementDto payerPlace(PaiementRequete requete, Utilisateur payeur) {
-        Place place = placeRepository.findById(requete.placeId())
+        // La place est verrouillée jusqu'à la fin du paiement (US5) : deux paiements, ou un paiement et l'expiration
+        // de sa réservation, ne peuvent pas la prendre en même temps.
+        Place place = placeRepository.verrouiller(requete.placeId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Place introuvable : " + requete.placeId()));
         LocalDateTime maintenant = LocalDateTime.now();

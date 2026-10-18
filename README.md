@@ -154,7 +154,9 @@ Avec le profil `local`, deux comptes existent dans les données de test (mot de 
 contrôle sont dans [docs/controle-us10.md](docs/controle-us10.md).
 
 Pour montrer la réservation à l'avance (compte conducteur) : carte → « Choisir » → une place libre → « Réserver
-cette place » → créneau → confirmation, puis « Mon compte » → « Mes réservations ». Le détail du parcours est dans
+cette place » → créneau → confirmation, puis « Mon compte » → « Mes réservations ». Une réservation non honorée
+expire d'elle-même 15 minutes après le début du créneau : un traitement planifié du serveur libère la place (toutes
+les minutes, réglable par `parkandsee.reservation.expiration.delai-ms`). Le détail est dans
 [docs/reservation-us5.md](docs/reservation-us5.md).
 
 ## Structure du dépôt

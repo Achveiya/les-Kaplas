@@ -12,8 +12,8 @@ import java.util.List;
  * renvoie à l'API distante les infractions restées en attente. Chaque infraction est envoyée dans sa propre
  * transaction : une erreur sur l'une n'empêche pas les autres.
  *
- * La planification est activée par {@link ConfigurationRelance} ; elle est coupée dans les tests
- * ({@code parkandsee.verbalisation.relance.active=false}), qui appellent {@link #relancer()} eux-mêmes.
+ * La planification est activée par {@link ConfigurationTachesPlanifiees} ; elle est coupée dans les tests
+ * ({@code parkandsee.taches-planifiees.active=false}), qui appellent {@link #relancer()} eux-mêmes.
  */
 @Component
 public class RelanceTransmissions {
