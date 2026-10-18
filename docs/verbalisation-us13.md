@@ -181,7 +181,7 @@ Dans `backend/src/main/resources/application.properties` :
 | Propriété | Défaut | Rôle |
 |---|---|---|
 | `parkandsee.verbalisation.tentatives-max` | `5` | Tentatives avant de passer en `ECHEC` |
-| `parkandsee.verbalisation.relance.active` | `true` | Relance automatique (coupée dans les tests) |
+| `parkandsee.taches-planifiees.active` | `true` | Tous les traitements planifiés, dont cette relance (coupés dans les tests) |
 | `parkandsee.verbalisation.relance.delai-ms` | `60000` | Intervalle entre deux relances, et délai minimal avant de renvoyer une infraction |
 
 ## Brancher une vraie API
