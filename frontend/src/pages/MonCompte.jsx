@@ -9,7 +9,10 @@
  * l'accès à la carte ("Trouver une place"), à ses paiements, au plan du parking, à son profil et à son
  * mot de passe, et la déconnexion.
  *
- * Chaque rubrique s'ouvre dans la même page (/mon-compte?vue=paiements, profil ou mot-de-passe) :
+ * Chaque rubrique s'ouvre dans la même page (/mon-compte?vue=reservations, paiements, profil ou mot-de-passe) :
+ * - "Mes réservations" (US5) : les réservations du conducteur (GET /api/reservations), en cours, utilisées,
+ *   annulées ou expirées ; chacune ouvre son détail (ReservationDetail.jsx). La réservation en cours est aussi
+ *   rappelée sur l'accueil ;
  * - "Mes paiements" : les paiements faits en étant connecté (GET /api/auth/moi/paiements), avec un lien vers
  *   chaque reçu ;
  * - "Mon profil" : prénom, nom, e-mail (PATCH /api/auth/moi) ;
@@ -21,7 +24,10 @@
 import React, { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, initiales } from "../components/Compte";
+import { STYLES_RESERVATION, StatutReservation, formatDateHeure, formatJourHeure } from "../components/Reservation";
 import { EcranStationnement, EnTeteEcran, formatEuros } from "../components/Stationnement";
+import { peutControler } from "../controle";
+import { fetchMesReservations, reservationEnCours } from "../reservations";
 import { changerMotDePasse, fetchMesPaiements, modifierProfil, seDeconnecter, useSession } from "../session";
 import { theme } from "../theme";
 import { MOT_DE_PASSE_MIN } from "./Inscription";
@@ -39,7 +45,26 @@ export default function MonCompte() {
   /** Les paiements du compte : null pendant le chargement. */
   const [paiements, setPaiements] = useState(null);
   const [erreurPaiements, setErreurPaiements] = useState(null);
+  /** Les réservations du compte (US5) : null pendant le chargement ; un compte agent n'en a pas. */
+  const [reservations, setReservations] = useState(null);
+  const [erreurReservations, setErreurReservations] = useState(null);
   const connecte = session != null;
+  const conducteur = connecte && !peutControler(session.utilisateur);
+
+  useEffect(() => {
+    if (!conducteur) return undefined;
+    let annule = false;
+    fetchMesReservations()
+      .then((liste) => {
+        if (!annule) setReservations(liste);
+      })
+      .catch((echec) => {
+        if (!annule) setErreurReservations(echec.message);
+      });
+    return () => {
+      annule = true;
+    };
+  }, [conducteur]);
 
   useEffect(() => {
     if (!connecte) return undefined;
@@ -64,6 +89,13 @@ export default function MonCompte() {
     navigate("/connexion", { replace: true });
   }
 
+  if (vue === "reservations" && conducteur) {
+    return (
+      <Rubrique titre="Mes réservations">
+        <MesReservations reservations={reservations} erreur={erreurReservations} />
+      </Rubrique>
+    );
+  }
   if (vue === "paiements") {
     return (
       <Rubrique titre="Mes paiements">
@@ -107,6 +139,7 @@ export default function MonCompte() {
       </div>
 
       <StationnementEnCours paiements={paiements} />
+      {conducteur && <ReservationEnCours reservations={reservations} />}
 
       <Link to="/" className="acc-principal">
         <span className="acc-icone" aria-hidden="true">
@@ -120,6 +153,24 @@ export default function MonCompte() {
           <small>Voir les places libres autour de vous</small>
         </span>
       </Link>
+
+      {conducteur && (
+        <Link to={`${ACCUEIL}?vue=reservations`} className="acc-ligne">
+          <span className="acc-icone" aria-hidden="true">
+            <Icone>
+              <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+              <line x1="3.5" y1="10" x2="20.5" y2="10" />
+              <line x1="8" y1="3" x2="8" y2="7" />
+              <line x1="16" y1="3" x2="16" y2="7" />
+            </Icone>
+          </span>
+          <span>
+            <strong>Mes réservations</strong>
+            <small>{resumeReservations(reservations, erreurReservations)}</small>
+          </span>
+          <Chevron />
+        </Link>
+      )}
 
       <Link to={`${ACCUEIL}?vue=paiements`} className="acc-ligne">
         <span className="acc-icone" aria-hidden="true">
@@ -176,7 +227,7 @@ export default function MonCompte() {
 function Rubrique({ titre, children }) {
   return (
     <EcranStationnement>
-      <style>{STYLES_COMPTE}</style>
+      <style>{STYLES_COMPTE + STYLES_RESERVATION}</style>
       <EnTeteEcran titre={titre} retour={ACCUEIL} libelleRetour="Retour à mon compte" />
       {children}
     </EcranStationnement>
@@ -229,6 +280,86 @@ function StationnementEnCours({ paiements }) {
       </span>
       <Chevron />
     </Link>
+  );
+}
+
+function resumeReservations(reservations, erreur) {
+  if (erreur) return "Liste indisponible pour le moment";
+  if (!reservations) return "Chargement...";
+  if (reservationEnCours(reservations)) return "1 réservation en cours";
+  if (reservations.length === 0) return "Réservez une place à l'avance";
+  return reservations.length === 1 ? "1 réservation passée" : `${reservations.length} réservations passées`;
+}
+
+/** Bandeau de la réservation en cours, vers son détail ; rien si le conducteur n'en a pas. */
+function ReservationEnCours({ reservations }) {
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  useEffect(() => {
+    const minuterie = setInterval(() => setMaintenant(Date.now()), 30_000);
+    return () => clearInterval(minuterie);
+  }, []);
+
+  const enCours = reservationEnCours(reservations);
+  // Limite de présentation passée depuis le chargement : la réservation n'est plus à rappeler.
+  if (!enCours || new Date(enCours.limitePresentation).getTime() <= maintenant) return null;
+  return (
+    <Link to={`/reservation-detail?id=${enCours.id}`} className="acc-en-cours acc-en-cours--reservation">
+      <span className="acc-icone" aria-hidden="true">
+        <Icone>
+          <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+          <line x1="3.5" y1="10" x2="20.5" y2="10" />
+          <line x1="8" y1="3" x2="8" y2="7" />
+          <line x1="16" y1="3" x2="16" y2="7" />
+        </Icone>
+      </span>
+      <span>
+        <strong>Réservation en cours</strong>
+        <small>
+          Place {enCours.place} · {enCours.parking} · {formatJourHeure(enCours.debut, maintenant)}
+        </small>
+      </span>
+      <Chevron />
+    </Link>
+  );
+}
+
+/** Les réservations du conducteur, de la plus récente à la plus ancienne ; chacune ouvre son détail. */
+function MesReservations({ reservations, erreur }) {
+  return (
+    <section className="sta-carte" aria-label="Mes réservations">
+      {erreur && <Retour erreur={`Vos réservations n'ont pas pu être chargées. ${erreur}`} />}
+      {!erreur && !reservations && <div role="status" aria-label="Chargement des réservations" className="sta-squelette" style={{ height: 64, borderRadius: 12 }} />}
+      {reservations?.length === 0 && (
+        <>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: theme.muted }}>
+            Aucune réservation pour le moment. Choisissez une place libre sur le plan d'un parking, puis « Réserver cette
+            place ».
+          </p>
+          <Link to="/" className="sta-bouton">
+            Trouver une place
+          </Link>
+        </>
+      )}
+      {reservations?.length > 0 && (
+        <ul className="res-liste">
+          {reservations.map((reservation) => (
+            <li key={reservation.id}>
+              <Link to={`/reservation-detail?id=${reservation.id}`}>
+                <span>
+                  <strong>
+                    Place {reservation.place} · {reservation.parking}
+                  </strong>
+                  <small>
+                    {formatDateHeure(reservation.debut)} · {reservation.reference}
+                  </small>
+                </span>
+                <StatutReservation statut={reservation.statut} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -401,6 +532,8 @@ const STYLES_ACCUEIL = `
 
   .acc-en-cours { padding: 16px; background: ${theme.ink}; color: #FFFFFF; }
   .acc-en-cours small { color: #C9D0DA; }
+  .acc-en-cours--reservation { background: #174EA6; }
+  .acc-en-cours--reservation small { color: #DCE8FB; }
   .acc-en-cours .acc-icone { width: 40px; height: 40px; background: rgba(255, 255, 255, 0.14); }
 
   .acc-principal { padding: 22px 20px; background: ${theme.accent}; color: #FFFFFF; box-shadow: 0 6px 16px rgba(29, 111, 224, 0.22); }

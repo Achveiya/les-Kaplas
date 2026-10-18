@@ -31,6 +31,10 @@
  * rattachés à son compte. Sinon l'étape affiche "Paiement sans compte" et le paiement se fait comme avant.
  * Si la session a expiré (401), rien n'est payé : le conducteur se reconnecte ou paie sans compte.
  *
+ * RÉSERVATION (US5) : une place "réservée" ne se paie que par le conducteur qui l'a réservée, tant que sa
+ * réservation est en cours (GET /api/reservations). L'écran le rappelle alors au-dessus du récapitulatif ; payer,
+ * c'est se présenter : la réservation est utilisée. Pour tout autre conducteur, la place n'est pas libre.
+ *
  * DONNÉES DE TEST :
  * - le véhicule : tous les stationnements sont enregistrés pour le véhicule de test (AB-123-CD), affiché en
  *   lecture seule dans l'étape "Véhicule". Il deviendra celui du conducteur connecté ;
@@ -43,6 +47,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { CARTES_DE_TEST, fetchPlace, fetchStationnement, payerStationnement } from "../api";
 import BandeauDemo from "../components/BandeauDemo";
 import { BarreAction, EcranStationnement, EnTeteEcran, formatEuros } from "../components/Stationnement";
+import { fetchMesReservations, reservationEnCours } from "../reservations";
 import { useSession } from "../session";
 import { theme } from "../theme";
 
@@ -118,6 +123,7 @@ export default function Paiement() {
   const location = useLocation();
   /** Le conducteur connecté, ou null pour un paiement sans compte. */
   const utilisateur = useSession()?.utilisateur ?? null;
+  const connecte = utilisateur != null;
   /** Pour revenir à ce paiement après s'être connecté. */
   const versConnexion = { retour: location.pathname + location.search };
 
@@ -158,7 +164,13 @@ export default function Paiement() {
           payable: st.statut === "EN_COURS",
           finActuelle: st.finPrevue,
         }))
-      : fetchPlace(placeId).then((pl) => ({ ...pl, payable: pl.statut === "LIBRE" }));
+      : fetchPlace(placeId).then(async (pl) => {
+          if (pl.statut !== "RESERVEE" || !connecte) return { ...pl, payable: pl.statut === "LIBRE" };
+          // Place réservée : payable seulement si la réservation en cours du conducteur porte sur elle.
+          const reservation = reservationEnCours(await fetchMesReservations().catch(() => []));
+          const pourMoi = reservation != null && String(reservation.placeId) === String(pl.id);
+          return { ...pl, payable: pourMoi, reservation: pourMoi ? reservation : null };
+        });
     chargement
       .then((data) => {
         if (!annule) setPlace(data);
@@ -169,7 +181,7 @@ export default function Paiement() {
     return () => {
       annule = true;
     };
-  }, [placeId, stationnementId, estProlongation]);
+  }, [placeId, stationnementId, estProlongation, connecte]);
 
   // Le message d'erreur est amené à l'écran dès qu'il apparaît (il peut être hors de vue sur téléphone).
   useEffect(() => {
@@ -272,6 +284,12 @@ export default function Paiement() {
                 <RepereIcon />
                 Place {place.numero} · Zone {place.zone} · Niveau {place.niveau}
               </li>
+              {place.reservation && (
+                <li>
+                  <CadenasIcon />
+                  Place réservée pour vous · {place.reservation.reference}
+                </li>
+              )}
             </ul>
 
             <div>

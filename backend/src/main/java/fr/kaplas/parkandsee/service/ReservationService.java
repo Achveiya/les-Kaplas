@@ -1,0 +1,235 @@
+package fr.kaplas.parkandsee.service;
+
+import fr.kaplas.parkandsee.domain.Parking;
+import fr.kaplas.parkandsee.domain.Place;
+import fr.kaplas.parkandsee.domain.Reservation;
+import fr.kaplas.parkandsee.domain.Role;
+import fr.kaplas.parkandsee.domain.Stationnement;
+import fr.kaplas.parkandsee.domain.StatutPlace;
+import fr.kaplas.parkandsee.domain.StatutReservation;
+import fr.kaplas.parkandsee.domain.Utilisateur;
+import fr.kaplas.parkandsee.domain.Vehicule;
+import fr.kaplas.parkandsee.domain.Zone;
+import fr.kaplas.parkandsee.repository.PlaceRepository;
+import fr.kaplas.parkandsee.repository.ReservationRepository;
+import fr.kaplas.parkandsee.repository.UtilisateurRepository;
+import fr.kaplas.parkandsee.repository.VehiculeRepository;
+import fr.kaplas.parkandsee.web.dto.ReservationDto;
+import fr.kaplas.parkandsee.web.dto.ReservationRequete;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * US5 - Réservation d'une place à l'avance (SCRUM-59).
+ *
+ * Réserver fait passer la place au statut "réservée" : elle n'est plus comptée comme libre par l'API de
+ * disponibilité et ne peut plus être payée par un autre conducteur. Le conducteur qui a réservé est attendu jusqu'à
+ * la limite de présentation ({@link #DELAI_PRESENTATION_MINUTES} minutes après le début du créneau) : il se présente
+ * en payant son stationnement sur la place, ce qui honore la réservation ; il peut aussi l'annuler avant.
+ *
+ * La réservation est gratuite : le stationnement se paie à l'arrivée, par le module de paiement (US2).
+ */
+@Service
+@Transactional(readOnly = true)
+public class ReservationService {
+
+    /** Délai laissé au conducteur pour se présenter après le début de son créneau. */
+    public static final int DELAI_PRESENTATION_MINUTES = 15;
+    /** Une place se réserve au plus ce nombre d'heures à l'avance : elle est bloquée dès la réservation. */
+    public static final int AVANCE_MAX_HEURES = 24;
+    public static final int DUREE_MIN_MINUTES = 30;
+    public static final int DUREE_MAX_MINUTES = 24 * 60;
+    /** Tolérance sur l'heure d'arrivée : un créneau qui commence "maintenant" reste valide le temps de l'envoi. */
+    static final int TOLERANCE_MINUTES = 5;
+
+    private static final String ALPHABET_REFERENCE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    private final ReservationRepository reservationRepository;
+    private final PlaceRepository placeRepository;
+    private final UtilisateurRepository utilisateurRepository;
+    private final VehiculeRepository vehiculeRepository;
+    private final SecureRandom aleatoire = new SecureRandom();
+
+    public ReservationService(ReservationRepository reservationRepository, PlaceRepository placeRepository,
+                              UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository) {
+        this.reservationRepository = reservationRepository;
+        this.placeRepository = placeRepository;
+        this.utilisateurRepository = utilisateurRepository;
+        this.vehiculeRepository = vehiculeRepository;
+    }
+
+    /**
+     * Réserve la place pour le conducteur connecté et renvoie la confirmation.
+     * 400 créneau invalide ; 403 compte agent ou gestionnaire ; 404 place inconnue ; 409 place indisponible, ou
+     * réservation déjà en cours.
+     */
+    @Transactional
+    public ReservationDto reserver(ReservationRequete requete, Long utilisateurId) {
+        LocalDateTime maintenant = LocalDateTime.now();
+        Utilisateur utilisateur = utilisateurRepository.findById(utilisateurId).orElseThrow();
+        if (utilisateur.getRole() != Role.CONDUCTEUR) {
+            throw new ReservationException(HttpStatus.FORBIDDEN, "RESERVE_AUX_CONDUCTEURS",
+                    "La réservation d'une place est réservée aux comptes conducteur.");
+        }
+        if (requete.placeId() == null) {
+            throw new ReservationException(HttpStatus.BAD_REQUEST, "PLACE_REQUISE", "Indiquez la place à réserver.");
+        }
+        LocalDateTime debut = lireDebut(requete.debut(), maintenant);
+        int duree = lireDuree(requete.dureeMinutes());
+
+        if (reservationRepository.existsByUtilisateurIdAndStatutAndLimitePresentationAfter(utilisateurId,
+                StatutReservation.CONFIRMEE, maintenant)) {
+            throw new ReservationException(HttpStatus.CONFLICT, "RESERVATION_EN_COURS",
+                    "Vous avez déjà une réservation en cours : annulez-la avant d'en faire une autre.");
+        }
+
+        // La place est verrouillée le temps de la vérification : deux conducteurs ne peuvent pas la réserver ensemble.
+        Place place = placeRepository.verrouiller(requete.placeId())
+                .orElseThrow(() -> new ReservationException(HttpStatus.NOT_FOUND, "PLACE_INCONNUE",
+                        "Place introuvable : " + requete.placeId() + "."));
+        if (place.getStatut() != StatutPlace.LIBRE) {
+            throw new ReservationException(HttpStatus.CONFLICT, "PLACE_INDISPONIBLE",
+                    "Cette place n'est plus disponible : choisissez-en une autre.");
+        }
+        Vehicule vehicule = vehiculeRepository.findByImmatriculation(PaiementService.IMMATRICULATION_TEST)
+                .orElseThrow(() -> new ReservationException(HttpStatus.INTERNAL_SERVER_ERROR, "VEHICULE_ABSENT",
+                        "Le véhicule de test est absent de la base."));
+
+        Reservation reservation = reservationRepository.save(new Reservation(nouvelleReference(), place, utilisateur,
+                vehicule, debut, debut.plusMinutes(duree), debut.plusMinutes(DELAI_PRESENTATION_MINUTES),
+                maintenant.truncatedTo(ChronoUnit.SECONDS)));
+        place.setStatut(StatutPlace.RESERVEE);
+        return versDto(reservation, maintenant);
+    }
+
+    /** Les réservations du conducteur connecté, de la plus récente à la plus ancienne. */
+    public List<ReservationDto> lister(Long utilisateurId) {
+        LocalDateTime maintenant = LocalDateTime.now();
+        return reservationRepository.findByUtilisateurIdOrderByCreeLeDescIdDesc(utilisateurId).stream()
+                .map(reservation -> versDto(reservation, maintenant))
+                .toList();
+    }
+
+    /** Une réservation du conducteur connecté ; 404 si elle n'existe pas ou n'est pas la sienne. */
+    public ReservationDto trouver(Long reservationId, Long utilisateurId) {
+        return versDto(charger(reservationId, utilisateurId), LocalDateTime.now());
+    }
+
+    /**
+     * Annulation par le conducteur avant l'expiration : la place redevient libre.
+     * 409 si la réservation est déjà annulée, honorée ou expirée.
+     */
+    @Transactional
+    public ReservationDto annuler(Long reservationId, Long utilisateurId) {
+        LocalDateTime maintenant = LocalDateTime.now();
+        Reservation reservation = charger(reservationId, utilisateurId);
+        if (!reservation.estActive(maintenant)) {
+            throw new ReservationException(HttpStatus.CONFLICT, "RESERVATION_CLOTUREE", switch (reservation.statutEffectif(maintenant)) {
+                case ANNULEE -> "Cette réservation est déjà annulée.";
+                case HONOREE -> "Cette réservation a déjà été utilisée : le stationnement a démarré.";
+                default -> "Cette réservation a expiré : elle ne peut plus être annulée.";
+            });
+        }
+        reservation.annuler(maintenant.truncatedTo(ChronoUnit.SECONDS));
+        liberer(reservation.getPlace());
+        return versDto(reservation, maintenant);
+    }
+
+    /**
+     * La réservation en cours du conducteur sur une place réservée, s'il en a une : c'est elle qui l'autorise à payer
+     * son stationnement sur cette place (voir PaiementService). Vide pour tout autre conducteur, ou sans compte.
+     */
+    public Optional<Reservation> reservationActive(Long placeId, Utilisateur utilisateur, LocalDateTime maintenant) {
+        if (utilisateur == null) return Optional.empty();
+        return reservationRepository.findFirstByPlaceIdAndStatutOrderByIdDesc(placeId, StatutReservation.CONFIRMEE)
+                .filter(reservation -> reservation.getUtilisateur().getId().equals(utilisateur.getId()))
+                .filter(reservation -> reservation.estActive(maintenant));
+    }
+
+    /** Le conducteur s'est présenté : son stationnement a démarré sur la place réservée. */
+    @Transactional
+    public void honorer(Reservation reservation, Stationnement stationnement, LocalDateTime maintenant) {
+        reservation.honorer(stationnement, maintenant.truncatedTo(ChronoUnit.SECONDS));
+    }
+
+    /** La place redevient libre, sauf si un autre événement l'a déjà fait changer de statut. */
+    private static void liberer(Place place) {
+        if (place.getStatut() == StatutPlace.RESERVEE) {
+            place.setStatut(StatutPlace.LIBRE);
+        }
+    }
+
+    private Reservation charger(Long reservationId, Long utilisateurId) {
+        return reservationRepository.findByIdAndUtilisateurId(reservationId, utilisateurId)
+                .orElseThrow(() -> new ReservationException(HttpStatus.NOT_FOUND, "RESERVATION_INCONNUE",
+                        "Réservation introuvable : " + reservationId + "."));
+    }
+
+    /** L'heure d'arrivée : entre maintenant et {@link #AVANCE_MAX_HEURES} heures plus tard. */
+    private static LocalDateTime lireDebut(String saisie, LocalDateTime maintenant) {
+        if (saisie == null || saisie.isBlank()) {
+            throw creneauInvalide("Indiquez l'heure d'arrivée.");
+        }
+        LocalDateTime debut;
+        try {
+            debut = LocalDateTime.parse(saisie.trim()).truncatedTo(ChronoUnit.MINUTES);
+        } catch (DateTimeParseException e) {
+            throw creneauInvalide("L'heure d'arrivée est invalide : le format attendu est AAAA-MM-JJTHH:MM.");
+        }
+        if (debut.isBefore(maintenant.minusMinutes(TOLERANCE_MINUTES))) {
+            throw creneauInvalide("L'heure d'arrivée est déjà passée.");
+        }
+        if (debut.isAfter(maintenant.plusHours(AVANCE_MAX_HEURES))) {
+            throw creneauInvalide("Une place se réserve au plus " + AVANCE_MAX_HEURES + " heures à l'avance.");
+        }
+        return debut;
+    }
+
+    private static int lireDuree(Integer dureeMinutes) {
+        if (dureeMinutes == null || dureeMinutes < DUREE_MIN_MINUTES || dureeMinutes > DUREE_MAX_MINUTES) {
+            throw creneauInvalide("La durée du créneau va de " + DUREE_MIN_MINUTES + " minutes à "
+                    + DUREE_MAX_MINUTES / 60 + " heures.");
+        }
+        return dureeMinutes;
+    }
+
+    private static ReservationException creneauInvalide(String message) {
+        return new ReservationException(HttpStatus.BAD_REQUEST, "CRENEAU_INVALIDE", message);
+    }
+
+    /** "RES-7F3K9Q2M" : huit caractères sans lettres ni chiffres ambigus (pas de I, O, 0, 1). */
+    private String nouvelleReference() {
+        String reference;
+        do {
+            StringBuilder code = new StringBuilder("RES-");
+            for (int i = 0; i < 8; i++) {
+                code.append(ALPHABET_REFERENCE.charAt(aleatoire.nextInt(ALPHABET_REFERENCE.length())));
+            }
+            reference = code.toString();
+        } while (reservationRepository.existsByReference(reference));
+        return reference;
+    }
+
+    private static ReservationDto versDto(Reservation reservation, LocalDateTime maintenant) {
+        Place place = reservation.getPlace();
+        Zone zone = place.getZone();
+        Parking parking = zone.getParking();
+        long minutes = ChronoUnit.MINUTES.between(reservation.getDebut(), reservation.getFin());
+        return new ReservationDto(reservation.getId(), reservation.getReference(),
+                reservation.statutEffectif(maintenant), reservation.getDebut(), reservation.getFin(),
+                reservation.getLimitePresentation(), reservation.getCreeLe(),
+                place.getId(), place.getNumero(), zone.getCode(), zone.getNiveau(),
+                parking.getId(), parking.getNom(), parking.getAdresse(), parking.getTarifHoraire(),
+                PaiementService.calculerMontant(parking.getTarifHoraire(), (int) minutes),
+                reservation.getVehicule().getImmatriculation(),
+                reservation.getStationnement() == null ? null : reservation.getStationnement().getId());
+    }
+}
