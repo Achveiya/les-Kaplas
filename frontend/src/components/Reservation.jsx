@@ -1,5 +1,6 @@
-import React from "react";
-import { STATUTS_RESERVATION } from "../reservations";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { STATUTS_RESERVATION, expirationsASignaler, marquerExpirationsVues, notifierExpiration } from "../reservations";
 import { theme } from "../theme";
 import { formatHeure } from "./Stationnement";
 
@@ -46,6 +47,60 @@ export function formatReste(millisecondes) {
 /** Pastille du statut d'une réservation : "En cours", "Utilisée", "Annulée", "Expirée". */
 export function StatutReservation({ statut }) {
   return <span className={`res-statut res-statut--${statut.toLowerCase()}`}>{STATUTS_RESERVATION[statut] ?? statut}</span>;
+}
+
+/**
+ * US5 - Bandeau « Votre réservation a expiré » (SCRUM-61) : la réservation n'a pas été honorée avant la limite de
+ * présentation, et le serveur a remis la place à disposition. Affiché pendant 24 h, jusqu'à ce que le conducteur le
+ * ferme ; une notification du navigateur l'accompagne si elles sont autorisées.
+ */
+export function AvisExpiration({ reservations }) {
+  const [ecartees, setEcartees] = useState([]);
+  const aSignaler = expirationsASignaler(reservations).filter((r) => !ecartees.includes(r.id));
+  const derniere = aSignaler[0];
+  const texte = derniere
+    ? `Vous ne vous êtes pas présenté avant ${formatHeure(derniere.clotureeLe)} : la place ${derniere.place} du ${derniere.parking} a été remise à disposition.`
+    : null;
+
+  useEffect(() => {
+    if (derniere) notifierExpiration(derniere, texte);
+  }, [derniere?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!derniere) return null;
+
+  function fermer() {
+    marquerExpirationsVues(aSignaler);
+    setEcartees((liste) => [...liste, ...aSignaler.map((r) => r.id)]);
+  }
+
+  return (
+    <section className="res-avis" role="status" aria-labelledby="res-avis-titre">
+      <span className="res-avis-icone" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="8.5" />
+          <polyline points="12 7.5 12 12 15 14" />
+        </svg>
+      </span>
+      <div>
+        <strong id="res-avis-titre">
+          {aSignaler.length > 1 ? `${aSignaler.length} réservations ont expiré` : "Votre réservation a expiré"}
+        </strong>
+        <p>{texte}</p>
+        <div className="res-avis-actions">
+          <Link to={`/choisir-place?parkingId=${derniere.parkingId}`} onClick={fermer}>
+            Réserver à nouveau
+          </Link>
+          <Link to={`/reservation-detail?id=${derniere.id}`}>Voir la réservation</Link>
+        </div>
+      </div>
+      <button type="button" onClick={fermer} className="res-avis-fermer" aria-label="Masquer ce message">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18" />
+          <line x1="18" y1="6" x2="6" y2="18" />
+        </svg>
+      </button>
+    </section>
+  );
 }
 
 /** Message d'erreur d'un écran de réservation, annoncé tout de suite aux lecteurs d'écran. */
@@ -139,6 +194,26 @@ export const STYLES_RESERVATION = `
   .res-dialogue h2 { margin: 0 0 8px; font-size: 18px; font-weight: 800; }
   .res-dialogue p { margin: 0 0 18px; font-size: 14px; line-height: 1.5; color: ${theme.muted}; }
   .res-dialogue-actions { display: flex; flex-direction: column; gap: 8px; }
+
+  /* Bandeau d'expiration (SCRUM-61) */
+  .res-avis {
+    display: flex; align-items: flex-start; gap: 12px; padding: 14px 14px 14px 16px; border-radius: 16px;
+    background: ${theme.warningBg}; border: 1px solid ${theme.warningBorder}; color: ${theme.warningText};
+    animation: sta-apparition 0.2s ease-out;
+  }
+  .res-avis-icone { flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #FDE2B8; }
+  .res-avis > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .res-avis strong { font-size: 15px; font-weight: 800; }
+  .res-avis p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+  .res-avis-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; }
+  .res-avis-actions a { color: ${theme.warningText}; font-size: 13.5px; font-weight: 800; }
+  .res-avis-actions a:focus-visible, .res-avis-fermer:focus-visible { outline: 3px solid ${theme.warningText}; outline-offset: 2px; border-radius: 6px; }
+  .res-avis-fermer {
+    flex-shrink: 0; width: 36px; height: 36px; margin: -6px -6px 0 0; border: none; border-radius: 10px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; background: transparent; color: ${theme.warningText};
+  }
+  @media (hover: hover) { .res-avis-fermer:hover { background: #FDE2B8; } }
+  @media (prefers-reduced-motion: reduce) { .res-avis { animation: none; } }
 
   /* Liste « Mes réservations » */
   .res-liste { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }

@@ -2,8 +2,8 @@
 
 Le conducteur connecté réserve une place pour un créneau : la place lui est tenue jusqu'à son arrivée.
 
-> **État d'avancement.** L'API (SCRUM-59) et les écrans (SCRUM-60) sont faits. La libération automatique des
-> réservations expirées (SCRUM-61) reste à faire : voir « Limites connues ».
+> **État d'avancement.** L'API (SCRUM-59), les écrans (SCRUM-60) et l'expiration automatique (SCRUM-61) sont faits.
+> La confirmation par e-mail relève de SCRUM-23.
 
 ## Parcours à l'écran
 
@@ -18,6 +18,10 @@ Le conducteur connecté réserve une place pour un créneau : la place lui est t
    accepté démarre le stationnement et la réservation devient « utilisée ».
 5. **Mon compte** : un rappel « Réservation en cours » sur l'accueil du compte, et la rubrique « Mes réservations »
    (`/mon-compte?vue=reservations`) avec l'état de chacune : en cours, utilisée, annulée, expirée.
+6. **Expiration** : si le conducteur ne s'est pas présenté, un bandeau « Votre réservation a expiré » apparaît sur
+   l'accueil de « Mon compte » et dans « Mes réservations » pendant 24 h, avec « Réserver à nouveau ». Il se ferme
+   d'une croix. Si le conducteur a autorisé les notifications du navigateur (demandées par l'alerte de fin de
+   stationnement), il en reçoit aussi une, une seule fois.
 
 Sur le plan, la place réservée par le conducteur porte l'étiquette « Réservée » ; pour les autres conducteurs,
 c'est une place non libre.
@@ -108,17 +112,47 @@ Toutes les erreurs ont la forme `{ "code": "…", "message": "…" }`.
 | 409 | `RESERVATION_EN_COURS` | Le conducteur a déjà une réservation en cours |
 | 409 | `RESERVATION_CLOTUREE` | Annulation d'une réservation déjà annulée, utilisée ou expirée |
 
+## Expiration automatique (SCRUM-61)
+
+Le traitement planifié `ExpirationReservations` passe toutes les minutes, que l'application soit ouverte ou non :
+
+1. Il cherche les réservations confirmées dont la limite de présentation est atteinte (au plus 100 par passage, les
+   plus anciennes d'abord).
+2. Pour chacune, dans sa propre transaction : il verrouille la place, relit la réservation, la passe à « expirée »
+   (`clotureeLe` = limite de présentation) et remet la place à « libre » si elle est encore « réservée ».
+3. La place est aussitôt de nouveau proposée par l'API de disponibilité, et peut être payée ou réservée.
+
+Garanties :
+
+- **Jamais touchées** : une réservation utilisée, annulée ou déjà expirée, et une réservation dont la limite n'est pas
+  atteinte. À la limite exacte, la réservation est expirée.
+- **Idempotent** : relancé, le traitement ne refait rien.
+- **Pas de course avec le paiement** : réserver, annuler, payer et expirer verrouillent la place avant d'agir. Si le
+  conducteur paie juste avant la limite, sa réservation est utilisée et le traitement n'y touche pas ; si le
+  traitement passe avant, la place est libre et le paiement se fait comme pour une place libre.
+- **Entre deux passages** (une minute au plus), l'API donne déjà la réservation comme `EXPIREE` et elle ne donne plus
+  aucun droit : seule la libération de la place attend le passage suivant.
+
+Configuration (`application.properties`) :
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `parkandsee.taches-planifiees.active` | `true` | Active tous les traitements planifiés du serveur (coupés dans les tests) |
+| `parkandsee.reservation.expiration.delai-ms` | `60000` | Intervalle entre deux passages, en millisecondes |
+
 ## Pour brancher une notification (SCRUM-23)
 
 - La confirmation est la réponse du `POST` : référence, créneau, place, parking et `limitePresentation`.
 - Côté serveur, la réservation est créée dans `ReservationService.reserver` et annulée dans
   `ReservationService.annuler` : ce sont les deux endroits où déclencher un envoi.
+- L'expiration se fait dans `ReservationService.expirer` : c'est le troisième endroit où prévenir le conducteur.
 - L'e-mail du conducteur se lit par `reservation.getUtilisateur().getEmail()` ; il n'est pas renvoyé par l'API.
 
 ## Limites connues
 
-- **Pas encore de libération automatique** (SCRUM-61) : une réservation expirée est bien signalée `EXPIREE` et ne
-  donne plus aucun droit, mais sa place reste « réservée » en base tant que le traitement planifié n'existe pas.
+- **Pas d'e-mail** (SCRUM-23) : un conducteur qui n'ouvre pas l'application n'est pas prévenu de l'expiration ;
+  le bandeau et la notification du navigateur ne s'affichent qu'à sa prochaine visite.
+- **Le rappel fermé** est mémorisé dans le navigateur : sur un autre appareil, il réapparaît (pendant 24 h).
 - **Durées du paiement** : l'écran de paiement propose 30 min, 1 h, 2 h ou 3 h. La durée du créneau y est
   présélectionnée ; si elle n'en fait pas partie, c'est la plus proche (3 h pour un créneau de 4 h ou plus), et le
   conducteur peut la changer avant de payer.
@@ -137,6 +171,11 @@ l'écran. Ces données sont chargées par `DonneesDeTestReservations.java`.
 
 Les écrans n'ont pas de tests automatisés (le projet n'a pas d'outil de test pour le frontend) : chaque situation
 du tableau ci-dessus a été vérifiée dans le navigateur, sur téléphone et sur ordinateur.
+
+`ExpirationReservationsTest` (SCRUM-61) : réservation non honorée expirée et place libérée (disponibilité
+comprise), rien avant la limite, limite exacte, réservations utilisées et annulées jamais touchées, plusieurs
+réservations en un passage, relance sans effet, place qui n'est plus réservée laissée telle quelle, place libérée
+payable et réservable, traitement planifié coupé pendant les tests.
 
 `ReservationControllerTest` : réservation réussie et confirmation, place réservée retirée de la disponibilité et
 refusée aux autres conducteurs, place déjà prise, créneau invalide, place inconnue, accès sans session, une seule

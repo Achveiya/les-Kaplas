@@ -3,12 +3,14 @@
 L'agent de contrôle saisit une plaque d'immatriculation et voit si le véhicule est en règle ou en
 infraction.
 
-> **Le contrôle ne fait que lire.** Il ne crée aucune verbalisation et ne modifie aucun
-> stationnement. La saisie du procès-verbal relève de l'US8 (verbaliser), qui n'est pas encore codée.
+> **Le contrôle ne fait que lire.** Il ne crée aucune verbalisation et ne modifie aucun stationnement. « Verbaliser »
+> ouvre l'écran de verbalisation (US13, voir [verbalisation-us13.md](verbalisation-us13.md)).
 
 ## Parcours
 
-1. L'agent se connecte : il arrive sur l'écran de contrôle, `/controle-verification`.
+1. L'agent se connecte : il arrive sur son tableau de bord (`/agent`, voir [accueil-agent-us11.md](accueil-agent-us11.md)).
+   Il saisit la plaque dans « Contrôler ou verbaliser » et appuie sur « Vérifier » ; l'écran `/controle-verification`
+   reste accessible par son adresse.
 2. Il saisit la plaque et appuie sur « Vérifier ».
 3. Le résultat s'affiche : `/controle-resultat?plaque=AB-123-CD`.
 4. « Nouveau contrôle » revient à la saisie.
@@ -90,7 +92,7 @@ session d'un agent.
 ## Limites connues
 
 - Seule la vérification par plaque est faite ; la vérification par badge ne l'est pas.
-- « Verbaliser » indique que la saisie du procès-verbal n'est pas encore disponible : rien n'est enregistré.
+- « Verbaliser » ouvre l'écran de verbalisation (US13) avec la plaque et le motif du contrôle.
 - Tous les stationnements payés depuis l'application sont au nom du véhicule de test `AB-123-CD`
   (les comptes n'ont pas encore leurs véhicules) : c'est donc lui qui apparaît en règle après un paiement.
 - Un compte agent ne se crée pas depuis l'application : l'inscription crée un compte conducteur.

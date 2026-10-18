@@ -75,6 +75,62 @@ export function reservationEnCours(reservations) {
   return (reservations ?? []).find((reservation) => reservation.statut === "CONFIRMEE");
 }
 
+/** Une réservation expirée reste signalée pendant ce délai après son expiration. */
+const RAPPEL_EXPIRATION_MS = 24 * 3_600_000;
+const CLE_EXPIRATIONS_VUES = "parkandsee.expirationsVues";
+const CLE_EXPIRATIONS_NOTIFIEES = "parkandsee.expirationsNotifiees";
+
+/**
+ * US5 - Les réservations expirées depuis moins de 24 h que le conducteur n'a pas encore écartées, de la plus
+ * récente à la plus ancienne. Le serveur les expire de lui-même (SCRUM-61) ; l'écran ne fait que les signaler.
+ */
+export function expirationsASignaler(reservations, maintenant = Date.now()) {
+  const vues = lireIds(CLE_EXPIRATIONS_VUES);
+  return (reservations ?? [])
+    .filter((r) => r.statut === "EXPIREE" && r.clotureeLe && !vues.has(r.id))
+    .filter((r) => maintenant - new Date(r.clotureeLe).getTime() < RAPPEL_EXPIRATION_MS)
+    .sort((a, b) => new Date(b.clotureeLe) - new Date(a.clotureeLe));
+}
+
+/** Le conducteur a fermé le rappel de ces réservations expirées : il ne s'affiche plus dans ce navigateur. */
+export function marquerExpirationsVues(reservations) {
+  ajouterIds(CLE_EXPIRATIONS_VUES, reservations.map((r) => r.id));
+}
+
+/**
+ * Notification du navigateur pour une réservation expirée, une seule fois par réservation, si le conducteur a déjà
+ * autorisé les notifications (demandées par l'alerte de fin de stationnement). Sans autorisation, rien n'est demandé.
+ */
+export function notifierExpiration(reservation, texte) {
+  try {
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    const notifiees = lireIds(CLE_EXPIRATIONS_NOTIFIEES);
+    if (notifiees.has(reservation.id)) return;
+    new Notification("Réservation expirée", { body: texte, tag: `reservation-${reservation.id}` });
+    ajouterIds(CLE_EXPIRATIONS_NOTIFIEES, [reservation.id]);
+  } catch {
+    // Notifications indisponibles (navigateur, mode privé...) : le bandeau suffit.
+  }
+}
+
+function lireIds(cle) {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(cle)) ?? []);
+  } catch {
+    return new Set();
+  }
+}
+
+function ajouterIds(cle, ids) {
+  try {
+    // Seules les 50 dernières sont gardées : la liste ne grossit pas sans fin.
+    const tous = [...new Set([...lireIds(cle), ...ids])].slice(-50);
+    localStorage.setItem(cle, JSON.stringify(tous));
+  } catch {
+    // Stockage indisponible : le rappel réapparaîtra simplement au prochain chargement.
+  }
+}
+
 /** L'heure limite de présentation pour une arrivée donnée (Date ou millisecondes) ; renvoie des millisecondes. */
 export function limitePresentation(debut) {
   return new Date(debut).getTime() + DELAI_PRESENTATION_MIN * 60_000;

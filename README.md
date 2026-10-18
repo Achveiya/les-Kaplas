@@ -26,7 +26,7 @@ Développé en équipe selon la méthode **Agile/Scrum** dans le cadre de la **C
 - [x] Confirmation de paiement et reçu
 - [x] Consultation du statut de paiement d'un véhicule par plaque d'immatriculation (agent)
 - [x] Identification du type de véhicule stationné (affiché à l'agent lors du contrôle)
-- [ ] Vue d'occupation en temps réel des parkings (agent)
+- [x] Vue d'occupation en temps réel des parkings (agent) : tableau de bord de l'agent (US11, livré au Sprint 2)
 
 Livré en plus au Sprint 1 :
 
@@ -34,6 +34,11 @@ Livré en plus au Sprint 1 :
 - Alerte avant l'expiration du stationnement et prolongation payante
 - Compte conducteur : inscription, connexion, « Mon compte », liste des paiements
 - Compte agent : écran de contrôle réservé aux agents
+
+### Sprint 2 (en cours)
+
+- [x] Verbalisation d'un véhicule par l'agent, enregistrée puis transmise à une API de verbalisation à distance simulée (US13)
+- [x] Historique des infractions d'une zone (agent) : liste filtrable et regroupement par zone (US14)
 
 *(Cette liste suit le backlog produit dans Jira.)*
 
@@ -46,7 +51,7 @@ Livré en plus au Sprint 1 :
 | Persistance | JPA / Hibernate ; PostgreSQL, ou H2 en mémoire avec le profil `local` (développement, démo, tests) |
 | API | REST, JSON |
 | Sécurité | Mots de passe hachés avec BCrypt ; sessions par jeton (`Authorization: Bearer`) ; contrôle réservé au rôle agent |
-| Tests | JUnit 5 et MockMvc (63 tests backend) |
+| Tests | JUnit 5 et MockMvc (90 tests backend) |
 | Gestion de version | Git, GitHub |
 | CI/CD | GitHub Actions (prévu, pas encore en place) |
 | Gestion de projet | Jira (Scrum/Agile) |
@@ -108,11 +113,15 @@ npm run dev
 
 ```bash
 cd backend
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # base en mémoire + données de test
-./mvnw test                                               # lancer les tests
+./mvnw spring-boot:run      # profil local par défaut : base en mémoire + données de test
+./mvnw test                 # lancer les tests
 ```
 
-Sous Windows, utiliser `mvnw.cmd` à la place de `./mvnw`.
+Sous Windows, utiliser `mvnw.cmd` à la place de `./mvnw` (dans PowerShell, `./mvnw` fonctionne aussi).
+
+`spring-boot:run` active le profil `local` par défaut (propriété `spring-boot.run.profiles` du `pom.xml`). Pour
+démarrer sur PostgreSQL : `./mvnw spring-boot:run "-Dspring-boot.run.profiles=default"` (les guillemets sont
+nécessaires dans PowerShell).
 
 Si la compilation échoue avec `release version 25 not supported` ou `No compiler is provided`, le Java utilisé
 est un JRE. Pointer vers un JDK, par exemple : `JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./mvnw spring-boot:run`.
@@ -125,7 +134,7 @@ frontend relaie les appels `/api` vers le backend (voir `frontend/vite.config.js
 - **Profil `local` (recommandé pour développer et pour la démo)** : base H2 en mémoire, sans installation. Elle est
   créée et remplie avec les données de test à chaque démarrage, et disparaît à l'arrêt du serveur. Console :
   `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:mem:parkandsee`, utilisateur `sa`, sans mot de passe).
-- **PostgreSQL** (sans le profil `local`) :
+- **PostgreSQL** (`./mvnw spring-boot:run "-Dspring-boot.run.profiles=default"`, ou le jar construit) :
   1. Créer une base locale (ex. `parkandsee_db`).
   2. Donner l'adresse et les identifiants par les variables d'environnement `DB_URL`, `DB_USER` et `DB_PASSWORD`
      (valeurs par défaut dans `backend/src/main/resources/application.properties`).
@@ -139,13 +148,15 @@ Avec le profil `local`, deux comptes existent dans les données de test (mot de 
 | Profil | E-mail | Arrive sur |
 |---|---|---|
 | Conducteur | `camille.martin@example.com` | La carte des parkings |
-| Agent de contrôle | `sami.durand@example.com` | L'écran de contrôle des plaques |
+| Agent de contrôle | `sami.durand@example.com` | Son tableau de bord (occupation, véhicules à contrôler) |
 
 « Continuer sans compte » permet aussi de parcourir l'application sans se connecter. Les plaques à essayer pour le
 contrôle sont dans [docs/controle-us10.md](docs/controle-us10.md).
 
 Pour montrer la réservation à l'avance (compte conducteur) : carte → « Choisir » → une place libre → « Réserver
-cette place » → créneau → confirmation, puis « Mon compte » → « Mes réservations ». Le détail du parcours est dans
+cette place » → créneau → confirmation, puis « Mon compte » → « Mes réservations ». Une réservation non honorée
+expire d'elle-même 15 minutes après le début du créneau : un traitement planifié du serveur libère la place (toutes
+les minutes, réglable par `parkandsee.reservation.expiration.delai-ms`). Le détail est dans
 [docs/reservation-us5.md](docs/reservation-us5.md).
 
 ## Structure du dépôt
@@ -170,7 +181,10 @@ les-Kaplas/
 │       │   ├── CarteRecherche.jsx, InfosParking.jsx, ChoisirPlace.jsx
 │       │   ├── Paiement.jsx, Confirmation.jsx
 │       │   ├── StationnementActif.jsx, Prolongation.jsx
-│       │   └── ControleVerification.jsx, ControleResultat.jsx
+│       │   ├── ControleVerification.jsx, ControleResultat.jsx
+│       │   ├── AccueilAgent.jsx (tableau de bord de l'agent)
+│       │   ├── Verbalisation.jsx, VerbalisationResultat.jsx
+│       │   └── HistoriqueInfractions.jsx
 │       ├── components/          # Éléments réutilisés par plusieurs écrans (plan des places, mise en page...)
 │       └── hooks/               # Fonctions React partagées (téléphone ou ordinateur)
 │
@@ -183,7 +197,7 @@ les-Kaplas/
 │       │   ├── DonneesDeTest.java           # Données d'exemple chargées avec le profil local
 │       │   ├── ConfigurationSecurite.java   # Hachage des mots de passe (BCrypt)
 │       │   ├── domain/          # Les entités, une par table : Parking, Zone, Place, Vehicule,
-│       │   │                    #   Utilisateur, Stationnement, Paiement, SessionUtilisateur
+│       │   │                    #   Utilisateur, Stationnement, Paiement, SessionUtilisateur, Infraction
 │       │   ├── repository/      # Lecture et écriture en base (Spring Data JPA)
 │       │   ├── service/         # Les règles métier : disponibilité, paiement, stationnement,
 │       │   │                    #   authentification, contrôle
@@ -200,7 +214,10 @@ les-Kaplas/
 │   ├── modele-donnees-us1.md    # Modèle de données et API de disponibilité
 │   ├── paiement-us2.md          # Paiement simulé et prolongation
 │   ├── authentification-us16.md # Comptes, connexion, sessions
-│   └── controle-us10.md         # Contrôle d'un véhicule par sa plaque
+│   ├── controle-us10.md         # Contrôle d'un véhicule par sa plaque
+│   ├── accueil-agent-us11.md    # Tableau de bord de l'agent (occupation, véhicules à contrôler)
+│   ├── verbalisation-us13.md    # Verbalisation et API de verbalisation à distance (simulée)
+│   └── infractions-us14.md      # Historique des infractions par zone
 │
 └── demo/
     └── plan-parking/            # Prototype Python du plan de parking, à l'origine de l'écran « Choisir une place »
@@ -227,6 +244,9 @@ Tous les écrans suivent ce chemin : **page → api.js → contrôleur → servi
 | `/api/stationnements` | Suivi du stationnement en cours et alerte d'expiration | Commentaires de `StationnementController.java` |
 | `/api/auth` | Inscription, connexion, compte | [docs/authentification-us16.md](docs/authentification-us16.md) |
 | `/api/controle` | Contrôle d'une plaque par un agent | [docs/controle-us10.md](docs/controle-us10.md) |
+| `/api/agent/tableau-de-bord` | Accueil de l'agent : sa journée, véhicules à contrôler, occupation | [docs/accueil-agent-us11.md](docs/accueil-agent-us11.md) |
+| `/api/infractions` | Verbalisation et envoi à l'API distante simulée (agent) | [docs/verbalisation-us13.md](docs/verbalisation-us13.md) |
+| `/api/infractions`, `/api/infractions/par-zone` | Historique des infractions, filtré ou regroupé par zone (agent) | [docs/infractions-us14.md](docs/infractions-us14.md) |
 
 ##  Workflow Git
 

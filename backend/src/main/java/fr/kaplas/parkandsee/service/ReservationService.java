@@ -16,6 +16,7 @@ import fr.kaplas.parkandsee.repository.UtilisateurRepository;
 import fr.kaplas.parkandsee.repository.VehiculeRepository;
 import fr.kaplas.parkandsee.web.dto.ReservationDto;
 import fr.kaplas.parkandsee.web.dto.ReservationRequete;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,13 @@ import java.util.Optional;
  * en payant son stationnement sur la place, ce qui honore la réservation ; il peut aussi l'annuler avant.
  *
  * La réservation est gratuite : le stationnement se paie à l'arrivée, par le module de paiement (US2).
+ *
+ * Une réservation non honorée expire à la limite de présentation : le traitement planifié
+ * {@link ExpirationReservations} la passe à "expirée" et libère sa place (SCRUM-61).
+ *
+ * Verrouillage : toute opération qui change le statut d'une place réservée (réserver, annuler, expirer, payer)
+ * verrouille d'abord la place. Deux opérations sur la même place se suivent donc au lieu de se croiser : par
+ * exemple, le paiement d'un conducteur juste avant la limite et le traitement d'expiration juste après.
  */
 @Service
 @Transactional(readOnly = true)
@@ -134,6 +142,9 @@ public class ReservationService {
      */
     @Transactional
     public ReservationDto annuler(Long reservationId, Long utilisateurId) {
+        // La place est verrouillée avant de lire la réservation : son statut est celui d'après un éventuel
+        // paiement ou une expiration en cours.
+        reservationRepository.placeIdDe(reservationId, utilisateurId).ifPresent(placeRepository::verrouiller);
         LocalDateTime maintenant = LocalDateTime.now();
         Reservation reservation = charger(reservationId, utilisateurId);
         if (!reservation.estActive(maintenant)) {
@@ -146,6 +157,36 @@ public class ReservationService {
         reservation.annuler(maintenant.truncatedTo(ChronoUnit.SECONDS));
         liberer(reservation.getPlace());
         return versDto(reservation, maintenant);
+    }
+
+    /**
+     * US5 - Les réservations confirmées dont la limite de présentation est atteinte à {@code maintenant} (au plus
+     * {@code nombreMax}, les plus anciennes d'abord).
+     */
+    public List<Long> reservationsEchues(LocalDateTime maintenant, int nombreMax) {
+        return reservationRepository.echues(StatutReservation.CONFIRMEE, maintenant, PageRequest.of(0, nombreMax));
+    }
+
+    /**
+     * US5 - Expire une réservation non honorée et libère sa place. Idempotent : sans effet si la réservation n'existe
+     * plus, n'est plus confirmée (honorée, annulée ou déjà expirée) ou si sa limite n'est pas atteinte à
+     * {@code maintenant}. La place n'est remise à "libre" que si elle est encore "réservée".
+     *
+     * @return vrai si la réservation vient d'expirer
+     */
+    @Transactional
+    public boolean expirer(Long reservationId, LocalDateTime maintenant) {
+        Optional<Long> placeId = reservationRepository.placeIdDe(reservationId);
+        if (placeId.isEmpty()) return false;
+        placeRepository.verrouiller(placeId.get());
+        Reservation reservation = reservationRepository.findById(reservationId).orElse(null);
+        if (reservation == null || reservation.getStatut() != StatutReservation.CONFIRMEE || reservation.estActive(maintenant)) {
+            return false;
+        }
+        // L'heure d'expiration est la limite de présentation, quel que soit le moment où passe le traitement.
+        reservation.expirer(reservation.getLimitePresentation());
+        liberer(reservation.getPlace());
+        return true;
     }
 
     /**
@@ -235,6 +276,7 @@ public class ReservationService {
                 parking.getId(), parking.getNom(), parking.getAdresse(), parking.getTarifHoraire(),
                 PaiementService.calculerMontant(parking.getTarifHoraire(), (int) minutes),
                 reservation.getVehicule().getImmatriculation(),
-                reservation.getStationnement() == null ? null : reservation.getStationnement().getId());
+                reservation.getStationnement() == null ? null : reservation.getStationnement().getId(),
+                reservation.getClotureeLe());
     }
 }
