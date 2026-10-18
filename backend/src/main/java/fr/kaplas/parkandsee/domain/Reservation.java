@@ -112,6 +112,7 @@ public class Reservation {
 
     /** Vrai tant que la place est tenue pour le conducteur : confirmée, et la limite de présentation n'est pas passée. */
     public boolean estActive(LocalDateTime maintenant) {
+        // La limite de présentation est exclue : à l'heure limite exacte, la réservation est expirée.
         return statut == StatutReservation.CONFIRMEE && maintenant.isBefore(limitePresentation);
     }
 

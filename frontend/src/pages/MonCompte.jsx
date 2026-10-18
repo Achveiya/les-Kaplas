@@ -12,7 +12,7 @@
  * Chaque rubrique s'ouvre dans la même page (/mon-compte?vue=reservations, paiements, profil ou mot-de-passe) :
  * - "Mes réservations" (US5) : les réservations du conducteur (GET /api/reservations), en cours, utilisées,
  *   annulées ou expirées ; chacune ouvre son détail (ReservationDetail.jsx). La réservation en cours est aussi
- *   rappelée sur l'accueil ;
+ *   rappelée sur l'accueil, et une réservation expirée sans présentation y est signalée par un bandeau (SCRUM-61) ;
  * - "Mes paiements" : les paiements faits en étant connecté (GET /api/auth/moi/paiements), avec un lien vers
  *   chaque reçu ;
  * - "Mon profil" : prénom, nom, e-mail (PATCH /api/auth/moi) ;
@@ -24,7 +24,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, initiales } from "../components/Compte";
-import { STYLES_RESERVATION, StatutReservation, formatDateHeure, formatJourHeure } from "../components/Reservation";
+import { AvisExpiration, STYLES_RESERVATION, StatutReservation, formatDateHeure, formatJourHeure } from "../components/Reservation";
 import { EcranStationnement, EnTeteEcran, formatEuros } from "../components/Stationnement";
 import { peutControler } from "../controle";
 import { fetchMesReservations, reservationEnCours } from "../reservations";
@@ -92,6 +92,7 @@ export default function MonCompte() {
   if (vue === "reservations" && conducteur) {
     return (
       <Rubrique titre="Mes réservations">
+        <AvisExpiration reservations={reservations} />
         <MesReservations reservations={reservations} erreur={erreurReservations} />
       </Rubrique>
     );
@@ -120,7 +121,7 @@ export default function MonCompte() {
 
   return (
     <EcranStationnement>
-      <style>{STYLES_COMPTE + STYLES_ACCUEIL}</style>
+      <style>{STYLES_COMPTE + STYLES_ACCUEIL + STYLES_RESERVATION}</style>
 
       <header className="acc-entete">
         <Link to="/" aria-label="Retour à la carte" className="sta-retour">
@@ -138,6 +139,7 @@ export default function MonCompte() {
         <p>Où vous garez-vous aujourd'hui ?</p>
       </div>
 
+      {conducteur && <AvisExpiration reservations={reservations} />}
       <StationnementEnCours paiements={paiements} />
       {conducteur && <ReservationEnCours reservations={reservations} />}
 
