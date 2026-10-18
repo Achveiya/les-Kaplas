@@ -46,4 +46,12 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
             group by p.zone.id
             """)
     List<CompteurPlaces> compterParZone(@Param("parkingId") Long parkingId, @Param("libre") StatutPlace libre);
+
+    /** Tableau de bord de l'agent : nombre de places de chaque zone par statut (libre, occupée, réservée...). */
+    @Query("""
+            select p.zone.id as zoneId, p.statut as statut, count(p) as total
+            from Place p
+            group by p.zone.id, p.statut
+            """)
+    List<CompteurStatutPlaces> compterParZoneEtStatut();
 }

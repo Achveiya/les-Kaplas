@@ -25,4 +25,7 @@
 | [paiement-us2.md](paiement-us2.md) | Paiement simulé et prolongation payante (US2, US17) |
 | [authentification-us16.md](authentification-us16.md) | Comptes, connexion et sessions (US16) |
 | [controle-us10.md](controle-us10.md) | Contrôle d'un véhicule par sa plaque (US10) |
+| [accueil-agent-us11.md](accueil-agent-us11.md) | Tableau de bord de l'agent : sa journée, véhicules à contrôler, occupation en temps réel (US11) |
+| [verbalisation-us13.md](verbalisation-us13.md) | Verbalisation d'un véhicule et envoi à l'API de verbalisation à distance simulée (US13) |
+| [infractions-us14.md](infractions-us14.md) | Historique des infractions par zone : table, API, écran de l'agent (US14) |
 | [reservation-us5.md](reservation-us5.md) | Réservation d'une place à l'avance (US5) |

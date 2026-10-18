@@ -25,6 +25,10 @@ Maquette complète (11 écrans, parcours cliquable) : le lien n'est pas conserv�
 | `Prolongation.jsx` | US4 / US17 | Mélissa Tefit (repris de Guillaume Derville) | ✅ codé (durée à ajouter, puis paiement du complément et reçu) |
 | `ControleVerification.jsx` | US10 | Mélissa Tefit (repris d'Achveiya Appudurai) | ✅ codé (saisie de la plaque, réservé aux agents) |
 | `ControleResultat.jsx` | US10 | Mélissa Tefit (repris d'Achveiya Appudurai) | ✅ codé (en règle / en infraction / véhicule inconnu) |
+| `HistoriqueInfractions.jsx` | US14 | Daniel Murugarajah | ✅ codé (infractions regroupées et filtrées par zone, réservé aux agents) |
+| `AccueilAgent.jsx` | US11 | Daniel Murugarajah | ✅ codé (tableau de bord de l'agent : contrôle rapide, sa journée, véhicules à contrôler, occupation, rafraîchi toutes les 30 s) |
+| `Verbalisation.jsx` | US13 | Daniel Murugarajah | ✅ codé (motif selon le contrôle, lieu, récapitulatif puis validation) |
+| `VerbalisationResultat.jsx` | US13 | Daniel Murugarajah | ✅ codé (transmission au service distant : avis, attente, refus, nouvel essai) |
 | `ChoisirPlace.jsx` | US1 / US3 / US6 | Mélissa Tefit (plan et sélection) / Daniel Murugarajah (US6), concept d'Achveiya Appudurai | ✅ plan codé, dimensions de la place et adaptation au véhicule (itinéraire vers la place : à faire) |
 
 **Règle simple pour éviter les conflits Git :** chacun travaille sur sa propre branche (`feat/usX-nom-de-la-tache`, comme prévu dans le README du dépôt) et ne modifie que son propre fichier tant que ce n'est pas mergé. Si deux fichiers doivent se parler (ex. `Paiement.jsx` a besoin de `stationnementId`), on en discute au Daily plutôt que de modifier le fichier d'un(e) autre directement.

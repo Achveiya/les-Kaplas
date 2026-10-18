@@ -106,14 +106,16 @@ public class AuthService {
 
     /**
      * Pour les routes réservées à certains rôles (le contrôle par un agent) : 401 sans jeton valide,
-     * 403 si le compte connecté n'a aucun des rôles attendus.
+     * 403 si le compte connecté n'a aucun des rôles attendus. Renvoie l'identifiant du compte (l'agent qui
+     * verbalise, US13).
      */
     @Transactional(readOnly = true)
-    public void exigerRole(String enTeteAuthorization, Role... roles) {
-        Role role = sessionValide(enTeteAuthorization).getUtilisateur().getRole();
-        if (!Set.of(roles).contains(role)) {
+    public Long exigerRole(String enTeteAuthorization, Role... roles) {
+        Utilisateur utilisateur = sessionValide(enTeteAuthorization).getUtilisateur();
+        if (!Set.of(roles).contains(utilisateur.getRole())) {
             throw new AuthException(HttpStatus.FORBIDDEN, "ACCES_REFUSE", "Cet écran est réservé aux agents de contrôle.");
         }
+        return utilisateur.getId();
     }
 
     /**
