@@ -72,7 +72,7 @@ export default function ChoisirPlace() {
   const session = useSession();
   const conducteurConnecte = session != null && !peutControler(session.utilisateur);
 
-  const [notification, setNotification] = useState(null);
+  //const [notification, setNotification] = useState(null);
 
   useEffect(() => {
     if (!conducteurConnecte) {
@@ -93,13 +93,13 @@ export default function ChoisirPlace() {
   const [loading, setLoading] = useState(true);
   const [erreur, setErreur] = useState(null);
 
-  // ADD: Fonction pour afficher le toast
-  const afficherNotification = (message, type = "success") => {
-    setNotification({ message, type });
-    setTimeout(() => {
-      setNotification(null);
-    }, 5000); // Disparaît au bout de 5 secondes
-  };
+  // // Fonction pour afficher le toast
+  // const afficherNotification = (message, type = "success") => {
+  //   setNotification({ message, type });
+  //   setTimeout(() => {
+  //     setNotification(null);
+  //   }, 5000); // Disparaît au bout de 5 secondes
+  // };
 
   // Liste des parkings, pour passer de l'un à l'autre depuis le plan.
   useEffect(() => {
@@ -217,12 +217,12 @@ export default function ChoisirPlace() {
           <span aria-current="page">Choisir une place</span>
         </nav>
 
-        {notification && (
+        {/* {notification && (
           <div className={`choix-toast choix-toast--${notification.type}`} role="alert">
             <span>{notification.message}</span>
             <button type="button" onClick={() => setNotification(null)}>✕</button>
           </div>
-        )}
+        )} */}
 
         <header className="choix-entete">
           <h1>Choisir une place</h1>
@@ -773,34 +773,34 @@ const STYLES_CHOIX = `
     .choix-fiche { animation: none; }
   }
 
-  /* ADD: Style de la notification / Toast */
-  .choix-toast {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
-    margin-bottom: 16px;
-    border-radius: 10px;
-    font-size: 14px;
-    font-weight: 600;
-    animation: choix-apparition 0.2s ease-out;
-  }
-  .choix-toast--success {
-    background: ${theme.planLibreFond};
-    color: ${theme.planLibreTexte};
-    border: 1px solid ${theme.planLibreBord};
-  }
-  .choix-toast--error {
-    background: ${theme.warningBg};
-    color: ${theme.warningText};
-    border: 1px solid ${theme.warningBorder};
-  }
-  .choix-toast button {
-    background: none;
-    border: none;
-    color: inherit;
-    font-size: 16px;
-    cursor: pointer;
-    padding: 0 4px;
-  }
+  // /* ADD: Style de la notification / Toast */
+  // .choix-toast {
+  //   display: flex;
+  //   align-items: center;
+  //   justify-content: space-between;
+  //   padding: 12px 16px;
+  //   margin-bottom: 16px;
+  //   border-radius: 10px;
+  //   font-size: 14px;
+  //   font-weight: 600;
+  //   animation: choix-apparition 0.2s ease-out;
+  // }
+  // .choix-toast--success {
+  //   background: ${theme.planLibreFond};
+  //   color: ${theme.planLibreTexte};
+  //   border: 1px solid ${theme.planLibreBord};
+  // }
+  // .choix-toast--error {
+  //   background: ${theme.warningBg};
+  //   color: ${theme.warningText};
+  //   border: 1px solid ${theme.warningBorder};
+  // }
+  // .choix-toast button {
+  //   background: none;
+  //   border: none;
+  //   color: inherit;
+  //   font-size: 16px;
+  //   cursor: pointer;
+  //   padding: 0 4px;
+  // }
 `;

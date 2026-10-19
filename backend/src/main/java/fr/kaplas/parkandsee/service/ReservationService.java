@@ -28,6 +28,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 /**
  * US5 - Réservation d'une place à l'avance (SCRUM-59).
  *
@@ -59,6 +61,8 @@ public class ReservationService {
     static final int TOLERANCE_MINUTES = 5;
 
     private static final String ALPHABET_REFERENCE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    private static final Logger log = LoggerFactory.getLogger(ReservationService.class);
 
     private final ReservationRepository reservationRepository;
     private final PlaceRepository placeRepository;
@@ -118,8 +122,12 @@ public class ReservationService {
                 maintenant.truncatedTo(ChronoUnit.SECONDS)));
         place.setStatut(StatutPlace.RESERVEE);
 
-        notificationService.envoyerConfirmationReservation(reservation);
-
+        //notificationService.envoyerConfirmationReservation(reservation);
+        try {
+            notificationService.envoyerConfirmationReservation(reservation);
+        } catch (Exception e) {
+            System.err.println("Échec de la notification : " + e.getMessage());
+        }
         return versDto(reservation, maintenant);
     }
 

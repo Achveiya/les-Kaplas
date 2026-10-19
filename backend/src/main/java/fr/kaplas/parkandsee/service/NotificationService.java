@@ -27,50 +27,50 @@ public class NotificationService {
      */
     @Async
     public void envoyerConfirmationReservation(Reservation reservation) {
-        Utilisateur dest = reservation.getUtilisateur();
-        String mailDestinataire = dest.getEmail();
-        String sujet = "Confirmation de votre réservation " + reservation.getReference() + " - Park & See";
+        try {
+            Utilisateur dest = reservation.getUtilisateur();
+            String mailDestinataire = dest.getEmail();
+            String sujet = "Confirmation de votre réservation " + reservation.getReference() + " - Park & See";
 
-        String messageTxt = String.format(
-            "Bonjour %s %s,\n\n" +
-            "Votre réservation de stationnement a bien été confirmée !\n\n" +
-            "Détails de la réservation :\n" +
-            "- Référence : %s\n" +
-            "- Parking : %s (%s)\n" +
-            "- Place : Place n°%s (Zone %s, Niveau %s)\n" +
-            "- Arrivée prévue : %s\n" +
-            "- Présentation requise avant : %s\n" +
-            "- Véhicule : %s\n\n" +
-            "Pour rappel, la réservation est gratuite. Le stationnement sera réglé à votre arrivée.\n\n" +
-            "L'équipe Park & See",
-            dest.getPrenom(), dest.getNom(),
-            reservation.getReference(),
-            reservation.getPlace().getZone().getParking().getNom(),
-            reservation.getPlace().getZone().getParking().getAdresse(),
-            reservation.getPlace().getNumero(),
-            reservation.getPlace().getZone().getCode(),
-            reservation.getPlace().getZone().getNiveau(),
-            reservation.getDebut().format(FORMAT_DATE),
-            reservation.getLimitePresentation().format(FORMAT_DATE),
-            reservation.getVehicule().getImmatriculation()
-        );
+            String messageTxt = String.format(
+                "Bonjour %s %s,\n\n" +
+                "Votre réservation de stationnement a bien été confirmée !\n\n" +
+                "Détails de la réservation :\n" +
+                "- Référence : %s\n" +
+                "- Parking : %s (%s)\n" +
+                "- Place : Place n°%s (Zone %s, Niveau %s)\n" +
+                "- Arrivée prévue : %s\n" +
+                "- Présentation requise avant : %s\n" +
+                "- Véhicule : %s\n\n" +
+                "Pour rappel, la réservation est gratuite. Le stationnement sera réglé à votre arrivée.\n\n" +
+                "L'équipe Park & See",
+                dest.getPrenom(), dest.getNom(),
+                reservation.getReference(),
+                reservation.getPlace().getZone().getParking().getNom(),
+                reservation.getPlace().getZone().getParking().getAdresse(),
+                reservation.getPlace().getNumero(),
+                reservation.getPlace().getZone().getCode(),
+                reservation.getPlace().getZone().getNiveau(),
+                reservation.getDebut().format(FORMAT_DATE),
+                reservation.getLimitePresentation().format(FORMAT_DATE),
+                reservation.getVehicule().getImmatriculation()
+            );
 
-        // 1. Notification dans les logs (toujours actif pour les tests/démos)
-        log.info("[NOTIFICATION RESERVATION] Envoi mail à <{}> | Ref: {}\n{}", 
-                mailDestinataire, reservation.getReference(), messageTxt);
+            // 1. Notification dans les logs (toujours actif pour les tests/démos)
+            log.info("[NOTIFICATION RESERVATION] Envoi mail à <{}> | Ref: {}\n{}", 
+                    mailDestinataire, reservation.getReference(), messageTxt);
 
-        // 2. Envoi réel par e-mail si JavaMailSender est configuré
-        if (mailSender != null) {
-            try {
+            // 2. Envoi réel par e-mail si JavaMailSender est configuré
+            if (mailSender != null) {
                 SimpleMailMessage mail = new SimpleMailMessage();
                 mail.setTo(mailDestinataire);
                 mail.setSubject(sujet);
                 mail.setText(messageTxt);
                 mailSender.send(mail);
                 log.info("[NOTIFICATION RESERVATION] E-mail envoyé avec succès à {}", mailDestinataire);
-            } catch (Exception e) {
-                log.error("[NOTIFICATION RESERVATION] Échec de l'envoi d'e-mail à {} : {}", mailDestinataire, e.getMessage());
             }
+        } catch (Exception e) {
+            log.error("[NOTIFICATION RESERVATION] Échec de la notification : {}", e.getMessage());
         }
     }
 }

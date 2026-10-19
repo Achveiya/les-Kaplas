@@ -5,6 +5,15 @@
  *
  * Confirmation et suivi d'une réservation : /reservation-detail?id=4 (GET /api/reservations/{id}).
  * Ouvert après la confirmation (Reservation.jsx) et depuis « Mes réservations » (MonCompte.jsx).
+ *
+ * - Réservation en cours : la référence RES-…, le créneau, le temps qu'il reste pour se présenter,
+ *   « Je suis arrivé : payer ma place » (écran de paiement existant, Paiement.jsx) et « Annuler ma réservation »,
+ *   avec une demande de confirmation (DELETE /api/reservations/{id}).
+ * - Réservation utilisée, annulée ou expirée : son état, et de quoi repartir (suivi du stationnement ou carte).
+ * Le temps restant est recalculé à l'écran ; quand la limite de présentation est atteinte, la réservation est
+ * relue : le serveur la donne alors comme expirée.
+ *
+ * Un conducteur ne voit que ses propres réservations ; sans session, l'écran renvoie à la connexion.
  */
 import React, { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
@@ -134,7 +143,8 @@ export default function ReservationDetail() {
       )}
       {/* BANDEAU VERT DE NOTIFICATION */}
       {reservation?.statut === "CONFIRMEE" && (
-        <div
+        <button
+          type="button"
           onClick={() => setVoirDetailNotif(true)}
           style={{
             display: "flex",
@@ -147,6 +157,8 @@ export default function ReservationDetail() {
             borderRadius: "12px",
             marginBottom: "16px",
             cursor: "pointer",
+            textAlign: "left",
+            font: "inherit",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
@@ -161,18 +173,16 @@ export default function ReservationDetail() {
                 alignItems: "center",
                 justifyContent: "center",
                 fontWeight: "bold",
+                flexShrink: 0,
               }}
             >
               ✓
             </span>
-            <div>
-              <strong>Votre réservation est confirmée !</strong>
-              <p style={{ margin: "2px 0 0", fontSize: "13px", color: "#15803d" }}>
-                Un e-mail de confirmation vous a été envoyé. <u>Cliquez pour voir les détails</u>.
-              </p>
-            </div>
+            <p style={{ margin: "2px 0 0", fontSize: "13px", color: "#15803d" }}>
+              Un e-mail de confirmation vous a été envoyé. <u>Cliquez pour voir les détails</u>.
+            </p>
           </div>
-        </div>
+        </button>
       )}
       {/* MODAL DÉTAILS DE LA CONFIRMATION */}
       {voirDetailNotif && reservation && (
