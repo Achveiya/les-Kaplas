@@ -26,6 +26,7 @@ Maquette complète (11 écrans, parcours cliquable) : le lien n'est pas conserv�
 | `ControleVerification.jsx` | US10 | Mélissa Tefit (repris d'Achveiya Appudurai) | ✅ codé (saisie de la plaque, réservé aux agents) |
 | `ControleResultat.jsx` | US10 | Mélissa Tefit (repris d'Achveiya Appudurai) | ✅ codé (en règle / en infraction / véhicule inconnu) |
 | `HistoriqueInfractions.jsx` | US14 | Daniel Murugarajah | ✅ codé (infractions regroupées et filtrées par zone, réservé aux agents) |
+| `AllocationPlaces.jsx` | SCRUM-26 (Jira) | Guillaume Derville | ✅ codé (allocation de places aux employés, réservé aux gestionnaires) |
 | `AccueilAgent.jsx` | US11 | Daniel Murugarajah | ✅ codé (tableau de bord de l'agent : contrôle rapide, sa journée, véhicules à contrôler, occupation, rafraîchi toutes les 30 s) |
 | `Verbalisation.jsx` | US13 | Daniel Murugarajah | ✅ codé (motif selon le contrôle, lieu, récapitulatif puis validation) |
 | `VerbalisationResultat.jsx` | US13 | Daniel Murugarajah | ✅ codé (transmission au service distant : avis, attente, refus, nouvel essai) |
