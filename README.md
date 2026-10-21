@@ -97,7 +97,7 @@ Ce projet est piloté en **Scrum** sur 3 sprints, avec démo + rétrospective à
 ### Prérequis
 
 - Node.js (pour le frontend React)
-- Un **JDK** 17+ pour le backend Spring Boot : un JRE seul ne suffit pas. Vérifier avec `javac -version` ; sous Fedora : `sudo dnf install java-21-openjdk-devel`
+- Un **JDK** 17 pour le backend Spring Boot : un JRE seul ne suffit pas. Vérifier avec `javac -version` ; sous Fedora : `sudo dnf install java-17-openjdk-devel`
 - Maven n'est **pas** à installer : le dépôt fournit le Maven Wrapper (`./mvnw`), qui télécharge la bonne version au premier lancement
 - PostgreSQL (facultatif en dev : le profil `local` utilise une base en mémoire)
 
@@ -124,7 +124,7 @@ démarrer sur PostgreSQL : `./mvnw spring-boot:run "-Dspring-boot.run.profiles=d
 nécessaires dans PowerShell).
 
 Si la compilation échoue avec `release version 17 not supported` ou `No compiler is provided`, le Java utilisé
-est un JRE. Pointer vers un JDK, par exemple : `JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./mvnw spring-boot:run`.
+est un JRE. Pointer vers un JDK, par exemple : `JAVA_HOME=/usr/lib/jvm/java-17-openjdk ./mvnw spring-boot:run`.
 
 Le backend répond sur `http://localhost:8080` et le frontend sur `http://localhost:3000`. En développement, le
 frontend relaie les appels `/api` vers le backend (voir `frontend/vite.config.js`) : il n'y a rien à configurer.

@@ -19,6 +19,7 @@ import fr.kaplas.parkandsee.repository.StationnementRepository;
 import fr.kaplas.parkandsee.repository.UtilisateurRepository;
 import fr.kaplas.parkandsee.repository.VehiculeRepository;
 import fr.kaplas.parkandsee.repository.ZoneRepository;
+import fr.kaplas.parkandsee.service.NotificationService;
 import fr.kaplas.parkandsee.service.PaiementService;
 import fr.kaplas.parkandsee.service.ReservationService;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -44,6 +46,9 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -79,6 +84,10 @@ class ReservationControllerTest {
 
     @Autowired
     private StationnementRepository stationnementRepository;
+
+    /** SCRUM-23 - Remplacé dans ces tests : on vérifie l'appel, sans rien envoyer. */
+    @MockBean
+    private NotificationService notificationService;
 
     private Parking parking;
     private Zone zone;
@@ -317,6 +326,25 @@ class ReservationControllerTest {
         payer(jetonInes, placeLibre.getId()).andExpect(status().isConflict());
         // ... et n'empêche pas le conducteur de réserver à nouveau.
         reserver(jetonInes, autrePlaceLibre.getId(), dans(30), 60).andExpect(status().isCreated());
+    }
+
+    @Test
+    void notificationDeclencheeALaReservationEtEchecNEmpechePasLaReservation() throws Exception {
+        // Given : le service de notification lève une exception lors de l'envoi
+        doThrow(new RuntimeException("Serveur e-mail indisponible"))
+                .when(notificationService)
+                .envoyerConfirmationReservation(any());
+
+        LocalDateTime debut = dans(60);
+
+        // When & Then : la réservation réussit quand même (201 CREATED)
+        reserver(jetonInes, placeLibre.getId(), debut, 90)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.statut").value("CONFIRMEE"))
+                .andExpect(jsonPath("$.reference").exists());
+
+        // Vérification : l'envoi de la notification a bien été tenté
+        verify(notificationService).envoyerConfirmationReservation(any());
     }
 
     /** Une réservation confirmée dont la limite de présentation est dépassée, sur une place restée "réservée". */
