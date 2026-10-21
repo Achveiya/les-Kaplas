@@ -48,8 +48,10 @@ import java.util.Set;
  * Notification : l'employé est prévenu à l'allocation et à la révocation ({@link NotificationAllocation}). Un échec
  * d'envoi n'empêche jamais l'opération : il est journalisé, et {@code notifieeLe} reste vide.
  *
- * Limite : l'allocation n'agit pas sur le statut de la place. Elle n'est pas encore prise en compte par la
- * disponibilité (US1), la réservation (US5) ni le paiement (US2) : voir docs/allocation-places.md.
+ * Disponibilité (SCRUM-65) : pendant une allocation en cours, la place n'est pas disponible pour les autres usagers.
+ * L'API de disponibilité ne la compte pas parmi les places libres et la présente comme « réservée », et la
+ * réservation (US5) comme le paiement (US2) la refusent dès que leur période chevauche l'allocation. Le statut
+ * enregistré de la place n'est pas modifié : c'est l'allocation, avec ses dates, qui fait foi.
  */
 @Service
 @Transactional(readOnly = true)
@@ -112,6 +114,13 @@ public class AllocationService {
         if (place.getStatut() == StatutPlace.HORS_SERVICE) {
             throw new AllocationException(HttpStatus.CONFLICT, "PLACE_HORS_SERVICE",
                     "Cette place est hors service : elle ne peut pas être allouée.");
+        }
+        // SCRUM-65 - Une allocation qui commence dès maintenant ne peut pas prendre une place où un conducteur est garé
+        // ou qu'il a réservée : la place doit être libre.
+        if (!debut.isAfter(maintenant) && place.getStatut() != StatutPlace.LIBRE) {
+            throw new AllocationException(HttpStatus.CONFLICT, "PLACE_OCCUPEE",
+                    "Cette place est occupée ou réservée par un conducteur en ce moment : choisissez une autre place, "
+                            + "ou une date de début plus tard.");
         }
         if (allocationRepository.compterChevauchements(place.getId(), debut, fin) > 0) {
             throw new AllocationException(HttpStatus.CONFLICT, "PLACE_DEJA_ALLOUEE",

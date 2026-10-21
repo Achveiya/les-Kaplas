@@ -6,6 +6,7 @@ import fr.kaplas.parkandsee.domain.StatutPlace;
 import fr.kaplas.parkandsee.domain.TypePlace;
 import fr.kaplas.parkandsee.domain.Vehicule;
 import fr.kaplas.parkandsee.domain.Zone;
+import fr.kaplas.parkandsee.repository.AllocationPlaceRepository;
 import fr.kaplas.parkandsee.repository.CompteurPlaces;
 import fr.kaplas.parkandsee.repository.ParkingRepository;
 import fr.kaplas.parkandsee.repository.PlaceRepository;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -30,7 +32,12 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** US1 - Localiser une place : disponibilités lues en temps réel depuis le statut des places. */
+/**
+ * US1 - Localiser une place : disponibilités lues en temps réel depuis le statut des places.
+ *
+ * SCRUM-65 : une place allouée à un employé (allocation en cours) n'est pas disponible pour les autres usagers. Elle
+ * n'est pas comptée parmi les places libres, et elle est présentée avec le statut « réservée ».
+ */
 @Service
 @Transactional(readOnly = true)
 public class DisponibiliteService {
@@ -41,13 +48,16 @@ public class DisponibiliteService {
     private final ZoneRepository zoneRepository;
     private final PlaceRepository placeRepository;
     private final VehiculeRepository vehiculeRepository;
+    private final AllocationPlaceRepository allocationRepository;
 
     public DisponibiliteService(ParkingRepository parkingRepository, ZoneRepository zoneRepository,
-                                PlaceRepository placeRepository, VehiculeRepository vehiculeRepository) {
+                                PlaceRepository placeRepository, VehiculeRepository vehiculeRepository,
+                                AllocationPlaceRepository allocationRepository) {
         this.parkingRepository = parkingRepository;
         this.zoneRepository = zoneRepository;
         this.placeRepository = placeRepository;
         this.vehiculeRepository = vehiculeRepository;
+        this.allocationRepository = allocationRepository;
     }
 
     /**
@@ -57,7 +67,8 @@ public class DisponibiliteService {
      */
     public List<DisponibiliteParkingDto> listerParkings(Double latitude, Double longitude, TypePlace type) {
         Set<TypePlace> types = type == null ? EnumSet.allOf(TypePlace.class) : EnumSet.of(type);
-        Map<Long, CompteurPlaces> compteurs = indexer(placeRepository.compterParParking(StatutPlace.LIBRE, types));
+        Map<Long, CompteurPlaces> compteurs = sansAllouees(placeRepository.compterParParking(StatutPlace.LIBRE, types),
+                allocationRepository.libresAlloueesParParking(LocalDateTime.now(), StatutPlace.LIBRE, types));
         boolean avecPosition = latitude != null && longitude != null;
 
         List<DisponibiliteParkingDto> parkings = parkingRepository.findAll().stream()
@@ -75,8 +86,9 @@ public class DisponibiliteService {
     public DisponibiliteParkingDto trouverParking(Long parkingId) {
         Parking parking = parkingRepository.findById(parkingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parking introuvable : " + parkingId));
-        Map<Long, CompteurPlaces> compteurs = indexer(
-                placeRepository.compterParParking(StatutPlace.LIBRE, EnumSet.allOf(TypePlace.class)));
+        Set<TypePlace> tous = EnumSet.allOf(TypePlace.class);
+        Map<Long, CompteurPlaces> compteurs = sansAllouees(placeRepository.compterParParking(StatutPlace.LIBRE, tous),
+                allocationRepository.libresAlloueesParParking(LocalDateTime.now(), StatutPlace.LIBRE, tous));
         return versDto(parking, compteurs.get(parkingId), null);
     }
 
@@ -85,7 +97,8 @@ public class DisponibiliteService {
         if (!parkingRepository.existsById(parkingId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Parking introuvable : " + parkingId);
         }
-        Map<Long, CompteurPlaces> compteurs = indexer(placeRepository.compterParZone(parkingId, StatutPlace.LIBRE));
+        Map<Long, CompteurPlaces> compteurs = sansAllouees(placeRepository.compterParZone(parkingId, StatutPlace.LIBRE),
+                allocationRepository.libresAlloueesParZone(LocalDateTime.now(), StatutPlace.LIBRE, parkingId));
 
         return zoneRepository.findByParkingIdOrderByNiveauAscCodeAsc(parkingId).stream()
                 .map(zone -> versDto(zone, compteurs.get(zone.getId())))
@@ -104,7 +117,32 @@ public class DisponibiliteService {
                 ? placeRepository.findByZoneIdOrderByNumeroAsc(zoneId)
                 : placeRepository.findByZoneIdAndStatutOrderByNumeroAsc(zoneId, statut);
         Vehicule vehicule = vehiculeDuConducteur().orElse(null);
-        return places.stream().map(place -> PlaceDto.depuis(place, vehicule)).toList();
+        Set<Long> allouees = allocationRepository.placesAlloueesA(LocalDateTime.now());
+        return places.stream()
+                // Une place allouée à un employé n'est pas libre pour les autres usagers.
+                .filter(place -> statut != StatutPlace.LIBRE || !allouees.contains(place.getId()))
+                .map(place -> PlaceDto.depuis(place, vehicule, statutPresente(place, allouees)))
+                .toList();
+    }
+
+    /** SCRUM-65 - Le statut montré aux usagers : « réservée » pour une place libre mais allouée à un employé. */
+    private static StatutPlace statutPresente(Place place, Set<Long> allouees) {
+        return place.getStatut() == StatutPlace.LIBRE && allouees.contains(place.getId())
+                ? StatutPlace.RESERVEE : place.getStatut();
+    }
+
+    /** Les compteurs, avec les places libres mais allouées à un employé retirées des places libres. */
+    private static Map<Long, CompteurPlaces> sansAllouees(List<CompteurPlaces> compteurs, List<CompteurPlaces> allouees) {
+        Map<Long, Long> alloueesParCle = allouees.stream()
+                .collect(Collectors.toMap(CompteurPlaces::getCle, CompteurPlaces::getLibres));
+        return compteurs.stream().collect(Collectors.toMap(CompteurPlaces::getCle, compteur -> {
+            long libres = compteur.getLibres() - alloueesParCle.getOrDefault(compteur.getCle(), 0L);
+            return new CompteurPlaces() {
+                public Long getCle() { return compteur.getCle(); }
+                public Long getTotal() { return compteur.getTotal(); }
+                public Long getLibres() { return Math.max(0, libres); }
+            };
+        }));
     }
 
     /** US3 - Le véhicule du conducteur et son gabarit ; 404 s'il n'est pas connu. */
@@ -127,7 +165,8 @@ public class DisponibiliteService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Place introuvable : " + placeId));
         Zone zone = place.getZone();
         Parking parking = zone.getParking();
-        return new PlaceDetailDto(place.getId(), place.getNumero(), place.getType(), place.getStatut(),
+        return new PlaceDetailDto(place.getId(), place.getNumero(), place.getType(),
+                statutPresente(place, allocationRepository.placesAlloueesA(LocalDateTime.now())),
                 zone.getCode(), zone.getNiveau(), parking.getId(), parking.getNom(), parking.getAdresse(),
                 parking.getTarifHoraire());
     }

@@ -7,13 +7,18 @@ import fr.kaplas.parkandsee.domain.Place;
 import fr.kaplas.parkandsee.domain.Role;
 import fr.kaplas.parkandsee.domain.StatutPlace;
 import fr.kaplas.parkandsee.domain.TypePlace;
+import fr.kaplas.parkandsee.domain.TypeVehicule;
+import fr.kaplas.parkandsee.domain.Vehicule;
 import fr.kaplas.parkandsee.domain.Utilisateur;
 import fr.kaplas.parkandsee.domain.Zone;
 import fr.kaplas.parkandsee.repository.AllocationPlaceRepository;
 import fr.kaplas.parkandsee.repository.ParkingRepository;
 import fr.kaplas.parkandsee.repository.PlaceRepository;
+import fr.kaplas.parkandsee.repository.ReservationRepository;
+import fr.kaplas.parkandsee.repository.VehiculeRepository;
 import fr.kaplas.parkandsee.repository.UtilisateurRepository;
 import fr.kaplas.parkandsee.repository.ZoneRepository;
+import fr.kaplas.parkandsee.service.PaiementService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,6 +79,12 @@ class AllocationControllerTest {
 
     @Autowired
     private AllocationPlaceRepository allocationRepository;
+
+    @Autowired
+    private VehiculeRepository vehiculeRepository;
+
+    @Autowired
+    private ReservationRepository reservationRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -443,7 +454,107 @@ class AllocationControllerTest {
         assertThat(ceux.get(0)).doesNotContainKey("motDePasseHash");
     }
 
+    // ---- Disponibilité pour les autres usagers (SCRUM-65) ----
+
+    @Test
+    void unePlaceAlloueeEnCoursNEstPlusDisponible() throws Exception {
+        mockMvc.perform(get("/api/parkings/{id}", gare.getId())).andExpect(jsonPath("$.nbPlacesLibres").value(2));
+        enregistrer(placeA01, agent, dans(-60), dans(24 * 60));
+
+        // Elle n'est plus comptée parmi les places libres, du parking comme de la zone...
+        mockMvc.perform(get("/api/parkings/{id}", gare.getId())).andExpect(jsonPath("$.nbPlacesLibres").value(1));
+        mockMvc.perform(get("/api/parkings")).andExpect(jsonPath("$[?(@.nom == 'Parking Allocation')].nbPlacesLibres").value(contains(1)));
+        mockMvc.perform(get("/api/parkings/{id}/zones", gare.getId())).andExpect(jsonPath("$[0].nbPlacesLibres").value(1));
+        // ... ni proposée comme libre : elle est présentée comme réservée.
+        mockMvc.perform(get("/api/zones/{id}/places", placeA01.getZone().getId()).param("statut", "LIBRE"))
+                .andExpect(jsonPath("$[*].numero").value(contains("A02")));
+        mockMvc.perform(get("/api/zones/{id}/places", placeA01.getZone().getId()))
+                .andExpect(jsonPath("$[?(@.numero == 'A01')].statut").value(contains("RESERVEE")));
+        mockMvc.perform(get("/api/places/{id}", placeA01.getId())).andExpect(jsonPath("$.statut").value("RESERVEE"));
+        // Le statut enregistré de la place ne change pas : c'est l'allocation, avec ses dates, qui fait foi.
+        assertThat(placeRepository.findById(placeA01.getId()).orElseThrow().getStatut()).isEqualTo(StatutPlace.LIBRE);
+    }
+
+    @Test
+    void unePlaceAlloueeEstRefuseeALaReservationEtAuPaiement() throws Exception {
+        vehiculeDeTest();
+        enregistrer(placeA01, agent, dans(-60), dans(24 * 60));
+        String jetonConducteur = connecter("camille.alloc@example.com");
+
+        reserver(jetonConducteur, placeA01.getId(), dans(30), 60)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PLACE_INDISPONIBLE"))
+                .andExpect(jsonPath("$.message").value(containsString("personnel du parking")));
+        payer(placeA01.getId(), 60).andExpect(status().isConflict());
+        // L'autre place, elle, reste réservable.
+        reserver(jetonConducteur, placeA02.getId(), dans(30), 60).andExpect(status().isCreated());
+    }
+
+    @Test
+    void uneAllocationAVenirNeBloqueQueLesPeriodesQuiLaChevauchent() throws Exception {
+        vehiculeDeTest();
+        enregistrer(placeA01, agent, dans(3 * 60), dans(10 * 60)); // commence dans 3 h
+        mockMvc.perform(get("/api/parkings/{id}", gare.getId())).andExpect(jsonPath("$.nbPlacesLibres").value(2));
+
+        // 1 h de stationnement maintenant : avant l'allocation, accepté.
+        payer(placeA01.getId(), 60).andExpect(status().isCreated());
+        // Une réservation dont le créneau déborde sur l'allocation est refusée.
+        String jetonConducteur = connecter("camille.alloc@example.com");
+        reserver(jetonConducteur, placeA02.getId(), dans(60), 60).andExpect(status().isCreated());
+        enregistrer(placeA02, collegue, dans(4 * 60), dans(10 * 60));
+        mockMvc.perform(avecJeton(delete("/api/reservations/{id}", premiereReservation()), jetonConducteur))
+                .andExpect(status().isOk());
+        reserver(jetonConducteur, placeA02.getId(), dans(3 * 60), 120)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PLACE_INDISPONIBLE"));
+    }
+
+    @Test
+    void laRevocationRendLaPlaceDisponible() throws Exception {
+        Long id = idDe(allouer(jetonGestionnaire, placeA01.getId(), agent.getId(), dans(0), dans(24 * 60)));
+        mockMvc.perform(get("/api/parkings/{id}", gare.getId())).andExpect(jsonPath("$.nbPlacesLibres").value(1));
+
+        mockMvc.perform(avecJeton(delete("/api/allocations/{id}", id), jetonGestionnaire)).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/parkings/{id}", gare.getId())).andExpect(jsonPath("$.nbPlacesLibres").value(2));
+        mockMvc.perform(get("/api/places/{id}", placeA01.getId())).andExpect(jsonPath("$.statut").value("LIBRE"));
+    }
+
+    @Test
+    void neCommencePasUneAllocationSurUnePlaceOccupeeEnCeMoment() throws Exception {
+        placeA01.setStatut(StatutPlace.OCCUPEE);
+        placeRepository.save(placeA01);
+
+        allouer(jetonGestionnaire, placeA01.getId(), agent.getId(), dans(0), dans(24 * 60))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PLACE_OCCUPEE"));
+        // Plus tard, quand le conducteur sera reparti, l'allocation est possible.
+        allouer(jetonGestionnaire, placeA01.getId(), agent.getId(), dans(24 * 60), dans(48 * 60))
+                .andExpect(status().isCreated());
+    }
+
     // ---- Outils ----
+
+    /** Le véhicule utilisé par la réservation et le paiement (le véhicule de test de l'application). */
+    private void vehiculeDeTest() {
+        vehiculeRepository.save(new Vehicule(PaiementService.IMMATRICULATION_TEST, TypeVehicule.VOITURE, null));
+    }
+
+    private ResultActions reserver(String jeton, Long placeId, LocalDateTime debut, int dureeMinutes) throws Exception {
+        return mockMvc.perform(avecJeton(post("/api/reservations"), jeton).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"placeId\": " + placeId + ", \"debut\": \"" + debut + "\", \"dureeMinutes\": " + dureeMinutes + "}"));
+    }
+
+    /** Un paiement sans compte, avec la carte de test acceptée. */
+    private ResultActions payer(Long placeId, int dureeMinutes) throws Exception {
+        return mockMvc.perform(post("/api/paiements").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"placeId\": " + placeId + ", \"dureeMinutes\": " + dureeMinutes
+                        + ", \"moyen\": \"CB\", \"numeroCarte\": \"4242 4242 4242 4242\"}"));
+    }
+
+    private Long premiereReservation() {
+        return reservationRepository.findAll().get(0).getId();
+    }
 
     /** Une heure à la minute près, {@code minutes} minutes après maintenant (avant si négatif). */
     private static LocalDateTime dans(int minutes) {

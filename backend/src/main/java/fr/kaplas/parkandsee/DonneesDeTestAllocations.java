@@ -63,7 +63,7 @@ public class DonneesDeTestAllocations {
             return;
         }
         Optional<Utilisateur> agent = utilisateurRepository.findByEmailIgnoreCase(EMAIL_AGENT);
-        Optional<Place> placeEnCours = place("A04");
+        Optional<Place> placeEnCours = place("A19");
         Optional<Place> placeAVenir = place("A07");
         Optional<Place> placeTerminee = place("B04");
         if (agent.isEmpty() || placeEnCours.isEmpty() || placeAVenir.isEmpty() || placeTerminee.isEmpty()) {
@@ -89,10 +89,14 @@ public class DonneesDeTestAllocations {
                 new Utilisateur(nom, prenom, email, passwordEncoder.encode(DonneesDeTest.MOT_DE_PASSE_DEMO), role)));
     }
 
-    /** L'allocation, créée trois jours avant son début au plus tôt, et dont l'employé a été prévenu. */
+    /**
+     * L'allocation, créée trois jours avant son début (ou hier pour une allocation à venir : sa date de création
+     * n'est jamais dans le futur), et dont l'employé a été prévenu.
+     */
     private void allocation(Place place, Utilisateur employe, Utilisateur gestionnaire, LocalDateTime debut,
                             LocalDateTime fin) {
-        LocalDateTime creeLe = debut.minusDays(3);
+        LocalDateTime hier = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES).minusDays(1);
+        LocalDateTime creeLe = debut.minusDays(3).isBefore(hier) ? debut.minusDays(3) : hier;
         AllocationPlace allocation = new AllocationPlace(place, employe, gestionnaire, debut, fin, creeLe);
         allocation.marquerNotifiee(creeLe);
         allocationRepository.save(allocation);

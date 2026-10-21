@@ -264,7 +264,7 @@ export default function AllocationPlaces() {
 
       <div className="alo-titre">
         <h1 className="ctl-titre">Allocation des places</h1>
-        <p className="ctl-texte">Réservez des places du parking aux employés, pour une période donnée.</p>
+        <p className="ctl-texte">Attribuez des places du parking aux employés, pour une période donnée.</p>
       </div>
 
       {erreurDeChargement && (

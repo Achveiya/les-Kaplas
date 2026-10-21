@@ -10,6 +10,7 @@ import fr.kaplas.parkandsee.domain.StatutReservation;
 import fr.kaplas.parkandsee.domain.Utilisateur;
 import fr.kaplas.parkandsee.domain.Vehicule;
 import fr.kaplas.parkandsee.domain.Zone;
+import fr.kaplas.parkandsee.repository.AllocationPlaceRepository;
 import fr.kaplas.parkandsee.repository.PlaceRepository;
 import fr.kaplas.parkandsee.repository.ReservationRepository;
 import fr.kaplas.parkandsee.repository.UtilisateurRepository;
@@ -64,14 +65,17 @@ public class ReservationService {
     private final PlaceRepository placeRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final VehiculeRepository vehiculeRepository;
+    private final AllocationPlaceRepository allocationRepository;
     private final SecureRandom aleatoire = new SecureRandom();
 
     public ReservationService(ReservationRepository reservationRepository, PlaceRepository placeRepository,
-                              UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository) {
+                              UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository,
+                              AllocationPlaceRepository allocationRepository) {
         this.reservationRepository = reservationRepository;
         this.placeRepository = placeRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.vehiculeRepository = vehiculeRepository;
+        this.allocationRepository = allocationRepository;
     }
 
     /**
@@ -106,6 +110,12 @@ public class ReservationService {
         if (place.getStatut() != StatutPlace.LIBRE) {
             throw new ReservationException(HttpStatus.CONFLICT, "PLACE_INDISPONIBLE",
                     "Cette place n'est plus disponible : choisissez-en une autre.");
+        }
+        // SCRUM-65 - Une place allouée à un employé sur le créneau (dès maintenant, puisqu'elle est bloquée dès la
+        // réservation) n'est pas disponible pour les autres usagers.
+        if (allocationRepository.compterChevauchements(place.getId(), maintenant, debut.plusMinutes(duree)) > 0) {
+            throw new ReservationException(HttpStatus.CONFLICT, "PLACE_INDISPONIBLE",
+                    "Cette place est attribuée au personnel du parking sur ce créneau : choisissez-en une autre.");
         }
         Vehicule vehicule = vehiculeRepository.findByImmatriculation(PaiementService.IMMATRICULATION_TEST)
                 .orElseThrow(() -> new ReservationException(HttpStatus.INTERNAL_SERVER_ERROR, "VEHICULE_ABSENT",
