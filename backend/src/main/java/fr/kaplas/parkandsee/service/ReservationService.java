@@ -16,6 +16,8 @@ import fr.kaplas.parkandsee.repository.UtilisateurRepository;
 import fr.kaplas.parkandsee.repository.VehiculeRepository;
 import fr.kaplas.parkandsee.web.dto.ReservationDto;
 import fr.kaplas.parkandsee.web.dto.ReservationRequete;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -60,18 +62,23 @@ public class ReservationService {
 
     private static final String ALPHABET_REFERENCE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
+    private static final Logger log = LoggerFactory.getLogger(ReservationService.class);
+
     private final ReservationRepository reservationRepository;
     private final PlaceRepository placeRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final VehiculeRepository vehiculeRepository;
+    private final NotificationService notificationService;
     private final SecureRandom aleatoire = new SecureRandom();
 
     public ReservationService(ReservationRepository reservationRepository, PlaceRepository placeRepository,
-                              UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository) {
+                              UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository,
+                              NotificationService notificationService) {
         this.reservationRepository = reservationRepository;
         this.placeRepository = placeRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.vehiculeRepository = vehiculeRepository;
+        this.notificationService = notificationService;
     }
 
     /**
@@ -115,6 +122,13 @@ public class ReservationService {
                 vehicule, debut, debut.plusMinutes(duree), debut.plusMinutes(DELAI_PRESENTATION_MINUTES),
                 maintenant.truncatedTo(ChronoUnit.SECONDS)));
         place.setStatut(StatutPlace.RESERVEE);
+
+        // SCRUM-23 - Confirmation envoyée au conducteur. Un échec d'envoi ne doit jamais empêcher la réservation.
+        try {
+            notificationService.envoyerConfirmationReservation(reservation);
+        } catch (RuntimeException e) {
+            log.warn("Confirmation de la réservation {} non envoyée : {}", reservation.getReference(), e.getMessage());
+        }
         return versDto(reservation, maintenant);
     }
 
