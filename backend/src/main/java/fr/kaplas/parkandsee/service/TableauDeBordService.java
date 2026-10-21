@@ -9,6 +9,8 @@ import fr.kaplas.parkandsee.domain.StatutPlace;
 import fr.kaplas.parkandsee.domain.StatutStationnement;
 import fr.kaplas.parkandsee.domain.StatutTransmission;
 import fr.kaplas.parkandsee.domain.Zone;
+import fr.kaplas.parkandsee.repository.AllocationPlaceRepository;
+import fr.kaplas.parkandsee.repository.CompteurPlaces;
 import fr.kaplas.parkandsee.repository.CompteurStatutPlaces;
 import fr.kaplas.parkandsee.repository.InfractionRepository;
 import fr.kaplas.parkandsee.repository.PlaceRepository;
@@ -54,14 +56,17 @@ public class TableauDeBordService {
     private final StationnementRepository stationnementRepository;
     private final PlaceRepository placeRepository;
     private final ZoneRepository zoneRepository;
+    private final AllocationPlaceRepository allocationRepository;
 
     public TableauDeBordService(InfractionRepository infractionRepository,
                                 StationnementRepository stationnementRepository, PlaceRepository placeRepository,
-                                ZoneRepository zoneRepository) {
+                                ZoneRepository zoneRepository,
+                                AllocationPlaceRepository allocationRepository) {
         this.infractionRepository = infractionRepository;
         this.stationnementRepository = stationnementRepository;
         this.placeRepository = placeRepository;
         this.zoneRepository = zoneRepository;
+        this.allocationRepository = allocationRepository;
     }
 
     public TableauDeBordAgentDto pour(Long agentId) {
@@ -109,6 +114,12 @@ public class TableauDeBordService {
         for (CompteurStatutPlaces compteur : placeRepository.compterParZoneEtStatut()) {
             parZone.computeIfAbsent(compteur.getZoneId(), cle -> new EnumMap<>(StatutPlace.class))
                     .put(compteur.getStatut(), compteur.getTotal());
+        }
+        // SCRUM-65 - Une place libre mais allouée à un employé compte parmi les places réservées.
+        for (CompteurPlaces allouees : allocationRepository.libresAlloueesParZone(LocalDateTime.now(), StatutPlace.LIBRE, null)) {
+            Map<StatutPlace, Long> statuts = parZone.computeIfAbsent(allouees.getCle(), cle -> new EnumMap<>(StatutPlace.class));
+            statuts.merge(StatutPlace.LIBRE, -allouees.getLibres(), Long::sum);
+            statuts.merge(StatutPlace.RESERVEE, allouees.getLibres(), Long::sum);
         }
         Map<Long, Long> aControlerParZone = new HashMap<>();
         aControler.forEach(v -> aControlerParZone.merge(v.zoneId(), 1L, Long::sum));

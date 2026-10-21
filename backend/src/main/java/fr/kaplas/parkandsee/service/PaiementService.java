@@ -12,6 +12,7 @@ import fr.kaplas.parkandsee.domain.TypePaiement;
 import fr.kaplas.parkandsee.domain.Utilisateur;
 import fr.kaplas.parkandsee.domain.Vehicule;
 import fr.kaplas.parkandsee.domain.Zone;
+import fr.kaplas.parkandsee.repository.AllocationPlaceRepository;
 import fr.kaplas.parkandsee.repository.PaiementRepository;
 import fr.kaplas.parkandsee.repository.PlaceRepository;
 import fr.kaplas.parkandsee.repository.StationnementRepository;
@@ -51,11 +52,13 @@ public class PaiementService {
     private final UtilisateurRepository utilisateurRepository;
     private final SimulateurPaiement simulateurPaiement;
     private final ReservationService reservationService;
+    private final AllocationPlaceRepository allocationRepository;
 
     public PaiementService(PlaceRepository placeRepository, VehiculeRepository vehiculeRepository,
                            StationnementRepository stationnementRepository, PaiementRepository paiementRepository,
                            UtilisateurRepository utilisateurRepository, SimulateurPaiement simulateurPaiement,
-                           ReservationService reservationService) {
+                           ReservationService reservationService,
+                           AllocationPlaceRepository allocationRepository) {
         this.placeRepository = placeRepository;
         this.vehiculeRepository = vehiculeRepository;
         this.stationnementRepository = stationnementRepository;
@@ -63,6 +66,7 @@ public class PaiementService {
         this.utilisateurRepository = utilisateurRepository;
         this.simulateurPaiement = simulateurPaiement;
         this.reservationService = reservationService;
+        this.allocationRepository = allocationRepository;
     }
 
     /**
@@ -96,6 +100,11 @@ public class PaiementService {
                 ? reservationService.reservationActive(place.getId(), payeur, maintenant).orElse(null) : null;
         if (place.getStatut() != StatutPlace.LIBRE && reservation == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette place n'est plus libre.");
+        }
+        // SCRUM-65 - Une place allouée à un employé pendant la durée payée n'est pas disponible pour les usagers.
+        if (allocationRepository.compterChevauchements(place.getId(), maintenant,
+                maintenant.plusMinutes(requete.dureeMinutes())) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette place est attribuée au personnel du parking.");
         }
         Vehicule vehicule = vehiculeRepository.findByImmatriculation(IMMATRICULATION_TEST)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
