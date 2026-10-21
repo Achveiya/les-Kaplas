@@ -16,6 +16,8 @@ import fr.kaplas.parkandsee.repository.UtilisateurRepository;
 import fr.kaplas.parkandsee.repository.VehiculeRepository;
 import fr.kaplas.parkandsee.web.dto.ReservationDto;
 import fr.kaplas.parkandsee.web.dto.ReservationRequete;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -28,8 +30,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 /**
  * US5 - Réservation d'une place à l'avance (SCRUM-59).
  *
@@ -72,7 +72,8 @@ public class ReservationService {
     private final SecureRandom aleatoire = new SecureRandom();
 
     public ReservationService(ReservationRepository reservationRepository, PlaceRepository placeRepository,
-                              UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository, NotificationService notificationService) {
+                              UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository,
+                              NotificationService notificationService) {
         this.reservationRepository = reservationRepository;
         this.placeRepository = placeRepository;
         this.utilisateurRepository = utilisateurRepository;
@@ -122,11 +123,11 @@ public class ReservationService {
                 maintenant.truncatedTo(ChronoUnit.SECONDS)));
         place.setStatut(StatutPlace.RESERVEE);
 
-        //notificationService.envoyerConfirmationReservation(reservation);
+        // SCRUM-23 - Confirmation envoyée au conducteur. Un échec d'envoi ne doit jamais empêcher la réservation.
         try {
             notificationService.envoyerConfirmationReservation(reservation);
-        } catch (Exception e) {
-            System.err.println("Échec de la notification : " + e.getMessage());
+        } catch (RuntimeException e) {
+            log.warn("Confirmation de la réservation {} non envoyée : {}", reservation.getReference(), e.getMessage());
         }
         return versDto(reservation, maintenant);
     }

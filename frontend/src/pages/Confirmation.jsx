@@ -66,7 +66,6 @@ export default function Confirmation() {
           <Link to="/">Retour à la carte</Link>
         </div>
       )}
-
       {!erreur && !paiement && (
         <div role="status" aria-label="Chargement du paiement" className="sta-squelette" style={{ height: 300, borderRadius: 16 }} />
       )}
