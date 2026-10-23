@@ -40,6 +40,11 @@ Livré en plus au Sprint 1 :
 - [x] Verbalisation d'un véhicule par l'agent, enregistrée puis transmise à une API de verbalisation à distance simulée (US13)
 - [x] Historique des infractions d'une zone (agent) : liste filtrable et regroupement par zone (US14)
 
+### Sprint 3
+
+- [x] Tableau de bord analytique du gestionnaire : taux d'occupation moyen, pics d'affluence et taux d'infractions,
+  par période et par parking, en graphiques (US13 du Jira, [docs/tableau-de-bord-analytique.md](docs/tableau-de-bord-analytique.md))
+
 *(Cette liste suit le backlog produit dans Jira.)*
 
 ## ⚙️ Stack technique
@@ -142,13 +147,14 @@ frontend relaie les appels `/api` vers le backend (voir `frontend/vite.config.js
 
 ### Comptes de démonstration
 
-Avec le profil `local`, deux comptes existent dans les données de test (mot de passe : voir
+Avec le profil `local`, ces comptes existent dans les données de test (mot de passe : voir
 [docs/authentification-us16.md](docs/authentification-us16.md)) :
 
 | Profil | E-mail | Arrive sur |
 |---|---|---|
 | Conducteur | `camille.martin@example.com` | La carte des parkings |
 | Agent de contrôle | `sami.durand@example.com` | Son tableau de bord (occupation, véhicules à contrôler) |
+| Gestionnaire | `nathalie.roux@example.com` | L'accueil de l'agent, avec les onglets « Statistiques » (tableau de bord analytique) et « Allocations » |
 
 « Continuer sans compte » permet aussi de parcourir l'application sans se connecter. Les plaques à essayer pour le
 contrôle sont dans [docs/controle-us10.md](docs/controle-us10.md).
@@ -184,7 +190,8 @@ les-Kaplas/
 │       │   ├── ControleVerification.jsx, ControleResultat.jsx
 │       │   ├── AccueilAgent.jsx (tableau de bord de l'agent)
 │       │   ├── Verbalisation.jsx, VerbalisationResultat.jsx
-│       │   └── HistoriqueInfractions.jsx
+│       │   ├── HistoriqueInfractions.jsx
+│       │   └── TableauDeBordAnalytique.jsx (gestionnaire)
 │       ├── components/          # Éléments réutilisés par plusieurs écrans (plan des places, mise en page...)
 │       └── hooks/               # Fonctions React partagées (téléphone ou ordinateur)
 │
@@ -217,7 +224,8 @@ les-Kaplas/
 │   ├── controle-us10.md         # Contrôle d'un véhicule par sa plaque
 │   ├── accueil-agent-us11.md    # Tableau de bord de l'agent (occupation, véhicules à contrôler)
 │   ├── verbalisation-us13.md    # Verbalisation et API de verbalisation à distance (simulée)
-│   └── infractions-us14.md      # Historique des infractions par zone
+│   ├── infractions-us14.md      # Historique des infractions par zone
+│   └── tableau-de-bord-analytique.md # Tableau de bord analytique du gestionnaire (US13 du Jira)
 │
 └── demo/
     └── plan-parking/            # Prototype Python du plan de parking, à l'origine de l'écran « Choisir une place »
@@ -247,6 +255,7 @@ Tous les écrans suivent ce chemin : **page → api.js → contrôleur → servi
 | `/api/agent/tableau-de-bord` | Accueil de l'agent : sa journée, véhicules à contrôler, occupation | [docs/accueil-agent-us11.md](docs/accueil-agent-us11.md) |
 | `/api/infractions` | Verbalisation et envoi à l'API distante simulée (agent) | [docs/verbalisation-us13.md](docs/verbalisation-us13.md) |
 | `/api/infractions`, `/api/infractions/par-zone` | Historique des infractions, filtré ou regroupé par zone (agent) | [docs/infractions-us14.md](docs/infractions-us14.md) |
+| `/api/statistiques/tableau-de-bord` | Tableau de bord analytique : occupation, pics d'affluence, infractions par période (gestionnaire) | [docs/tableau-de-bord-analytique.md](docs/tableau-de-bord-analytique.md) |
 
 ##  Workflow Git
 

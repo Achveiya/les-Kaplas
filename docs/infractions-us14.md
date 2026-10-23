@@ -180,6 +180,10 @@ dans les 5 zones des 3 parkings, avec tous les motifs et tous les statuts, toute
 `PQ-234-RS` (stationnement gênant, Cité Descartes zone A, il y a 40 minutes) et `ST-456-UV` (il y a 40 jours :
 visible seulement avec « Tout l'historique »). `EF-456-GH` n'est pas encore verbalisé : il sert à essayer l'US13.
 
+Le tableau de bord analytique (US13 du Jira, [tableau-de-bord-analytique.md](tableau-de-bord-analytique.md)) ajoute
+une cinquantaine d'infractions plus anciennes (plaques en `W`, toutes avant aujourd'hui) : elles apparaissent aussi
+dans l'historique, mais pas dans les infractions du jour de l'accueil de l'agent.
+
 ## Limites connues
 
 - Le statut d'une amende (payée, contestée, annulée) n'est pas modifiable tant que le module gestionnaire n'est pas
