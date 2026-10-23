@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { peutAllouer } from "../allocations";
 import { useSession } from "../session";
+import { peutConsulterStatistiques } from "../statistiques";
 import { theme } from "../theme";
 
 /** Adresses des écrans de l'agent : accueil (US11), contrôle (US10), verbalisation (US13), historique (US14). */
@@ -10,9 +11,11 @@ export const ADRESSE_HISTORIQUE = "/controle-historique";
 export const ADRESSE_VERBALISATION = "/verbalisation";
 /** Écran d'allocation des places aux employés (SCRUM-26), réservé aux gestionnaires : leur onglet n'apparaît que pour eux. */
 export const ADRESSE_ALLOCATIONS = "/allocations";
+/** Tableau de bord analytique (US13 du Jira), réservé aux gestionnaires : leur onglet n'apparaît que pour eux. */
+export const ADRESSE_STATISTIQUES = "/statistiques";
 
 /**
- * Onglets des écrans de l'agent : Accueil et Historique. Le contrôle et la verbalisation se lancent depuis l'accueil
+ * Onglets des écrans de l'agent : Accueil et Historique (plus Statistiques et Allocations pour un gestionnaire). Le contrôle et la verbalisation se lancent depuis l'accueil
  * (AccueilAgent.jsx) : leurs écrans sont des étapes de l'onglet Accueil, qui reste alors sélectionné.
  */
 export default function NavigationAgent({ actif }) {
@@ -27,6 +30,11 @@ export default function NavigationAgent({ actif }) {
       <Link to={ADRESSE_HISTORIQUE} aria-current={actif === "historique" ? "page" : undefined}>
         Historique
       </Link>
+      {peutConsulterStatistiques(session?.utilisateur) && (
+        <Link to={ADRESSE_STATISTIQUES} aria-current={actif === "statistiques" ? "page" : undefined}>
+          Statistiques
+        </Link>
+      )}
       {peutAllouer(session?.utilisateur) && (
         <Link to={ADRESSE_ALLOCATIONS} aria-current={actif === "allocations" ? "page" : undefined}>
           Allocations
