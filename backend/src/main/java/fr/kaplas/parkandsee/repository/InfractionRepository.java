@@ -84,4 +84,18 @@ public interface InfractionRepository extends JpaRepository<Infraction, Long>, J
 
     List<Infraction> findTop5ByAgentIdAndStatutTransmissionInOrderByDateInfractionDesc(
             Long agentId, Collection<StatutTransmission> statuts);
+
+    /**
+     * Jira US13 - Tableau de bord analytique : les infractions relevées pendant [debut, fin[ (hors annulées), sur un
+     * parking ou sur tous ({@code parkingId} null), avec leur zone.
+     */
+    @Query("""
+            select i from Infraction i
+            join fetch i.zone z
+            where i.dateInfraction >= :debut and i.dateInfraction < :fin
+              and i.statut <> :annulee
+              and (:parkingId is null or z.parking.id = :parkingId)
+            """)
+    List<Infraction> releveesPendant(@Param("debut") LocalDateTime debut, @Param("fin") LocalDateTime fin,
+                                     @Param("parkingId") Long parkingId, @Param("annulee") StatutInfraction annulee);
 }

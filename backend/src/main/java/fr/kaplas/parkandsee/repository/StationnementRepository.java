@@ -36,4 +36,19 @@ public interface StationnementRepository extends JpaRepository<Stationnement, Lo
                                           @Param("enCours") StatutStationnement enCours,
                                           @Param("motif") MotifInfraction motif,
                                           @Param("annulee") StatutInfraction annulee);
+
+    /**
+     * Jira US13 - Tableau de bord analytique : les stationnements qui occupent une place pendant [debut, fin[, sur un
+     * parking ou sur tous ({@code parkingId} null). La fin d'occupation est la sortie réelle quand elle est connue,
+     * sinon la fin prévue payée. Place et zone sont chargées avec, pour répartir l'occupation par zone.
+     */
+    @Query("""
+            select s from Stationnement s
+            join fetch s.place p join fetch p.zone z
+            where s.debut < :fin
+              and coalesce(s.finReelle, s.finPrevue) > :debut
+              and (:parkingId is null or z.parking.id = :parkingId)
+            """)
+    List<Stationnement> occupantLaPeriode(@Param("debut") LocalDateTime debut, @Param("fin") LocalDateTime fin,
+                                          @Param("parkingId") Long parkingId);
 }
