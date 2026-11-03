@@ -183,7 +183,6 @@ async function appeler(chemin, { method = "GET", corps } = {}) {
   if (reponse.status >= 500 || !contenu?.code) {
     throw new ErreurReservation("SERVEUR_INJOIGNABLE", MESSAGES.SERVEUR_INJOIGNABLE);
   }
-  // Créneau refusé ou réservation déjà clôturée : le serveur donne la raison précise, en français.
-  const precis = contenu.code === "CRENEAU_INVALIDE" || contenu.code === "RESERVATION_CLOTUREE";
-  throw new ErreurReservation(contenu.code, (precis && contenu.message) || MESSAGES[contenu.code] || MESSAGE_PAR_DEFAUT);
+  // Utilise le message d'erreur précis renvoyé par le serveur S'IL existe, sinon le dictionnaire local ou le message par défaut.
+  throw new ErreurReservation(contenu.code, contenu.message || MESSAGES[contenu.code] || MESSAGE_PAR_DEFAUT);
 }

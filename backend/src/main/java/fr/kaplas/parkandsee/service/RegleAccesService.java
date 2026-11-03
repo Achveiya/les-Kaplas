@@ -1,3 +1,15 @@
+/**
+ * Service métier : Vérification des règles d'accès par zone
+ * User Story : US14 – Règles de contrôle d'accès par zone (SCRUM-71)
+ * 
+ * Ce service valide les conditions d'accès à une zone lors d'une tentative de réservation.
+ * Il vérifie successivement les restrictions appliquées à la zone :
+ * 1. La conformité du type de véhicule (ex: réservé MOTO).
+ * 2. Le respect de la plage horaire d'accès autorisée.
+ * 3. L'appartenance de l'utilisateur (e-mail) ou du véhicule (immatriculation) à la liste blanche dérogatoire.
+ * 
+ * En cas de non-respect d'une règle, une `ReservationException` est levée avec un message métier explicite.
+ */
 package fr.kaplas.parkandsee.service;
 
 import fr.kaplas.parkandsee.domain.RegleAcces;

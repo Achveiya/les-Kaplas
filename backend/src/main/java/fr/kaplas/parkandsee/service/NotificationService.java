@@ -1,3 +1,13 @@
+/**
+ * Service de notification par e-mail
+ * User Story : US5 – Réserver une place à l'avance (SCRUM-60)
+ * 
+ * Assure le traitement asynchrone (@Async) et l'envoi des e-mails de confirmation
+ * de réservation aux conducteurs. 
+ * Traçabilité garantie par enregistrement dans les logs applicatifs (SLF4J) et 
+ * expédition effective via Spring JavaMailSender lorsque celui-ci est configuré.
+ */
+
 package fr.kaplas.parkandsee.service;
 
 import fr.kaplas.parkandsee.domain.Reservation;

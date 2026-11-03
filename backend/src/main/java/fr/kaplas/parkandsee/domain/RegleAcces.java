@@ -1,3 +1,15 @@
+/**
+ * Entité JPA : Règle d'accès par zone
+ * User Story : US14 – Règles de contrôle d'accès par zone (SCRUM-71)
+ * 
+ * Définit les restrictions d'accès applicables à l'échelle d'une Zone de parking
+ * (type de véhicule restreint, plages horaires d'application, et liste blanche
+ * de plaques ou emails dérogatoires).
+ * 
+ * Note technique : Le FetchType.EAGER sur la collection `listeBlanche` permet d'éviter
+ * la LazyInitializationException / HttpMessageNotWritableException (erreur 500)
+ * lors de la sérialisation JSON en dehors des transactions.
+ */
 package fr.kaplas.parkandsee.domain;
 
 import jakarta.persistence.*;
@@ -23,7 +35,7 @@ public class RegleAcces {
     private LocalTime heureDebut; // null = pas de limite
     private LocalTime heureFin;   // null = pas de limite
 
-    @ElementCollection
+    @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "regles_liste_blanche", joinColumns = @JoinColumn(name = "regle_id"))
     @Column(name = "identifiant")
     private List<String> listeBlanche = new ArrayList<>();
