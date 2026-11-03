@@ -3,6 +3,7 @@ package fr.kaplas.parkandsee.web;
 import com.jayway.jsonpath.JsonPath;
 import fr.kaplas.parkandsee.domain.Parking;
 import fr.kaplas.parkandsee.domain.Place;
+import fr.kaplas.parkandsee.domain.RegleAcces;
 import fr.kaplas.parkandsee.domain.Reservation;
 import fr.kaplas.parkandsee.domain.Role;
 import fr.kaplas.parkandsee.domain.StatutPlace;
@@ -14,6 +15,7 @@ import fr.kaplas.parkandsee.domain.Vehicule;
 import fr.kaplas.parkandsee.domain.Zone;
 import fr.kaplas.parkandsee.repository.ParkingRepository;
 import fr.kaplas.parkandsee.repository.PlaceRepository;
+import fr.kaplas.parkandsee.repository.RegleAccesRepository;
 import fr.kaplas.parkandsee.repository.ReservationRepository;
 import fr.kaplas.parkandsee.repository.StationnementRepository;
 import fr.kaplas.parkandsee.repository.UtilisateurRepository;
@@ -84,6 +86,11 @@ class ReservationControllerTest {
 
     @Autowired
     private StationnementRepository stationnementRepository;
+
+    @Autowired
+     private RegleAccesRepository regleAccesRepository;
+
+ 
 
     /** SCRUM-23 - Remplacé dans ces tests : on vérifie l'appel, sans rien envoyer. */
     @MockBean
@@ -345,6 +352,17 @@ class ReservationControllerTest {
 
         // Vérification : l'envoi de la notification a bien été tenté
         verify(notificationService).envoyerConfirmationReservation(any());
+    }
+
+    @Test
+    void bloqueReservationSiRegleAccesNonRespectee() throws Exception {
+        // Given : Une règle interdisant la zone aux voitures (ex: réservé aux vélos/motos)
+        RegleAcces regle = new RegleAcces(zone, TypeVehicule.MOTO, null, null, null);
+        regleAccesRepository.save(regle);
+
+        // When & Then : Tenter de réserver avec une voiture renvoie un conflit/interdiction
+        reserver(jetonInes, placeLibre.getId(), dans(60), 90)
+                .andExpect(status().isBadRequest());
     }
 
     /** Une réservation confirmée dont la limite de présentation est dépassée, sur une place restée "réservée". */

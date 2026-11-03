@@ -19,6 +19,7 @@ import fr.kaplas.parkandsee.web.dto.ReservationDto;
 import fr.kaplas.parkandsee.web.dto.ReservationRequete;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -72,17 +73,19 @@ public class ReservationService {
     private final AllocationPlaceRepository allocationRepository;
     private final NotificationService notificationService;
     private final SecureRandom aleatoire = new SecureRandom();
+    private final RegleAccesService regleAccesService; 
 
     public ReservationService(ReservationRepository reservationRepository, PlaceRepository placeRepository,
                               UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository,
                               AllocationPlaceRepository allocationRepository,
-                              NotificationService notificationService) {
+                              NotificationService notificationService, RegleAccesService regleAccesService ) {
         this.reservationRepository = reservationRepository;
         this.placeRepository = placeRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.vehiculeRepository = vehiculeRepository;
         this.allocationRepository = allocationRepository;
         this.notificationService = notificationService;
+        this.regleAccesService = regleAccesService;
     }
 
     /**
@@ -127,6 +130,11 @@ public class ReservationService {
         Vehicule vehicule = vehiculeRepository.findByImmatriculation(PaiementService.IMMATRICULATION_TEST)
                 .orElseThrow(() -> new ReservationException(HttpStatus.INTERNAL_SERVER_ERROR, "VEHICULE_ABSENT",
                         "Le véhicule de test est absent de la base."));
+
+        // ==================== AJOUT SCRUM-71 ====================
+        // Vérification des règles d'accès configurées sur la zone (horaires, type véhicule, liste blanche)
+        regleAccesService.verifierAccesZone(place.getZone(), utilisateur, vehicule);
+        // ========================================================               
 
         Reservation reservation = reservationRepository.save(new Reservation(nouvelleReference(), place, utilisateur,
                 vehicule, debut, debut.plusMinutes(duree), debut.plusMinutes(DELAI_PRESENTATION_MINUTES),
