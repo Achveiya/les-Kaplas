@@ -71,18 +71,20 @@ public class ReservationService {
     private final VehiculeRepository vehiculeRepository;
     private final AllocationPlaceRepository allocationRepository;
     private final NotificationService notificationService;
+    private final OccupationService occupationService;
     private final SecureRandom aleatoire = new SecureRandom();
 
     public ReservationService(ReservationRepository reservationRepository, PlaceRepository placeRepository,
                               UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository,
                               AllocationPlaceRepository allocationRepository,
-                              NotificationService notificationService) {
+                              NotificationService notificationService, OccupationService occupationService) {
         this.reservationRepository = reservationRepository;
         this.placeRepository = placeRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.vehiculeRepository = vehiculeRepository;
         this.allocationRepository = allocationRepository;
         this.notificationService = notificationService;
+        this.occupationService = occupationService;
     }
 
     /**
@@ -131,7 +133,7 @@ public class ReservationService {
         Reservation reservation = reservationRepository.save(new Reservation(nouvelleReference(), place, utilisateur,
                 vehicule, debut, debut.plusMinutes(duree), debut.plusMinutes(DELAI_PRESENTATION_MINUTES),
                 maintenant.truncatedTo(ChronoUnit.SECONDS)));
-        place.setStatut(StatutPlace.RESERVEE);
+        occupationService.changerStatut(place, StatutPlace.RESERVEE, maintenant);
 
         // SCRUM-23 - Confirmation envoyée au conducteur. Un échec d'envoi ne doit jamais empêcher la réservation.
         try {
@@ -174,7 +176,7 @@ public class ReservationService {
             });
         }
         reservation.annuler(maintenant.truncatedTo(ChronoUnit.SECONDS));
-        liberer(reservation.getPlace());
+        liberer(reservation.getPlace(), maintenant);
         return versDto(reservation, maintenant);
     }
 
@@ -204,7 +206,7 @@ public class ReservationService {
         }
         // L'heure d'expiration est la limite de présentation, quel que soit le moment où passe le traitement.
         reservation.expirer(reservation.getLimitePresentation());
-        liberer(reservation.getPlace());
+        liberer(reservation.getPlace(), reservation.getLimitePresentation());
         return true;
     }
 
@@ -226,9 +228,9 @@ public class ReservationService {
     }
 
     /** La place redevient libre, sauf si un autre événement l'a déjà fait changer de statut. */
-    private static void liberer(Place place) {
+    private void liberer(Place place, LocalDateTime date) {
         if (place.getStatut() == StatutPlace.RESERVEE) {
-            place.setStatut(StatutPlace.LIBRE);
+            occupationService.changerStatut(place, StatutPlace.LIBRE, date);
         }
     }
 

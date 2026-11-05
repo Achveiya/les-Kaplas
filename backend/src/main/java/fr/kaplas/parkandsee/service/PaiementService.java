@@ -53,12 +53,13 @@ public class PaiementService {
     private final SimulateurPaiement simulateurPaiement;
     private final ReservationService reservationService;
     private final AllocationPlaceRepository allocationRepository;
+    private final OccupationService occupationService;
 
     public PaiementService(PlaceRepository placeRepository, VehiculeRepository vehiculeRepository,
                            StationnementRepository stationnementRepository, PaiementRepository paiementRepository,
                            UtilisateurRepository utilisateurRepository, SimulateurPaiement simulateurPaiement,
                            ReservationService reservationService,
-                           AllocationPlaceRepository allocationRepository) {
+                           AllocationPlaceRepository allocationRepository, OccupationService occupationService) {
         this.placeRepository = placeRepository;
         this.vehiculeRepository = vehiculeRepository;
         this.stationnementRepository = stationnementRepository;
@@ -67,6 +68,7 @@ public class PaiementService {
         this.simulateurPaiement = simulateurPaiement;
         this.reservationService = reservationService;
         this.allocationRepository = allocationRepository;
+        this.occupationService = occupationService;
     }
 
     /**
@@ -116,7 +118,7 @@ public class PaiementService {
         LocalDateTime fin = maintenant.plusMinutes(requete.dureeMinutes());
         Stationnement stationnement = stationnementRepository.save(new Stationnement(vehicule, place,
                 payeur, maintenant, fin));
-        place.setStatut(StatutPlace.OCCUPEE);
+        occupationService.changerStatut(place, StatutPlace.OCCUPEE, maintenant);
         if (reservation != null) {
             // Le conducteur s'est présenté : sa réservation est honorée.
             reservationService.honorer(reservation, stationnement, maintenant);
