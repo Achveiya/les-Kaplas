@@ -203,7 +203,7 @@ public class InfractionService {
                 infraction.getPlace() == null ? null : infraction.getPlace().getNumero(),
                 nomCourt(infraction.getAgent()), infraction.getCommentaire(),
                 infraction.getStatutTransmission(), infraction.getReferenceExterne(),
-                infraction.getMessageTransmission(), infraction.getTentativesTransmission());
+                infraction.getMessageTransmission(), infraction.getTentativesTransmission(), infraction.isAvecPhoto());
     }
 
     /** "Sami D." : l'historique n'affiche pas le nom complet ni l'e-mail de l'agent. */

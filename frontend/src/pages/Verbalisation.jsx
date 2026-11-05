@@ -21,7 +21,7 @@ import { fetchParkings, fetchPlaces, fetchZones } from "../api";
 import NavigationAgent, { ADRESSE_HISTORIQUE, ADRESSE_VERBALISATION } from "../components/NavigationAgent";
 import { EcranStationnement, formatEuros, formatHeure } from "../components/Stationnement";
 import { normaliserPlaque, peutControler, verifierPlaque } from "../controle";
-import { fetchBareme, fetchHistoriqueInfractions, MOTIFS, verbaliser } from "../infractions";
+import { envoyerPhoto, fetchBareme, fetchHistoriqueInfractions, MOTIFS, verbaliser } from "../infractions";
 import { seDeconnecter, useSession } from "../session";
 import { theme } from "../theme";
 import { EnTeteAgent, STYLES_CONTROLE } from "./ControleVerification";
@@ -100,6 +100,15 @@ export default function Verbalisation() {
   const [autreLieu, setAutreLieu] = useState(false);
   const [lieu, setLieu] = useState({ parkingId: "", zoneId: "", placeId: "" });
   const [commentaire, setCommentaire] = useState("");
+  /** Photo de preuve prise par l'agent (facultative) et son aperçu. */
+  const [photo, setPhoto] = useState(null);
+  const [apercu, setApercu] = useState(null);
+  useEffect(() => {
+    if (!photo) return undefined;
+    const url = URL.createObjectURL(photo);
+    setApercu(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
   const [etape, setEtape] = useState("saisie");
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState(null);
@@ -197,7 +206,10 @@ export default function Verbalisation() {
         placeId: lieuManuel && lieu.placeId ? Number(lieu.placeId) : undefined,
         commentaire: commentaire.trim() || undefined,
       });
-      navigate(`/verbalisation-resultat?id=${infraction.id}`, { replace: true });
+      // La photo part après l'infraction : un échec d'envoi de la photo n'annule pas la verbalisation.
+      let photoEchec = false;
+      if (photo) await envoyerPhoto(infraction.id, photo).catch(() => (photoEchec = true));
+      navigate(`/verbalisation-resultat?id=${infraction.id}`, { replace: true, state: { photoEchec } });
     } catch (echec) {
       setErreur(echec);
       setEtape("saisie");
@@ -346,6 +358,25 @@ export default function Verbalisation() {
                 </span>
               </div>
 
+              <div className="sta-carte vrb-bloc">
+                <label htmlFor="vrb-photo" className="vrb-etiquette">
+                  5. Photo du véhicule (preuve)
+                </label>
+                {apercu && <img src={apercu} alt="Aperçu de la photo" style={{ width: "100%", maxHeight: 220, objectFit: "cover", borderRadius: 8 }} />}
+                <input
+                  id="vrb-photo"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+                />
+                {photo && (
+                  <button type="button" className="sta-bouton sta-bouton--secondaire sta-bouton--compact" onClick={() => { setPhoto(null); setApercu(null); }}>
+                    Retirer la photo
+                  </button>
+                )}
+              </div>
+
               <button type="button" className="sta-bouton" disabled={!pret} onClick={() => setEtape("confirmation")}>
                 Vérifier la verbalisation
               </button>
@@ -372,6 +403,9 @@ export default function Verbalisation() {
                   Commentaire <strong>{commentaire.trim()}</strong>
                 </div>
               )}
+              <div className="sta-ligne">
+                Photo <strong>{photo ? "Jointe" : "Aucune"}</strong>
+              </div>
               <div className="sta-ligne">
                 Agent <strong>{session.utilisateur.prenom} {session.utilisateur.nom}</strong>
               </div>
