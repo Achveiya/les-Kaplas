@@ -26,6 +26,7 @@ import {
   formatReste,
 } from "../components/Reservation";
 import { EcranStationnement, EnTeteEcran, formatEuros, formatHeure } from "../components/Stationnement";
+import { telechargerReservationIcs } from "../calendrier";
 import { DELAI_PRESENTATION_MIN, annulerReservation, fetchReservation } from "../reservations";
 import { useSession } from "../session";
 import { formatDuree } from "./Paiement";
@@ -233,6 +234,7 @@ export default function ReservationDetail() {
             )}
           </section>
 
+          {enCours && <AjoutCalendrier reservationId={reservation.id} />}
           {enCours && (
             <button type="button" onClick={demanderAnnulation} className="sta-bouton res-bouton-danger">
               Annuler ma réservation
@@ -306,5 +308,34 @@ function IconeStatut({ statut }) {
     <svg {...trait}>
       <polyline points="5 12.5 10 17.5 19 7" />
     </svg>
+  );
+}
+
+/**
+ * SCRUM-34 - Ajouter la réservation à son agenda : fichier .ics à ouvrir, ou synchronisation automatique de toutes
+ * les réservations depuis Mon compte (Calendrier pro).
+ */
+function AjoutCalendrier({ reservationId }) {
+  const [erreur, setErreur] = useState(null);
+
+  function telecharger() {
+    setErreur(null);
+    telechargerReservationIcs(reservationId).catch((echec) => setErreur(echec.message));
+  }
+
+  return (
+    <>
+      {erreur && (
+        <ErreurReservationMessage>
+          <strong>{erreur}</strong>
+        </ErreurReservationMessage>
+      )}
+      <button type="button" onClick={telecharger} className="sta-bouton sta-bouton--secondaire">
+        Ajouter à mon calendrier
+      </button>
+      <p className="sta-note">
+        <Link to="/mon-compte?vue=calendrier">Synchroniser automatiquement toutes mes réservations</Link>
+      </p>
+    </>
   );
 }

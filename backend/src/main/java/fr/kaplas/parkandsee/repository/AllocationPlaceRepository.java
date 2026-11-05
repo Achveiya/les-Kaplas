@@ -21,6 +21,11 @@ public interface AllocationPlaceRepository extends JpaRepository<AllocationPlace
     @Query("select a from AllocationPlace a order by a.debut desc, a.id desc")
     List<AllocationPlace> toutes();
 
+    /** SCRUM-78 - Les allocations d'un employé qui se terminent après {@code depuis}, pour son calendrier. */
+    @EntityGraph(attributePaths = {"place", "place.zone", "place.zone.parking"})
+    @Query("select a from AllocationPlace a where a.employe.id = :employeId and a.fin > :depuis order by a.debut, a.id")
+    List<AllocationPlace> deLEmployeDepuis(@Param("employeId") Long employeId, @Param("depuis") LocalDateTime depuis);
+
     /** Les allocations des places d'un parking, de la plus récente à la plus ancienne. */
     @EntityGraph(attributePaths = {"place", "place.zone", "place.zone.parking", "employe", "attribueePar"})
     @Query("""

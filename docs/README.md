@@ -32,3 +32,4 @@
 | [allocation-places.md](allocation-places.md) | Allocation des places aux employés par le gestionnaire : API, notification, écran (Jira SCRUM-26) |
 | [occupation-us12.md](occupation-us12.md) | Suivi de l'occupation dans le temps (gestionnaire) : historisation, API, graphique d'évolution (US12) |
 | [sso-us15.md](sso-us15.md) | Connexion par le compte professionnel (SSO OpenID Connect) : parcours, configuration, sécurité, API (US15, Jira SCRUM-30) |
+| [calendrier-pro-scrum34.md](calendrier-pro-scrum34.md) | Synchronisation des réservations avec le calendrier professionnel : abonnement iCalendar, API, écrans (Jira SCRUM-34) |

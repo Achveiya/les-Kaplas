@@ -18,7 +18,9 @@
  * - "Mon profil" : prénom, nom, e-mail (PATCH /api/auth/moi) ;
  * - "Mot de passe" : l'ancien est exigé (PATCH /api/auth/moi/mot-de-passe). Un compte créé par la connexion avec le
  *   compte professionnel (US15, SSO) n'a pas de mot de passe : il y définit un « mot de passe de secours », sans
- *   ancien, pour se connecter avec son e-mail si le SSO est indisponible.
+ *   ancien, pour se connecter avec son e-mail si le SSO est indisponible ;
+ * - "Calendrier pro" (SCRUM-34) : connecter son calendrier professionnel, où les réservations s'ajoutent seules
+ *   (CalendrierPro.jsx).
  *
  * Le stationnement en cours est déduit des paiements du compte : celui dont la fin payée n'est pas passée.
  * Sans session, l'écran renvoie à la connexion.
@@ -26,6 +28,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, initiales } from "../components/Compte";
+import CalendrierPro from "../components/CalendrierPro";
 import { AvisExpiration, STYLES_RESERVATION, StatutReservation, formatDateHeure, formatJourHeure } from "../components/Reservation";
 import { EcranStationnement, EnTeteEcran, formatEuros } from "../components/Stationnement";
 import { peutControler } from "../controle";
@@ -113,6 +116,13 @@ export default function MonCompte() {
       </Rubrique>
     );
   }
+  if (vue === "calendrier") {
+    return (
+      <Rubrique titre="Calendrier professionnel">
+        <CalendrierPro />
+      </Rubrique>
+    );
+  }
   if (vue === "mot-de-passe") {
     return (
       <Rubrique titre={sansMotDePasse(utilisateur) ? "Mot de passe de secours" : "Mot de passe"}>
@@ -187,6 +197,21 @@ export default function MonCompte() {
         <span>
           <strong>Mes paiements</strong>
           <small>{resumePaiements(paiements, erreurPaiements)}</small>
+        </span>
+        <Chevron />
+      </Link>
+
+      <Link to={`${ACCUEIL}?vue=calendrier`} className="acc-ligne">
+        <span className="acc-icone" aria-hidden="true">
+          <Icone>
+            <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+            <line x1="3.5" y1="10" x2="20.5" y2="10" />
+            <polyline points="9 15 11 17 15 13" />
+          </Icone>
+        </span>
+        <span>
+          <strong>Calendrier professionnel</strong>
+          <small>Vos réservations ajoutées à votre agenda, sans double saisie</small>
         </span>
         <Chevron />
       </Link>

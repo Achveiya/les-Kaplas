@@ -254,6 +254,7 @@ Tous les écrans suivent ce chemin : **page → api.js → contrôleur → servi
 | `/api/infractions`, `/api/infractions/par-zone` | Historique des infractions, filtré ou regroupé par zone (agent) | [docs/infractions-us14.md](docs/infractions-us14.md) |
 | `/api/gestionnaire/occupation` | Évolution de l'occupation d'un parking sur une période (gestionnaire) | [docs/occupation-us12.md](docs/occupation-us12.md) |
 | `/api/gestionnaire/places/{id}/historique` | Statuts successifs d'une place sur une période (gestionnaire) | [docs/occupation-us12.md](docs/occupation-us12.md) |
+| `/api/calendrier` | Calendrier professionnel : connexion, flux iCalendar des réservations, fichier `.ics` | [docs/calendrier-pro-scrum34.md](docs/calendrier-pro-scrum34.md) |
 
 ##  Workflow Git
 
