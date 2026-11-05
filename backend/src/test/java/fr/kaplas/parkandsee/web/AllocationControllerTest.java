@@ -542,7 +542,7 @@ class AllocationControllerTest {
 
     private ResultActions reserver(String jeton, Long placeId, LocalDateTime debut, int dureeMinutes) throws Exception {
         return mockMvc.perform(avecJeton(post("/api/reservations"), jeton).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"placeId\": " + placeId + ", \"debut\": \"" + debut + "\", \"dureeMinutes\": " + dureeMinutes + "}"));
+                .content("{\"placeId\": " + placeId + ", \"debut\": \"" + debut + "\", \"dureeMinutes\": " + dureeMinutes + ", \"moyen\": \"CB\", \"numeroCarte\": \"4242 4242 4242 4242\"}"));
     }
 
     /** Un paiement sans compte, avec la carte de test acceptée. */

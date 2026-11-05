@@ -72,13 +72,18 @@ public class DonneesDeTestReservations {
         LocalDateTime debutAnnulee = maintenant.minusDays(1).withHour(18).withMinute(30);
         Reservation annulee = reservation("RES-DEMQ7K2A", placeGare.get(), conductrice.get(), vehicule.get(),
                 debutAnnulee, 120, debutAnnulee.minusHours(3));
+        payee(annulee);
         annulee.annuler(debutAnnulee.minusHours(1));
+        // Annulée plus de 30 minutes avant l'arrivée : remboursée en entier.
+        annulee.rembourser(debutAnnulee.minusHours(1));
         reservationRepository.save(annulee);
 
         // Il y a trois jours : réservée pour 9 h, le conducteur ne s'est pas présenté.
         LocalDateTime debutExpiree = maintenant.minusDays(3).withHour(9).withMinute(0);
         Reservation expiree = reservation("RES-DEMX4P9B", placeMairie.get(), conductrice.get(), vehicule.get(),
                 debutExpiree, 60, debutExpiree.minusHours(2));
+        payee(expiree);
+        // Pas de présentation : le montant payé est conservé, la place a été libérée.
         expiree.expirer(expiree.getLimitePresentation());
         reservationRepository.save(expiree);
 
@@ -89,6 +94,14 @@ public class DonneesDeTestReservations {
                                            LocalDateTime debut, int dureeMinutes, LocalDateTime creeLe) {
         return new Reservation(reference, place, utilisateur, vehicule, debut, debut.plusMinutes(dureeMinutes),
                 debut.plusMinutes(ReservationService.DELAI_PRESENTATION_MINUTES), creeLe);
+    }
+
+    /** Le créneau payé à la réservation, comme le fait l'application. */
+    private static void payee(Reservation reservation) {
+        long minutes = java.time.Duration.between(reservation.getDebut(), reservation.getFin()).toMinutes();
+        reservation.payer(PaiementService.calculerMontant(
+                        reservation.getPlace().getZone().getParking().getTarifHoraire(), (int) minutes),
+                fr.kaplas.parkandsee.domain.MoyenPaiement.CB, "SIM-DEMO-" + reservation.getReference().substring(4));
     }
 
     private Optional<Place> place(String parking, String numero) {

@@ -13,6 +13,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -82,6 +83,24 @@ public class Reservation {
     @JoinColumn(name = "stationnement_id")
     private Stationnement stationnement;
 
+    // Paiement du créneau au moment de réserver (retour des enseignants : une place bloquée pour rien coûte de
+    // l'argent au parking). Remboursé intégralement si la réservation est annulée assez tôt, sinon conservé.
+    @Column(name = "montant_paye", precision = 10, scale = 2)
+    private BigDecimal montantPaye;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "moyen_paiement", length = 20)
+    private MoyenPaiement moyenPaiement;
+
+    @Column(name = "reference_transaction", length = 40)
+    private String referenceTransaction;
+
+    @Column(name = "montant_rembourse", precision = 10, scale = 2)
+    private BigDecimal montantRembourse;
+
+    @Column(name = "rembourse_le")
+    private LocalDateTime rembourseLe;
+
     protected Reservation() {
     }
 
@@ -109,6 +128,24 @@ public class Reservation {
     public StatutReservation getStatut() { return statut; }
     public LocalDateTime getClotureeLe() { return clotureeLe; }
     public Stationnement getStationnement() { return stationnement; }
+    public BigDecimal getMontantPaye() { return montantPaye; }
+    public MoyenPaiement getMoyenPaiement() { return moyenPaiement; }
+    public String getReferenceTransaction() { return referenceTransaction; }
+    public BigDecimal getMontantRembourse() { return montantRembourse; }
+    public LocalDateTime getRembourseLe() { return rembourseLe; }
+
+    /** Le créneau a été payé à la réservation. */
+    public void payer(BigDecimal montant, MoyenPaiement moyen, String referenceTransaction) {
+        this.montantPaye = montant;
+        this.moyenPaiement = moyen;
+        this.referenceTransaction = referenceTransaction;
+    }
+
+    /** Remboursement intégral (annulation dans les temps). */
+    public void rembourser(LocalDateTime maintenant) {
+        this.montantRembourse = montantPaye;
+        this.rembourseLe = maintenant;
+    }
 
     /** Vrai tant que la place est tenue pour le conducteur : confirmée, et la limite de présentation n'est pas passée. */
     public boolean estActive(LocalDateTime maintenant) {

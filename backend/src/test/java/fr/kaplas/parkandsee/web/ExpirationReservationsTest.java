@@ -233,13 +233,13 @@ class ExpirationReservationsTest {
         mockMvc.perform(post("/api/reservations").header(HttpHeaders.AUTHORIZATION, "Bearer " + jetonNoa)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"placeId\": " + place.getId() + ", \"debut\": \""
-                                + LocalDateTime.now().plusMinutes(30).truncatedTo(ChronoUnit.MINUTES) + "\", \"dureeMinutes\": 60}"))
+                                + LocalDateTime.now().plusMinutes(30).truncatedTo(ChronoUnit.MINUTES) + "\", \"dureeMinutes\": 60, \"moyen\": \"CB\", \"numeroCarte\": \"4242 4242 4242 4242\"}"))
                 .andExpect(status().isCreated());
         Place autre = place("A02", StatutPlace.LIBRE);
         mockMvc.perform(post("/api/reservations").header(HttpHeaders.AUTHORIZATION, "Bearer " + jetonInes)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"placeId\": " + autre.getId() + ", \"debut\": \""
-                                + LocalDateTime.now().plusMinutes(30).truncatedTo(ChronoUnit.MINUTES) + "\", \"dureeMinutes\": 60}"))
+                                + LocalDateTime.now().plusMinutes(30).truncatedTo(ChronoUnit.MINUTES) + "\", \"dureeMinutes\": 60, \"moyen\": \"CB\", \"numeroCarte\": \"4242 4242 4242 4242\"}"))
                 .andExpect(status().isCreated());
     }
 

@@ -1,9 +1,13 @@
 package fr.kaplas.parkandsee.web;
 
 import fr.kaplas.parkandsee.service.AuthService;
+import fr.kaplas.parkandsee.service.PaiementIndisponibleException;
+import fr.kaplas.parkandsee.service.PaiementRefuseException;
+import fr.kaplas.parkandsee.service.PaiementService;
 import fr.kaplas.parkandsee.service.ReservationException;
 import fr.kaplas.parkandsee.service.ReservationService;
 import fr.kaplas.parkandsee.web.dto.ErreurReservationDto;
+import fr.kaplas.parkandsee.web.dto.PaiementDto;
 import fr.kaplas.parkandsee.web.dto.ReservationDto;
 import fr.kaplas.parkandsee.web.dto.ReservationRequete;
 import org.springframework.http.HttpHeaders;
@@ -32,14 +36,41 @@ public class ReservationController {
 
     private final ReservationService reservationService;
     private final AuthService authService;
+    private final PaiementService paiementService;
 
-    public ReservationController(ReservationService reservationService, AuthService authService) {
+    public ReservationController(ReservationService reservationService, AuthService authService,
+                                 PaiementService paiementService) {
         this.reservationService = reservationService;
         this.authService = authService;
+        this.paiementService = paiementService;
     }
 
     /**
-     * POST /api/reservations { placeId, debut, dureeMinutes } : réserve la place sur le créneau. 201 avec la
+     * POST /api/reservations/{id}/arrivee : le conducteur est arrivé ; le stationnement démarre jusqu'à la fin du
+     * créneau déjà payé. 201 avec le reçu ; 409 réservation clôturée, non payée ou arrivée plus de 15 min en avance.
+     */
+    @PostMapping("/{reservationId}/arrivee")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PaiementDto arriver(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable Long reservationId) {
+        return paiementService.arriver(reservationId, authService.idUtilisateurConnecte(authorization));
+    }
+
+    @ExceptionHandler(PaiementRefuseException.class)
+    public ResponseEntity<ErreurReservationDto> paiementRefuse(PaiementRefuseException exception) {
+        return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED)
+                .body(new ErreurReservationDto("PAIEMENT_REFUSE", exception.getMessage()));
+    }
+
+    @ExceptionHandler(PaiementIndisponibleException.class)
+    public ResponseEntity<ErreurReservationDto> paiementIndisponible(PaiementIndisponibleException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErreurReservationDto("ERREUR_TECHNIQUE", exception.getMessage()));
+    }
+
+    /**
+     * POST /api/reservations { placeId, debut, dureeMinutes, moyen, numeroCarte } : paie et réserve la place sur le créneau. 201 avec la
      * confirmation (référence, créneau, limite de présentation) ; la place passe au statut "réservée".
      * 400 créneau invalide ; 403 compte agent ou gestionnaire (la réservation est faite pour les conducteurs) ;
      * 404 place inconnue ; 409 place indisponible ou réservation déjà en cours.
