@@ -30,7 +30,9 @@
  */
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchParking, fetchParkings, fetchPlaces, fetchStationnement, fetchVehicule, fetchZones } from "../api";
+import { fetchParking, fetchParkings, fetchPlaces, fetchStationnement, fetchZones } from "../api";
+import SelecteurGabarit from "../components/SelecteurGabarit";
+import { useGabarit } from "../gabarit";
 import BandeauDemo from "../components/BandeauDemo";
 import {
   ActionPlace,
@@ -65,7 +67,9 @@ export default function ChoisirPlace() {
   const [plan, setPlan] = useState([]);
   const [placeId, setPlaceId] = useState(null);
   /** Le véhicule du conducteur (US3), pour rappeler son gabarit à côté des dimensions de la place. */
-  const [vehicule, setVehicule] = useState(null);
+  // Gabarit choisi par le conducteur : c'est à lui que chaque place est comparée.
+  const gabarit = useGabarit();
+  const vehicule = { immatriculation: gabarit.libelle, longueur: gabarit.longueur, largeur: gabarit.largeur, hauteur: gabarit.hauteur };
   /** La réservation en cours du conducteur connecté (US5), pour la repérer sur le plan. */
   const [maReservation, setMaReservation] = useState(null);
   const session = useSession();
@@ -103,17 +107,6 @@ export default function ChoisirPlace() {
     };
   }, []);
 
-  useEffect(() => {
-    let annule = false;
-    fetchVehicule()
-      .then((data) => {
-        if (!annule) setVehicule(data);
-      })
-      .catch(() => {});
-    return () => {
-      annule = true;
-    };
-  }, []);
 
   // 1. Charger le parking, ses zones et le stationnement en cours du conducteur (s'il en a un).
   useEffect(() => {
@@ -156,7 +149,7 @@ export default function ChoisirPlace() {
     setLoading(true);
     setPlaceId(null);
 
-    Promise.all(zonesDuNiveau.map((zone) => fetchPlaces(zone.id).then((places) => ({ zone, places }))))
+    Promise.all(zonesDuNiveau.map((zone) => fetchPlaces(zone.id, undefined, gabarit).then((places) => ({ zone, places }))))
       .then((data) => {
         if (!annule) setPlan(data);
       })
@@ -170,7 +163,7 @@ export default function ChoisirPlace() {
     return () => {
       annule = true;
     };
-  }, [zones, niveau]);
+  }, [zones, niveau, gabarit]);
 
   const niveaux = useMemo(() => niveauxDe(zones), [zones]);
   const toutesLesPlaces = plan.flatMap((p) => p.places);
@@ -212,6 +205,7 @@ export default function ChoisirPlace() {
         </header>
 
         <BandeauDemo style={{ marginBottom: 16 }} />
+        <SelecteurGabarit style={{ marginBottom: 16 }} />
 
         {!parkingId ? (
           <p className="choix-carte choix-message">

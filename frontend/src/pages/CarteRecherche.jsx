@@ -19,6 +19,7 @@ import { Link } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { fetchParkings } from "../api";
+import SelecteurGabarit from "../components/SelecteurGabarit";
 import BandeauDemo from "../components/BandeauDemo";
 import { BoutonCompte } from "../components/Compte";
 import Marque from "../components/Marque";
@@ -322,6 +323,7 @@ function PanneauRecherche({
         </div>
       )}
 
+      <SelecteurGabarit style={{ marginTop: 10, boxShadow: avecOmbre ? "0 2px 8px rgba(18,21,28,0.10)" : "none", border: avecOmbre ? "none" : undefined }} />
       <BandeauDemo style={{ marginTop: 10, boxShadow: avecOmbre ? "0 2px 8px rgba(18,21,28,0.10)" : "none" }} />
     </>
   );

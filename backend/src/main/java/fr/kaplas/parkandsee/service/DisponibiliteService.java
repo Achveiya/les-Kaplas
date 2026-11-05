@@ -1,5 +1,6 @@
 package fr.kaplas.parkandsee.service;
 
+import fr.kaplas.parkandsee.domain.GabaritVehicule;
 import fr.kaplas.parkandsee.domain.Parking;
 import fr.kaplas.parkandsee.domain.Place;
 import fr.kaplas.parkandsee.domain.StatutPlace;
@@ -110,13 +111,18 @@ public class DisponibiliteService {
      * US3 : chaque place porte ses dimensions et dit si elle est adaptée au véhicule du conducteur.
      */
     public List<PlaceDto> listerPlaces(Long zoneId, StatutPlace statut) {
+        return listerPlaces(zoneId, statut, null);
+    }
+
+    /** Avec un gabarit choisi par le conducteur, chaque place est comparée à ce gabarit plutôt qu'au véhicule connu. */
+    public List<PlaceDto> listerPlaces(Long zoneId, StatutPlace statut, GabaritVehicule gabarit) {
         if (!zoneRepository.existsById(zoneId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Zone introuvable : " + zoneId);
         }
         var places = statut == null
                 ? placeRepository.findByZoneIdOrderByNumeroAsc(zoneId)
                 : placeRepository.findByZoneIdAndStatutOrderByNumeroAsc(zoneId, statut);
-        Vehicule vehicule = vehiculeDuConducteur().orElse(null);
+        Vehicule vehicule = gabarit != null ? gabarit.commeVehicule() : vehiculeDuConducteur().orElse(null);
         Set<Long> allouees = allocationRepository.placesAlloueesA(LocalDateTime.now());
         return places.stream()
                 // Une place allouée à un employé n'est pas libre pour les autres usagers.
