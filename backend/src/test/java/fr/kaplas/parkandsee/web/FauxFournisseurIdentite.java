@@ -48,7 +48,8 @@ final class FauxFournisseurIdentite implements AutoCloseable {
     static final String ADRESSE_RETOUR = "http://localhost:3000/api/auth/sso/retour";
 
     /** Un code d'autorisation délivré : le défi PKCE de la demande, et l'ID token qui sera remis en échange. */
-    private record Autorisation(String challenge, Map<String, Object> claims, boolean signerAvecAutreCle) {
+    private record Autorisation(String challenge, Map<String, Object> claims, boolean signerAvecAutreCle,
+                                String jetonBrut) {
     }
 
     private final HttpServer serveur;
@@ -60,6 +61,7 @@ final class FauxFournisseurIdentite implements AutoCloseable {
     final List<Map<String, String>> demandesDeJetons = new CopyOnWriteArrayList<>();
     private volatile boolean enPanne;
     private volatile Duration lenteur = Duration.ZERO;
+    private volatile String emetteurPublie;
     private final ExecutorService executeur = Executors.newCachedThreadPool();
 
     FauxFournisseurIdentite() {
@@ -71,7 +73,7 @@ final class FauxFournisseurIdentite implements AutoCloseable {
             throw new IllegalStateException(e);
         }
         serveur.createContext("/.well-known/openid-configuration", echange -> repondre(echange, 200, Map.of(
-                "issuer", emetteur(),
+                "issuer", emetteurPublie != null ? emetteurPublie : emetteur(),
                 "authorization_endpoint", emetteur() + "/authorize",
                 "token_endpoint", emetteur() + "/token",
                 "jwks_uri", emetteur() + "/jwks")));
@@ -89,6 +91,11 @@ final class FauxFournisseurIdentite implements AutoCloseable {
     /** Toutes les routes répondent 503 : le fournisseur est en panne. */
     void mettreEnPanne(boolean panne) {
         this.enPanne = panne;
+    }
+
+    /** L'émetteur annoncé dans la configuration publiée (null : le vrai) ; un autre émetteur doit être refusé. */
+    void publierEmetteur(String emetteur) {
+        this.emetteurPublie = emetteur;
     }
 
     /** Chaque réponse attend ce délai : le fournisseur est surchargé. */
@@ -121,7 +128,14 @@ final class FauxFournisseurIdentite implements AutoCloseable {
     /** Comme {@link #autoriser(String, Map)}, l'ID token pouvant être signé par une clé que le fournisseur ne publie pas. */
     String autoriser(String challenge, Map<String, Object> claims, boolean signerAvecAutreCle) {
         String code = UUID.randomUUID().toString();
-        codes.put(code, new Autorisation(challenge, claims, signerAvecAutreCle));
+        codes.put(code, new Autorisation(challenge, claims, signerAvecAutreCle, null));
+        return code;
+    }
+
+    /** Le fournisseur remettra cet ID token tel quel (par exemple un jeton non signé, à refuser). */
+    String autoriserAvecJeton(String challenge, String idToken) {
+        String code = UUID.randomUUID().toString();
+        codes.put(code, new Autorisation(challenge, Map.of(), false, idToken));
         return code;
     }
 
@@ -149,7 +163,8 @@ final class FauxFournisseurIdentite implements AutoCloseable {
                 "access_token", "jeton-d-acces-de-test",
                 "token_type", "Bearer",
                 "expires_in", 300,
-                "id_token", signer(autorisation.claims(), autorisation.signerAvecAutreCle() ? cleInconnue : cle)));
+                "id_token", autorisation.jetonBrut() != null ? autorisation.jetonBrut()
+                        : signer(autorisation.claims(), autorisation.signerAvecAutreCle() ? cleInconnue : cle)));
     }
 
     private static String signer(Map<String, Object> claims, RSAKey cle) {
