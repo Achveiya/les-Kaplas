@@ -99,6 +99,10 @@ public class FournisseurIdentite {
         try {
             reponse = http.postForObject(fournisseur.jetons(), new HttpEntity<>(formulaire, entetes), Map.class);
         } catch (RestClientResponseException refus) {
+            if (refus.getStatusCode().is5xxServerError()) {
+                throw new SsoException("FOURNISSEUR_INJOIGNABLE",
+                        "Fournisseur d'identité en erreur (HTTP " + refus.getStatusCode().value() + ")");
+            }
             throw new SsoException("ECHANGE_REFUSE",
                     "Le fournisseur d'identité a refusé l'échange du code (HTTP " + refus.getStatusCode().value() + ")");
         } catch (RestClientException panne) {
