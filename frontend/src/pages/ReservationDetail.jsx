@@ -7,8 +7,9 @@
  * Ouvert après la confirmation (Reservation.jsx) et depuis « Mes réservations » (MonCompte.jsx).
  *
  * - Réservation en cours : la référence RES-…, le créneau, le temps qu'il reste pour se présenter,
- *   « Je suis arrivé : payer ma place » (écran de paiement existant, Paiement.jsx) et « Annuler ma réservation »,
- *   avec une demande de confirmation (DELETE /api/reservations/{id}).
+ *   « Je suis arrivé » (POST /api/reservations/{id}/arrivee : le créneau est déjà payé, le stationnement démarre
+ *   jusqu'à sa fin) et « Annuler ma réservation », avec une demande de confirmation qui dit si elle sera remboursée
+ *   (DELETE /api/reservations/{id}).
  * - Réservation utilisée, annulée ou expirée : son état, et de quoi repartir (suivi du stationnement ou carte).
  * Le temps restant est recalculé à l'écran ; quand la limite de présentation est atteinte, la réservation est
  * relue : le serveur la donne alors comme expirée.
@@ -16,7 +17,7 @@
  * Un conducteur ne voit que ses propres réservations ; sans session, l'écran renvoie à la connexion.
  */
 import React, { useEffect, useRef, useState } from "react";
-import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ErreurReservationMessage,
   STYLES_RESERVATION,
@@ -27,7 +28,7 @@ import {
 } from "../components/Reservation";
 import { EcranStationnement, EnTeteEcran, formatEuros, formatHeure } from "../components/Stationnement";
 import { telechargerReservationIcs } from "../calendrier";
-import { DELAI_PRESENTATION_MIN, annulerReservation, fetchReservation } from "../reservations";
+import { DELAI_PRESENTATION_MIN, annulerReservation, arriverReservation, fetchReservation } from "../reservations";
 import { useSession } from "../session";
 import { formatDuree } from "./Paiement";
 
@@ -65,6 +66,8 @@ export default function ReservationDetail() {
   const [erreur, setErreur] = useState(null);
   const [essai, setEssai] = useState(0);
   const [annulation, setAnnulation] = useState({ envoi: false, erreur: null });
+  const [arrivee, setArrivee] = useState({ envoi: false, erreur: null });
+  const navigate = useNavigate();
   const dialogue = useRef(null);
   const boutonGarder = useRef(null);
 
@@ -123,10 +126,20 @@ export default function ReservationDetail() {
       });
   }
 
+  function signalerArrivee() {
+    setArrivee({ envoi: true, erreur: null });
+    arriverReservation(reservation.id)
+      .then((recu) => navigate(`/stationnement-actif?stationnementId=${recu.stationnementId}`, { replace: true }))
+      .catch((echec) => setArrivee({ envoi: false, erreur: echec.message ?? "L'arrivée n'a pas pu être enregistrée." }));
+  }
+
   const statut = echue ? "EXPIREE" : reservation?.statut;
   const enCours = statut === "CONFIRMEE";
   const debut = reservation ? new Date(reservation.debut).getTime() : null;
   const dureeMinutes = reservation ? Math.round((new Date(reservation.fin) - new Date(reservation.debut)) / 60_000) : null;
+  const payee = reservation?.montantPaye != null;
+  const arriveePossible = reservation?.arriveeDes != null && maintenant >= new Date(reservation.arriveeDes).getTime();
+  const remboursable = reservation?.annulationGratuiteJusqua != null && maintenant <= new Date(reservation.annulationGratuiteJusqua).getTime();
 
   return (
     <EcranStationnement>
@@ -181,7 +194,17 @@ export default function ReservationDetail() {
             </ErreurReservationMessage>
           )}
 
-          {enCours && (
+          {arrivee.erreur && (
+            <ErreurReservationMessage>
+              <strong>{arrivee.erreur}</strong>
+            </ErreurReservationMessage>
+          )}
+          {enCours && payee && (
+            <button type="button" onClick={signalerArrivee} disabled={!arriveePossible || arrivee.envoi} className="sta-bouton">
+              {arrivee.envoi ? "Démarrage..." : arriveePossible ? "Je suis arrivé" : `Arrivée possible dès ${formatHeure(reservation.arriveeDes)}`}
+            </button>
+          )}
+          {enCours && !payee && (
             <Link to={`/paiement?placeId=${reservation.placeId}&duree=${dureePaiementLaPlusProche(dureeMinutes)}`} className="sta-bouton">
               Je suis arrivé : payer ma place
             </Link>
@@ -192,7 +215,7 @@ export default function ReservationDetail() {
               <div className="sta-ligne">
                 État
                 <strong>
-                  <StatutReservation statut={statut} />
+                  <StatutReservation statut={statut} debut={reservation.debut} />
                 </strong>
               </div>
               <div className="sta-ligne">
@@ -224,13 +247,23 @@ export default function ReservationDetail() {
                 Véhicule <strong>{reservation.immatriculation}</strong>
               </div>
               <div className="sta-ligne">
-                Montant estimé <strong>{formatEuros(reservation.montantEstime)}</strong>
+                {payee ? "Payé" : "Montant estimé"} <strong>{formatEuros(payee ? reservation.montantPaye : reservation.montantEstime)}</strong>
               </div>
+              {reservation.montantRembourse != null && (
+                <div className="sta-ligne">
+                  Remboursé <strong>{formatEuros(reservation.montantRembourse)}</strong>
+                </div>
+              )}
             </div>
-            {enCours && (
-              <p className="sta-note" style={{ textAlign: "left" }}>
-                Réservation gratuite : le stationnement se paie à l'arrivée. Paiement simulé, aucun débit réel.
+            {enCours && payee && (
+              <p className={remboursable ? "res-politique" : "res-politique res-politique--non"}>
+                {remboursable
+                  ? `Annulation gratuite jusqu'à ${formatHeure(reservation.annulationGratuiteJusqua)}`
+                  : "Annulation possible, mais sans remboursement"}
               </p>
+            )}
+            {(statut === "EXPIREE" || (statut === "ANNULEE" && reservation.montantRembourse == null)) && payee && (
+              <p className="sta-note" style={{ textAlign: "left" }}>Non remboursé : annulation tardive ou absence de présentation.</p>
             )}
           </section>
 
@@ -254,8 +287,10 @@ export default function ReservationDetail() {
           <dialog ref={dialogue} className="res-dialogue" aria-labelledby="res-dialogue-titre" aria-describedby="res-dialogue-texte">
             <h2 id="res-dialogue-titre">Voulez-vous annuler cette réservation ?</h2>
             <p id="res-dialogue-texte">
-              La place {reservation.place} du {reservation.parking} sera remise à disposition des autres conducteurs. Vous
-              pourrez réserver à nouveau tant qu'une place est libre.
+              La place {reservation.place} du {reservation.parking} sera remise à disposition des autres conducteurs.{" "}
+              {payee && (remboursable
+                ? <strong>Vous serez remboursé de {formatEuros(reservation.montantPaye)}.</strong>
+                : <strong>Il est trop tard pour être remboursé : les {formatEuros(reservation.montantPaye)} restent dus.</strong>)}
             </p>
             <div className="res-dialogue-actions">
               <button type="button" onClick={confirmerAnnulation} disabled={annulation.envoi} className="sta-bouton res-bouton-danger">
@@ -276,11 +311,11 @@ function messageStatut(statut, reservation, maintenant) {
   const lieu = `Place ${reservation.place} · ${reservation.parking}`;
   switch (statut) {
     case "CONFIRMEE":
-      return `${lieu}. Elle vous est tenue, ${formatJourHeure(reservation.debut, maintenant)}.`;
+      return `${lieu}. Elle vous est tenue, ${formatJourHeure(reservation.debut, maintenant)}. Le créneau est payé : rien à régler sur place.`;
     case "HONOREE":
       return `${lieu}. Vous vous êtes présenté : votre stationnement a démarré.`;
     case "ANNULEE":
-      return `${lieu}. Vous avez annulé cette réservation : la place a été remise à disposition.`;
+      return `${lieu}. Vous avez annulé cette réservation : la place a été remise à disposition.${reservation.montantRembourse != null ? " Vous avez été remboursé." : ""}`;
     default:
       return `${lieu}. Vous ne vous êtes pas présenté avant ${formatHeure(reservation.limitePresentation)} : la réservation a expiré.`;
   }

@@ -263,11 +263,12 @@ function Rubrique({ titre, children }) {
   );
 }
 
-/** Le stationnement payé avec ce compte dont la fin n'est pas passée ; celui qui se termine le plus tôt s'il y en a plusieurs. */
+/** Le stationnement payé avec ce compte dont la fin n'est pas passée ; le plus récent s'il y en a plusieurs. */
 function stationnementEnCours(paiements, maintenant = Date.now()) {
+  // Le plus récent : celui que le conducteur vient de payer, pas un ancien qui se termine plus tôt.
   return (paiements ?? [])
     .filter((paiement) => new Date(paiement.finPrevue).getTime() > maintenant)
-    .sort((a, b) => new Date(a.finPrevue) - new Date(b.finPrevue))[0];
+    .sort((a, b) => new Date(b.datePaiement) - new Date(a.datePaiement))[0];
 }
 
 function resumePaiements(paiements, erreur) {
@@ -382,7 +383,7 @@ function MesReservations({ reservations, erreur }) {
                     {formatDateHeure(reservation.debut)} · {reservation.reference}
                   </small>
                 </span>
-                <StatutReservation statut={reservation.statut} />
+                <StatutReservation statut={reservation.statut} debut={reservation.debut} />
               </Link>
             </li>
           ))}

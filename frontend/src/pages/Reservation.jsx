@@ -9,20 +9,22 @@
  *
  * Les règles du serveur sont vérifiées ici avant l'envoi, avec un message clair : arrivée entre maintenant et
  * 24 heures plus tard, durée de 30 minutes à 24 heures, une seule réservation en cours par conducteur.
- * La réservation est gratuite : le stationnement se paie à l'arrivée, dans les 15 minutes qui suivent le début
- * du créneau.
+ * Le créneau se paie à la réservation (paiement simulé). L'annulation est remboursée en entier jusqu'à 30 minutes
+ * avant l'arrivée ; après, ou si le conducteur ne vient pas, le montant est conservé. À l'arrivée, il n'y a rien à
+ * repayer : le stationnement couvre exactement le créneau.
  *
  * Accès : sans session, l'écran renvoie à la connexion puis revient ici ; un compte agent y lit que la
  * réservation est faite pour les conducteurs. Si la session expire pendant la saisie, il renvoie à la connexion.
  */
 import React, { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { fetchPlace } from "../api";
+import { CARTES_DE_TEST, fetchPlace } from "../api";
 import { ErreurReservationMessage, STYLES_RESERVATION, formatJourHeure } from "../components/Reservation";
 import { BarreAction, EcranStationnement, EnTeteEcran, formatEuros, formatHeure } from "../components/Stationnement";
 import { peutControler } from "../controle";
 import {
   AVANCE_MAX_HEURES,
+  DELAI_ANNULATION_GRATUITE_MIN,
   DELAI_PRESENTATION_MIN,
   erreurCreneau,
   fetchMesReservations,
@@ -46,6 +48,12 @@ const ARRIVEES = [
 /** Durées proposées, en minutes ; les autres durées sont dans la liste déroulante. */
 const DUREES = [30, 60, 120, 240];
 const AUTRES_DUREES = [90, 180, 360, 480, 720, 1440];
+/** Moyens de paiement du créneau (paiement simulé, aucun débit réel). */
+const CARTE_TEST = CARTES_DE_TEST[0].numero;
+const MOYENS = [
+  { cle: "cb", libelle: `Carte •••• ${CARTE_TEST.slice(-4)}`, moyen: "CB", numeroCarte: CARTE_TEST },
+  { cle: "apple", libelle: "Apple Pay", moyen: "APPLE_PAY" },
+];
 const NOMS_TYPES = { STANDARD: "Place voiture", PMR: "Place PMR", ELECTRIQUE: "Place avec recharge électrique", MOTO: "Place moto" };
 
 /** L'heure donnée, sans les secondes : c'est la précision d'un créneau. */
@@ -74,6 +82,7 @@ export default function Reservation() {
   const [autreDuree, setAutreDuree] = useState(String(AUTRES_DUREES[0]));
   /** "creneau" : choix du créneau ; "recapitulatif" : vérification avant de confirmer. */
   const [etape, setEtape] = useState("creneau");
+  const [moyenCle, setMoyenCle] = useState(MOYENS[0].cle);
   const [erreur, setErreur] = useState(null);
   const [envoi, setEnvoi] = useState(false);
   const erreurRef = useRef(null);
@@ -129,7 +138,10 @@ export default function Reservation() {
   const debut = choix.minutes != null ? aLaMinute(maintenant + choix.minutes * 60_000) : heurePrecise ? new Date(heurePrecise) : null;
   const invalide = erreurCreneau(debut, dureeMinutes, maintenant);
   const fin = debut && !invalide ? new Date(debut.getTime() + dureeMinutes * 60_000) : null;
-  const montantEstime = place ? (place.tarifHoraire * dureeMinutes) / 60 : null;
+  const montantEstime = place ? Math.round(place.tarifHoraire * dureeMinutes * 100 / 60) / 100 : null;
+  const annulationGratuiteJusqua = debut && !invalide ? new Date(debut.getTime() - DELAI_ANNULATION_GRATUITE_MIN * 60_000) : null;
+  // Arrivée dans moins de 30 min : l'annulation n'est déjà plus remboursée, il faut le dire avant de payer.
+  const sansRemboursement = annulationGratuiteJusqua != null && annulationGratuiteJusqua <= maintenant;
 
   function continuer(evenement) {
     evenement.preventDefault();
@@ -154,7 +166,8 @@ export default function Reservation() {
     }
     setEnvoi(true);
     setErreur(null);
-    reserver({ placeId: place.id, debut: debutEnvoye, dureeMinutes })
+    const moyen = MOYENS.find((m) => m.cle === moyenCle);
+    reserver({ placeId: place.id, debut: debutEnvoye, dureeMinutes, moyen: moyen.moyen, numeroCarte: moyen.numeroCarte })
       .then((reservation) => navigate(`/reservation-detail?id=${reservation.id}`, { replace: true, state: { nouvelle: true } }))
       .catch((echec) => {
         setErreur({ code: echec.code, message: echec.message ?? "La réservation n'a pas pu être enregistrée. Réessayez dans un instant." });
@@ -344,9 +357,8 @@ export default function Reservation() {
 
           <BarreAction>
             <button type="submit" className="sta-bouton">
-              Continuer
+              {fin ? `Continuer · ${formatEuros(montantEstime)}` : "Continuer"}
             </button>
-            <p className="sta-note">Réservation gratuite : le stationnement se paie à l'arrivée.</p>
           </BarreAction>
         </form>
       )}
@@ -382,13 +394,31 @@ export default function Reservation() {
               </strong>
             </div>
             <div className="sta-ligne">
-              Montant estimé du stationnement <strong>{formatEuros(montantEstime)}</strong>
+              Total <strong>{formatEuros(montantEstime)}</strong>
             </div>
           </div>
-          <p className="res-texte">
-            La réservation est gratuite et rien n'est débité maintenant : vous payez le stationnement à votre arrivée. Sans
-            paiement avant l'heure limite, la réservation expire et la place est remise à disposition.
+
+          <p className={sansRemboursement ? "res-politique res-politique--non" : "res-politique"}>
+            {sansRemboursement
+              ? "Arrivée dans moins de 30 min : cette réservation ne sera pas remboursée en cas d'annulation."
+              : `Annulation gratuite jusqu'à ${formatJourHeure(annulationGratuiteJusqua, maintenant)}`}
           </p>
+          <p className="res-texte" style={{ fontSize: 13.5 }}>
+            Vous payez maintenant le créneau entier. À l'arrivée, il n'y a rien à repayer. Sans présentation avant{" "}
+            {formatHeure(limitePresentation(debut))}, la place est libérée et le montant n'est pas remboursé.
+          </p>
+
+          <fieldset className="res-groupe">
+            <legend>Paiement</legend>
+            <div className="res-choix">
+              {MOYENS.map((m) => (
+                <label key={m.cle}>
+                  <input type="radio" name="moyen" checked={moyenCle === m.cle} onChange={() => setMoyenCle(m.cle)} />
+                  <span>{m.libelle}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           {erreur && (
             <div ref={erreurRef}>
@@ -401,8 +431,9 @@ export default function Reservation() {
           )}
 
           <BarreAction>
+            <p className="sta-note">Paiement simulé : aucun débit réel.</p>
             <button type="button" onClick={confirmer} disabled={envoi} className="sta-bouton">
-              {envoi ? "Réservation en cours..." : "Confirmer la réservation"}
+              {envoi ? "Paiement en cours..." : `Payer et réserver · ${formatEuros(montantEstime)}`}
             </button>
             <button type="button" onClick={() => setEtape("creneau")} disabled={envoi} className="sta-bouton sta-bouton--secondaire">
               Modifier le créneau

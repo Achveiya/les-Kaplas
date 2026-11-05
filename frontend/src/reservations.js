@@ -47,8 +47,25 @@ const MESSAGE_PAR_DEFAUT = "La demande n'a pas pu aboutir. Réessayez dans un in
  * POST /api/reservations : réserve la place sur le créneau. `debut` est une Date ; elle est envoyée en heure locale,
  * à la minute. Renvoie la réservation confirmée (référence, créneau, limite de présentation).
  */
-export function reserver({ placeId, debut, dureeMinutes }) {
-  return appeler("/api/reservations", { method: "POST", corps: { placeId, debut: heureLocaleIso(debut), dureeMinutes } });
+export function reserver({ placeId, debut, dureeMinutes, moyen, numeroCarte }) {
+  return appeler("/api/reservations", {
+    method: "POST",
+    corps: { placeId, debut: heureLocaleIso(debut), dureeMinutes, moyen, numeroCarte },
+  });
+}
+
+/** Le conducteur est arrivé : le stationnement démarre jusqu'à la fin du créneau déjà payé. Renvoie le reçu. */
+export function arriverReservation(reservationId) {
+  return appeler(`/api/reservations/${reservationId}/arrivee`, { method: "POST" });
+}
+
+/** Annulation remboursée jusqu'à 30 min avant l'arrivée (règle du serveur). */
+export const DELAI_ANNULATION_GRATUITE_MIN = 30;
+
+/** « À venir » tant que le créneau n'a pas commencé, « En cours » ensuite. */
+export function libelleStatut(reservation, maintenant = Date.now()) {
+  if (reservation.statut === "CONFIRMEE") return new Date(reservation.debut) > maintenant ? "À venir" : "En cours";
+  return STATUTS_RESERVATION[reservation.statut] ?? reservation.statut;
 }
 
 /** GET /api/reservations : les réservations du conducteur, de la plus récente à la plus ancienne. */
