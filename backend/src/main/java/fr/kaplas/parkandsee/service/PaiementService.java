@@ -20,6 +20,8 @@ import fr.kaplas.parkandsee.repository.UtilisateurRepository;
 import fr.kaplas.parkandsee.repository.VehiculeRepository;
 import fr.kaplas.parkandsee.web.dto.PaiementDto;
 import fr.kaplas.parkandsee.web.dto.PaiementRequete;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +46,8 @@ public class PaiementService {
      * données de test. Il sert aussi au conducteur connecté ; seul le compte est rattaché au paiement.
      */
     public static final String IMMATRICULATION_TEST = "AB-123-CD";
+
+    private static final Logger log = LoggerFactory.getLogger(PaiementService.class);
 
     private final PlaceRepository placeRepository;
     private final VehiculeRepository vehiculeRepository;
@@ -189,6 +193,8 @@ public class PaiementService {
         Paiement paiement = new Paiement(stationnement, montant, requete.moyen(), date);
         paiement.setStatut(StatutPaiement.VALIDE);
         paiement.setReferenceTransaction(reference);
+        // Trace du paiement : PaiementRequete.toString() masque le numéro de carte, qui n'est jamais écrit dans un log.
+        log.info("Paiement accepté : {} → {} EUR, référence {}", requete, montant, reference);
         paiement.setPeriode(type, periodeDebut, periodeFin);
         paiement.setUtilisateur(payeur);
         return versDto(paiementRepository.save(paiement));

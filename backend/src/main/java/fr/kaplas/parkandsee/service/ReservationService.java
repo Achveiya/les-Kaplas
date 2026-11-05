@@ -159,6 +159,8 @@ public class ReservationService {
                 vehicule, debut, debut.plusMinutes(duree), debut.plusMinutes(DELAI_PRESENTATION_MINUTES),
                 maintenant.truncatedTo(ChronoUnit.SECONDS));
         reservation.payer(montant, requete.moyen(), referenceTransaction);
+        // ReservationRequete.toString() masque le numéro de carte.
+        log.info("Réservation payée : {} → {} EUR, référence {}", requete, montant, referenceTransaction);
         reservation = reservationRepository.save(reservation);
         occupationService.changerStatut(place, StatutPlace.RESERVEE, maintenant);
 
