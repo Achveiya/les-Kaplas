@@ -46,7 +46,8 @@ export default function NavigationAgent({ actif }) {
 }
 
 const STYLES = `
-  .nav-agent { display: flex; gap: 24px; border-bottom: 1px solid ${theme.border}; overflow-x: auto; }
+  .nav-agent { display: flex; gap: 24px; border-bottom: 1px solid ${theme.border}; overflow-x: auto; scrollbar-width: none; }
+  .nav-agent::-webkit-scrollbar { display: none; }
   .nav-agent a {
     flex-shrink: 0; min-height: 44px; display: flex; align-items: center; margin-bottom: -1px;
     border-bottom: 2px solid transparent; color: ${theme.muted}; font-size: 14px; font-weight: 500; text-decoration: none;

@@ -19,7 +19,7 @@ const C = COULEURS_AGENT;
 export const STYLES_AGENT = `
   .sta-fond:has(.ag) { background: #FFFFFF; }
   .ag { display: flex; flex-direction: column; gap: 0; }
-  .ag-section + .ag-section { margin-top: 32px; }
+  .ag-section { margin-top: 36px; }
   .ag h2 {
     margin: 0 0 12px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ${theme.muted};
   }
@@ -33,7 +33,7 @@ export const STYLES_AGENT = `
   }
   .ag-plaque input[aria-invalid="true"] { border-color: ${C.rouge}; }
   .ag-plaque input:focus-visible, .ag-bouton:focus-visible, .ag-lien:focus-visible, .ag-ligne-parking:focus-visible { outline: 2px solid ${theme.accent}; outline-offset: 2px; }
-  .ag-bouton {
+  .ag-bouton { box-sizing: border-box;
     display: inline-flex; align-items: center; justify-content: center; padding: 0 22px; min-height: 48px; border: 0; border-radius: 8px;
     background: ${theme.ink}; color: #FFFFFF; font: 600 15px inherit; font-family: inherit; text-decoration: none; cursor: pointer;
   }

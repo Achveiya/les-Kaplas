@@ -148,7 +148,7 @@ export default function SuiviOccupation() {
       <div className="suo-titre">
         <h1 className="ctl-titre">Suivi de l'occupation</h1>
         <p className="ctl-texte">
-          Évolution du taux d'occupation des places, relevé tous les quarts d'heure, pour anticiper la demande.
+          Évolution du taux d'occupation des places, pour anticiper la demande.
         </p>
       </div>
 
@@ -322,7 +322,10 @@ function GraphiqueOccupation({ donnees }) {
   }, [points, pas]);
 
   const graduationsTemps = useMemo(() => graduations(debut, fin, largeurTrace), [debut, fin, largeurTrace]);
-  const indicePic = points.reduce((meilleur, p, i) => (p.taux > points[meilleur].taux ? i : meilleur), 0);
+  // Le pic est le plus haut relevé (tauxMax de l'intervalle quand les points sont des moyennes) : c'est le même
+  // chiffre que « Pic d'occupation » au-dessus du graphique.
+  const valeurPic = (p) => p.tauxMax ?? p.taux;
+  const indicePic = points.reduce((meilleur, p, i) => (valeurPic(p) > valeurPic(points[meilleur]) ? i : meilleur), 0);
   const dernier = points.length - 1;
   const hauteur = MARGES.haut + HAUTEUR_TRACE + MARGES.bas;
 
@@ -398,9 +401,8 @@ function GraphiqueOccupation({ donnees }) {
           );
         })}
 
-        {/* Repères : le point le plus haut de la courbe et la dernière valeur. Sur une période regroupée, le plus haut
-            point de la courbe est une moyenne : il peut être plus bas que le pic relevé (chiffre clé au-dessus). */}
-        <Repere point={points[indicePic]} libelle={`${formatTaux.format(points[indicePic].taux)} %`} largeur={largeur} y={y} />
+        {/* Repères : l'intervalle du pic (avec la valeur du pic relevé, comme le chiffre clé) et la dernière valeur. */}
+        <Repere point={points[indicePic]} libelle={`pic ${formatTaux.format(valeurPic(points[indicePic]))} %`} largeur={largeur} y={y} />
         {dernier !== indicePic && (
           <g>
             <circle cx={points[dernier].px} cy={points[dernier].py} r="4" fill={theme.accent} stroke={theme.surface} strokeWidth="2" />
