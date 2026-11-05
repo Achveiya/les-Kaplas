@@ -14,14 +14,25 @@
  *
  * Un agent de contrôle connecté arrive sur son écran de contrôle (US10), un conducteur sur la carte.
  *
+ * US15 (SCRUM-30) : si le SSO de l'organisation est configuré (GET /api/auth/sso/config), le bouton « Se connecter
+ * avec … » envoie vers le fournisseur d'identité. Le formulaire e-mail / mot de passe reste toujours proposé.
+ *
  * Le bloc "Mode démonstration" (rappel des e-mails des comptes de test) n'existe qu'en développement :
  * il est absent de l'application compilée pour la production.
  */
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, useRetourApresConnexion } from "../components/Compte";
 import { STYLES_STATIONNEMENT } from "../components/Stationnement";
-import { EMAIL_AGENT_DEMO, EMAIL_COMPTE_DEMO, continuerSansCompte, seConnecter, useSession } from "../session";
+import {
+  EMAIL_AGENT_DEMO,
+  EMAIL_COMPTE_DEMO,
+  adresseConnexionSso,
+  continuerSansCompte,
+  fetchConfigurationSso,
+  seConnecter,
+  useSession,
+} from "../session";
 
 export default function Connexion() {
   const session = useSession();
@@ -32,6 +43,16 @@ export default function Connexion() {
   const [motDePasse, setMotDePasse] = useState("");
   const [erreur, setErreur] = useState(null);
   const [envoi, setEnvoi] = useState(false);
+  const [sso, setSso] = useState(null);
+
+  // US15 - Le bouton du compte professionnel n'apparaît que si le serveur le propose.
+  useEffect(() => {
+    let actif = true;
+    fetchConfigurationSso().then((configuration) => actif && setSso(configuration.actif ? configuration : null));
+    return () => {
+      actif = false;
+    };
+  }, []);
 
   // Déjà connecté : rien à faire ici.
   if (session && !envoi) return <Navigate to={retour} replace />;
@@ -94,6 +115,12 @@ export default function Connexion() {
         </form>
 
         <div className="cpt-separateur">ou</div>
+
+        {sso && (
+          <a href={adresseConnexionSso()} className="sta-bouton sta-bouton--secondaire">
+            Se connecter avec {sso.libelle}
+          </a>
+        )}
 
         <button type="button" onClick={entrerSansCompte} className="sta-bouton sta-bouton--secondaire">
           Continuer sans compte
