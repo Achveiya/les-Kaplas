@@ -534,6 +534,10 @@ const STYLES_PARKING = `
   /* Caractéristiques */
   .parc-caracteristiques { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr; gap: 14px 24px; }
   .parc-caracteristiques li { display: flex; align-items: center; gap: 12px; font-size: 14.5px; }
+  /* Version sobre : listes à filets, sans icône décorative (les liens « carte » et « m'y guider » restent en texte). */
+  .parc-caracteristiques li > svg, .parc-confiance li > svg, .parc-liens svg { display: none; }
+  .parc-caracteristiques { gap: 0 24px; }
+  .parc-caracteristiques li { padding: 10px 0; border-bottom: 1px solid ${theme.border}; }
   .parc-caracteristiques svg { flex-shrink: 0; color: ${theme.accent}; }
 
   .parc-dimensions { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }

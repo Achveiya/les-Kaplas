@@ -15,6 +15,8 @@ const CLE_INVITE = "parkandsee.invite";
 export const EMAIL_COMPTE_DEMO = "camille.martin@example.com";
 /** E-mail de l'agent de contrôle du jeu de données de test (US10) ; même mot de passe de test. */
 export const EMAIL_AGENT_DEMO = "sami.durand@example.com";
+/** E-mail du gestionnaire du jeu de données de test (US12) ; même mot de passe de test. */
+export const EMAIL_GESTIONNAIRE_DEMO = "nathalie.roux@example.com";
 
 /** Erreur d'un appel de compte : `code` stable (ex. "EMAIL_DEJA_UTILISE"), `message` à afficher, `statut` HTTP. */
 export class ErreurCompte extends Error {
@@ -121,6 +123,31 @@ export async function inscrire({ prenom, nom, email, motDePasse }) {
 /** POST /api/auth/connexion : ouvre la session ; ErreurCompte "IDENTIFIANTS_INCORRECTS" sinon. */
 export async function seConnecter({ email, motDePasse }) {
   const ouverte = await appeler("/api/auth/connexion", { methode: "POST", corps: { email, motDePasse } });
+  definirSession({ jeton: ouverte.jeton, utilisateur: ouverte.utilisateur });
+  return ouverte.utilisateur;
+}
+
+// US15 - Connexion par le compte professionnel (SSO OpenID Connect). Le navigateur part vers le fournisseur
+// d'identité par /api/auth/sso/autorisation ; au retour, le serveur renvoie vers /connexion/sso?code=… et ce code à
+// usage unique est échangé ici contre une session ordinaire.
+
+/** GET /api/auth/sso/config : { actif, libelle }. Le SSO n'est pas proposé si le serveur ne répond pas. */
+export async function fetchConfigurationSso() {
+  try {
+    return await appeler("/api/auth/sso/config");
+  } catch {
+    return { actif: false, libelle: null };
+  }
+}
+
+/** L'adresse qui lance la connexion par le compte professionnel (navigation complète, pas un appel fetch). */
+export function adresseConnexionSso() {
+  return `${API_BASE_URL}/api/auth/sso/autorisation`;
+}
+
+/** POST /api/auth/sso/echange : ouvre la session du compte professionnel ; ErreurCompte "CODE_SSO_INVALIDE" sinon. */
+export async function echangerCodeSso(code) {
+  const ouverte = await appeler("/api/auth/sso/echange", { methode: "POST", corps: { code } });
   definirSession({ jeton: ouverte.jeton, utilisateur: ouverte.utilisateur });
   return ouverte.utilisateur;
 }

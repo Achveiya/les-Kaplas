@@ -3,6 +3,7 @@ package fr.kaplas.parkandsee.service;
 import fr.kaplas.parkandsee.domain.Paiement;
 import fr.kaplas.parkandsee.domain.Parking;
 import fr.kaplas.parkandsee.domain.Place;
+import fr.kaplas.parkandsee.domain.Reservation;
 import fr.kaplas.parkandsee.domain.Stationnement;
 import fr.kaplas.parkandsee.domain.StatutPaiement;
 import fr.kaplas.parkandsee.domain.StatutPlace;
@@ -11,6 +12,7 @@ import fr.kaplas.parkandsee.domain.TypePaiement;
 import fr.kaplas.parkandsee.domain.Utilisateur;
 import fr.kaplas.parkandsee.domain.Vehicule;
 import fr.kaplas.parkandsee.domain.Zone;
+import fr.kaplas.parkandsee.repository.AllocationPlaceRepository;
 import fr.kaplas.parkandsee.repository.PaiementRepository;
 import fr.kaplas.parkandsee.repository.PlaceRepository;
 import fr.kaplas.parkandsee.repository.StationnementRepository;
@@ -18,6 +20,8 @@ import fr.kaplas.parkandsee.repository.UtilisateurRepository;
 import fr.kaplas.parkandsee.repository.VehiculeRepository;
 import fr.kaplas.parkandsee.web.dto.PaiementDto;
 import fr.kaplas.parkandsee.web.dto.PaiementRequete;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,22 +47,32 @@ public class PaiementService {
      */
     public static final String IMMATRICULATION_TEST = "AB-123-CD";
 
+    private static final Logger log = LoggerFactory.getLogger(PaiementService.class);
+
     private final PlaceRepository placeRepository;
     private final VehiculeRepository vehiculeRepository;
     private final StationnementRepository stationnementRepository;
     private final PaiementRepository paiementRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final SimulateurPaiement simulateurPaiement;
+    private final ReservationService reservationService;
+    private final AllocationPlaceRepository allocationRepository;
+    private final OccupationService occupationService;
 
     public PaiementService(PlaceRepository placeRepository, VehiculeRepository vehiculeRepository,
                            StationnementRepository stationnementRepository, PaiementRepository paiementRepository,
-                           UtilisateurRepository utilisateurRepository, SimulateurPaiement simulateurPaiement) {
+                           UtilisateurRepository utilisateurRepository, SimulateurPaiement simulateurPaiement,
+                           ReservationService reservationService,
+                           AllocationPlaceRepository allocationRepository, OccupationService occupationService) {
         this.placeRepository = placeRepository;
         this.vehiculeRepository = vehiculeRepository;
         this.stationnementRepository = stationnementRepository;
         this.paiementRepository = paiementRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.simulateurPaiement = simulateurPaiement;
+        this.reservationService = reservationService;
+        this.allocationRepository = allocationRepository;
+        this.occupationService = occupationService;
     }
 
     /**
@@ -81,11 +95,27 @@ public class PaiementService {
 
     /** Paiement accepté : le stationnement est créé (au nom du payeur s'il est connecté) et la place passe à "occupée". */
     private PaiementDto payerPlace(PaiementRequete requete, Utilisateur payeur) {
-        Place place = placeRepository.findById(requete.placeId())
+        // La place est verrouillée jusqu'à la fin du paiement (US5) : deux paiements, ou un paiement et l'expiration
+        // de sa réservation, ne peuvent pas la prendre en même temps.
+        Place place = placeRepository.verrouiller(requete.placeId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Place introuvable : " + requete.placeId()));
-        if (place.getStatut() != StatutPlace.LIBRE) {
+        LocalDateTime maintenant = LocalDateTime.now();
+        // US5 - Une place réservée ne se paie que par le conducteur qui l'a réservée, avant la limite de présentation.
+        Reservation reservation = place.getStatut() == StatutPlace.RESERVEE
+                ? reservationService.reservationActive(place.getId(), payeur, maintenant).orElse(null) : null;
+        if (place.getStatut() != StatutPlace.LIBRE && reservation == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette place n'est plus libre.");
+        }
+        // Réservation déjà payée : le conducteur signale son arrivée, il ne repaie pas.
+        if (reservation != null && reservation.getMontantPaye() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Votre réservation est déjà payée : signalez votre arrivée depuis la réservation.");
+        }
+        // SCRUM-65 - Une place allouée à un employé pendant la durée payée n'est pas disponible pour les usagers.
+        if (allocationRepository.compterChevauchements(place.getId(), maintenant,
+                maintenant.plusMinutes(requete.dureeMinutes())) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette place est attribuée au personnel du parking.");
         }
         Vehicule vehicule = vehiculeRepository.findByImmatriculation(IMMATRICULATION_TEST)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
@@ -94,14 +124,43 @@ public class PaiementService {
         BigDecimal montant = calculerMontant(place.getZone().getParking().getTarifHoraire(), requete.dureeMinutes());
         String reference = simulateurPaiement.autoriser(requete.moyen(), requete.numeroCarte());
 
-        LocalDateTime maintenant = LocalDateTime.now();
         LocalDateTime fin = maintenant.plusMinutes(requete.dureeMinutes());
         Stationnement stationnement = stationnementRepository.save(new Stationnement(vehicule, place,
                 payeur, maintenant, fin));
-        place.setStatut(StatutPlace.OCCUPEE);
+        occupationService.changerStatut(place, StatutPlace.OCCUPEE, maintenant);
+        if (reservation != null) {
+            // Le conducteur s'est présenté : sa réservation est honorée.
+            reservationService.honorer(reservation, stationnement, maintenant);
+        }
 
         return enregistrer(stationnement, payeur, montant, requete, reference, maintenant,
                 TypePaiement.INITIAL, maintenant, fin);
+    }
+
+    /**
+     * Arrivée du conducteur sur sa réservation payée d'avance : le stationnement démarre maintenant et se termine à la
+     * fin du créneau réservé, sans nouveau paiement. Le paiement fait à la réservation devient le reçu du
+     * stationnement (même montant, même référence).
+     */
+    @Transactional
+    public PaiementDto arriver(Long reservationId, Long utilisateurId) {
+        LocalDateTime maintenant = LocalDateTime.now();
+        Reservation reservation = reservationService.preparerArrivee(reservationId, utilisateurId, maintenant);
+        Place place = reservation.getPlace();
+        Utilisateur conducteur = reservation.getUtilisateur();
+
+        Stationnement stationnement = stationnementRepository.save(new Stationnement(reservation.getVehicule(), place,
+                conducteur, maintenant, reservation.getFin()));
+        occupationService.changerStatut(place, StatutPlace.OCCUPEE, maintenant);
+        reservationService.honorer(reservation, stationnement, maintenant);
+
+        Paiement paiement = new Paiement(stationnement, reservation.getMontantPaye(), reservation.getMoyenPaiement(),
+                reservation.getCreeLe());
+        paiement.setStatut(StatutPaiement.VALIDE);
+        paiement.setReferenceTransaction(reservation.getReferenceTransaction());
+        paiement.setPeriode(TypePaiement.INITIAL, reservation.getDebut(), reservation.getFin());
+        paiement.setUtilisateur(conducteur);
+        return versDto(paiementRepository.save(paiement));
     }
 
     /** Paiement accepté : la fin prévue du stationnement est repoussée de la durée payée. */
@@ -134,6 +193,8 @@ public class PaiementService {
         Paiement paiement = new Paiement(stationnement, montant, requete.moyen(), date);
         paiement.setStatut(StatutPaiement.VALIDE);
         paiement.setReferenceTransaction(reference);
+        // Trace du paiement : PaiementRequete.toString() masque le numéro de carte, qui n'est jamais écrit dans un log.
+        log.info("Paiement accepté : {} → {} EUR, référence {}", requete, montant, reference);
         paiement.setPeriode(type, periodeDebut, periodeFin);
         paiement.setUtilisateur(payeur);
         return versDto(paiementRepository.save(paiement));
@@ -154,7 +215,7 @@ public class PaiementService {
     }
 
     /** Tarif horaire x durée, arrondi au centime. */
-    static BigDecimal calculerMontant(BigDecimal tarifHoraire, int dureeMinutes) {
+    public static BigDecimal calculerMontant(BigDecimal tarifHoraire, int dureeMinutes) {
         return tarifHoraire.multiply(BigDecimal.valueOf(dureeMinutes))
                 .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
     }

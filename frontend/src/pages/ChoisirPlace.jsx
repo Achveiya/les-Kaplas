@@ -14,7 +14,9 @@
  * GET /api/parkings/{id} (nom, tarif), GET /api/parkings/{id}/zones (zones et niveaux) et
  * GET /api/zones/{id}/places (statut, type et position de chaque place sur le plan).
  * La place du stationnement en cours du conducteur (GET /api/stationnements/{id}) porte l'étiquette "Vous".
- * Une place libre se choisit d'un clic, puis "Choisir cette place" mène au paiement (US2).
+ * Une place libre se choisit d'un clic, puis « Réserver » : « Maintenant » mène au paiement (US2), « Plus tard » à
+ * la réservation payée d'avance (US5, Reservation.jsx).
+ * La place que le conducteur connecté a réservée (GET /api/reservations) porte l'étiquette "Réservée".
  *
  * US3 : la fiche de la place choisie affiche sa longueur, sa largeur et sa hauteur maximale, et dit si elle est
  * adaptée au véhicule du conducteur (GET /api/vehicule pour son gabarit ; le serveur compare et renvoie
@@ -28,10 +30,12 @@
  */
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchParking, fetchParkings, fetchPlaces, fetchStationnement, fetchVehicule, fetchZones } from "../api";
+import { fetchParking, fetchParkings, fetchPlaces, fetchStationnement, fetchZones } from "../api";
+import SelecteurGabarit from "../components/SelecteurGabarit";
+import { useGabarit } from "../gabarit";
 import BandeauDemo from "../components/BandeauDemo";
 import {
-  BoutonChoisir,
+  ActionPlace,
   EclairIcon,
   formatMetres,
   formatTarif,
@@ -44,6 +48,9 @@ import {
   STYLES_FICHE,
 } from "../components/PlanPlaces";
 import { lireStationnementId } from "../components/Stationnement";
+import { peutControler } from "../controle";
+import { fetchMesReservations, reservationEnCours } from "../reservations";
+import { useSession } from "../session";
 import { theme } from "../theme";
 
 export default function ChoisirPlace() {
@@ -60,7 +67,30 @@ export default function ChoisirPlace() {
   const [plan, setPlan] = useState([]);
   const [placeId, setPlaceId] = useState(null);
   /** Le véhicule du conducteur (US3), pour rappeler son gabarit à côté des dimensions de la place. */
-  const [vehicule, setVehicule] = useState(null);
+  // Gabarit choisi par le conducteur : c'est à lui que chaque place est comparée.
+  const gabarit = useGabarit();
+  const vehicule = { immatriculation: gabarit.libelle, longueur: gabarit.longueur, largeur: gabarit.largeur, hauteur: gabarit.hauteur };
+  /** La réservation en cours du conducteur connecté (US5), pour la repérer sur le plan. */
+  const [maReservation, setMaReservation] = useState(null);
+  const session = useSession();
+  const conducteurConnecte = session != null && !peutControler(session.utilisateur);
+
+  useEffect(() => {
+    if (!conducteurConnecte) {
+      setMaReservation(null);
+      return undefined;
+    }
+    let annule = false;
+    fetchMesReservations()
+      .then((reservations) => {
+        if (!annule) setMaReservation(reservationEnCours(reservations) ?? null);
+      })
+      // Sans la liste, le plan reste utilisable : la place réservée y apparaît simplement comme non libre.
+      .catch(() => {});
+    return () => {
+      annule = true;
+    };
+  }, [conducteurConnecte]);
   const [loading, setLoading] = useState(true);
   const [erreur, setErreur] = useState(null);
 
@@ -77,17 +107,6 @@ export default function ChoisirPlace() {
     };
   }, []);
 
-  useEffect(() => {
-    let annule = false;
-    fetchVehicule()
-      .then((data) => {
-        if (!annule) setVehicule(data);
-      })
-      .catch(() => {});
-    return () => {
-      annule = true;
-    };
-  }, []);
 
   // 1. Charger le parking, ses zones et le stationnement en cours du conducteur (s'il en a un).
   useEffect(() => {
@@ -130,7 +149,7 @@ export default function ChoisirPlace() {
     setLoading(true);
     setPlaceId(null);
 
-    Promise.all(zonesDuNiveau.map((zone) => fetchPlaces(zone.id).then((places) => ({ zone, places }))))
+    Promise.all(zonesDuNiveau.map((zone) => fetchPlaces(zone.id, undefined, gabarit).then((places) => ({ zone, places }))))
       .then((data) => {
         if (!annule) setPlan(data);
       })
@@ -144,7 +163,7 @@ export default function ChoisirPlace() {
     return () => {
       annule = true;
     };
-  }, [zones, niveau]);
+  }, [zones, niveau, gabarit]);
 
   const niveaux = useMemo(() => niveauxDe(zones), [zones]);
   const toutesLesPlaces = plan.flatMap((p) => p.places);
@@ -186,6 +205,7 @@ export default function ChoisirPlace() {
         </header>
 
         <BandeauDemo style={{ marginBottom: 16 }} />
+        <SelecteurGabarit style={{ marginBottom: 16 }} />
 
         {!parkingId ? (
           <p className="choix-carte choix-message">
@@ -235,6 +255,7 @@ export default function ChoisirPlace() {
                         places={places}
                         placeId={placeId}
                         maPlaceId={maPlace?.id}
+                        placeReserveeId={maReservation?.placeId}
                         zone={zone}
                         onChoisir={setPlaceId}
                         sansCadre
@@ -264,6 +285,7 @@ export default function ChoisirPlace() {
                     niveaux={niveaux}
                     nbLibresNiveau={premierChargement ? null : nbLibres}
                     maPlace={maZone ? { numero: stationnement.place, niveau: maZone.niveau, stationnementId: stationnement.id } : null}
+                    maReservation={maReservation && String(maReservation.parkingId) === String(parking.id) ? maReservation : null}
                   />
                 )
               )}
@@ -283,7 +305,9 @@ export default function ChoisirPlace() {
               </strong>
               {parking?.tarifHoraire != null && <span>{formatTarif(parking.tarifHoraire)} / h</span>}
             </div>
-            <BoutonChoisir place={selection.place} />
+          </div>
+          <div>
+            <ActionPlace place={selection.place} compact />
           </div>
         </div>
       )}
@@ -332,7 +356,7 @@ function AccesPlan() {
 }
 
 /** Carte affichée tant qu'aucune place n'est choisie : le parking en bref, et comment choisir une place. */
-function ResumeParking({ parking, niveaux, nbLibresNiveau, maPlace }) {
+function ResumeParking({ parking, niveaux, nbLibresNiveau, maPlace, maReservation }) {
   return (
     <section className="choix-carte choix-resume">
       <div>
@@ -369,12 +393,21 @@ function ResumeParking({ parking, niveaux, nbLibresNiveau, maPlace }) {
         </div>
       )}
 
+      {maReservation && (
+        <div className="choix-ma-place">
+          <span>
+            Votre réservation : place <strong>{maReservation.place}</strong> · Niveau {maReservation.niveau}
+          </span>
+          <Link to={`/reservation-detail?id=${maReservation.id}`}>Voir ma réservation</Link>
+        </div>
+      )}
+
       <p className="choix-invite" role="status">
         {nbLibresNiveau === 0
           ? niveaux.length > 1
             ? "Aucune place libre à ce niveau : changez de niveau ou de parking."
             : "Aucune place libre : passez à un autre parking avec Précédent / Suivant."
-          : "Choisissez une place libre sur le plan pour voir ses détails et la réserver."}
+          : "Choisissez une place libre sur le plan pour voir ses détails, la payer ou la réserver pour plus tard."}
       </p>
 
       <Link to={`/infos-parking/${parking.id}`} className="choix-lien">
@@ -521,8 +554,7 @@ function FichePlaceChoisie({ place, zone, tarifHoraire, vehicule, autrePlace, on
       )}
 
       <div className="choix-fiche-action">
-        <BoutonChoisir place={place} />
-        <p>Le paiement se fait à l'étape suivante.</p>
+        <ActionPlace place={place} />
       </div>
     </section>
   );
@@ -547,7 +579,7 @@ function zoneDuStationnement(stationnement, parking, zones) {
 const STYLES_CHOIX = `
   .choix-fond { min-height: 100dvh; background: ${theme.bg}; font-family: ${POLICE}; color: ${theme.ink}; }
   .choix-page { max-width: 1200px; margin: 0 auto; padding: 16px 16px 32px; box-sizing: border-box; }
-  .choix-page--selection { padding-bottom: 116px; }
+  .choix-page--selection { padding-bottom: 176px; }
 
   .choix-ariane { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 4px 0 14px; font-size: 13.5px; color: ${theme.muted}; }
   .choix-ariane a { color: ${theme.accent}; font-weight: 600; text-decoration: none; }
@@ -669,6 +701,10 @@ const STYLES_CHOIX = `
     background: ${theme.surface}; border-top: 1px solid ${theme.border}; box-shadow: 0 -8px 24px rgba(18, 21, 28, 0.08);
   }
   .choix-barre > div { display: flex; align-items: center; gap: 16px; max-width: 608px; margin: 0 auto; }
+  .choix-barre > div + div { margin-top: 10px; }
+  .choix-barre > div:first-child { justify-content: space-between; }
+  .choix-barre .fiche-bouton-reserver { flex-shrink: 0; padding: 10px 14px; font-size: 13.5px; border-radius: 10px; }
+  .choix-fiche-action { flex-direction: column; gap: 10px; }
   .choix-barre-place { display: flex; flex-direction: column; min-width: 0; }
   .choix-barre-place strong { font-size: 15px; }
   .choix-barre-place span { font-size: 12.5px; color: ${theme.muted}; }
@@ -684,7 +720,7 @@ const STYLES_CHOIX = `
   }
   @media (min-width: 600px) {
     .choix-page { padding: 24px 24px 40px; }
-    .choix-page--selection { padding-bottom: 124px; }
+    .choix-page--selection { padding-bottom: 184px; }
     .choix-carte { padding: 20px; }
     .choix-surface { padding: 20px; }
     .choix-surface .fiche-place { height: 68px; }
@@ -703,7 +739,7 @@ const STYLES_CHOIX = `
     .choix-surface .fiche-grille { gap: 12px; }
     .choix-surface .fiche-place { height: 76px; }
     .choix-surface .fiche-allee { height: 14px; }
-    .choix-fiche-action { display: block; }
+    .choix-fiche-action { display: flex; }
     .choix-barre { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {

@@ -143,6 +143,7 @@ export const STYLES_COMPTE = `
   .cpt-hors-ecran { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cpt-champ small { font-size: 12.5px; color: ${theme.muted}; }
   .cpt-retour { padding: 12px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; }
+  .cpt-aide-secours { margin: 0; font-size: 14px; line-height: 1.5; color: ${theme.muted}; }
   .cpt-retour--erreur { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
   .cpt-retour--succes { background: ${theme.successBg}; color: ${theme.successText}; font-weight: 600; }
   .cpt-paiements { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }

@@ -40,6 +40,14 @@ public class Utilisateur {
     @Column(name = "numero_badge", unique = true, length = 50)
     private String numeroBadge;
 
+    /**
+     * US15 - Identifiant du compte chez le fournisseur d'identité de l'organisation (claim {@code sub} de l'ID token
+     * OpenID Connect), null pour un compte qui ne s'est jamais connecté par SSO. Il relie le compte professionnel à ce
+     * compte, même si l'e-mail change ensuite.
+     */
+    @Column(name = "sso_sujet", unique = true)
+    private String ssoSujet;
+
     @Column(name = "date_creation", nullable = false)
     private LocalDateTime dateCreation = LocalDateTime.now();
 
@@ -67,5 +75,7 @@ public class Utilisateur {
     public void setRole(Role role) { this.role = role; }
     public String getNumeroBadge() { return numeroBadge; }
     public void setNumeroBadge(String numeroBadge) { this.numeroBadge = numeroBadge; }
+    public String getSsoSujet() { return ssoSujet; }
+    public void setSsoSujet(String ssoSujet) { this.ssoSujet = ssoSujet; }
     public LocalDateTime getDateCreation() { return dateCreation; }
 }
