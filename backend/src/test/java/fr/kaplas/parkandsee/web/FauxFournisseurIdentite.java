@@ -19,6 +19,7 @@ import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Collections;
@@ -29,6 +30,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * US15 - Faux fournisseur d'identité OpenID Connect pour les tests (SCRUM-74, SCRUM-76) : un vrai serveur HTTP local
@@ -56,6 +59,8 @@ final class FauxFournisseurIdentite implements AutoCloseable {
     /** Les formulaires reçus par /token, dans l'ordre. */
     final List<Map<String, String>> demandesDeJetons = new CopyOnWriteArrayList<>();
     private volatile boolean enPanne;
+    private volatile Duration lenteur = Duration.ZERO;
+    private final ExecutorService executeur = Executors.newCachedThreadPool();
 
     FauxFournisseurIdentite() {
         try {
@@ -72,6 +77,8 @@ final class FauxFournisseurIdentite implements AutoCloseable {
                 "jwks_uri", emetteur() + "/jwks")));
         serveur.createContext("/jwks", echange -> repondre(echange, 200, new JWKSet(cle.toPublicJWK()).toJSONObject()));
         serveur.createContext("/token", this::jetons);
+        // Plusieurs requêtes à la fois : une réponse ralentie ne bloque pas les tests suivants.
+        serveur.setExecutor(executeur);
         serveur.start();
     }
 
@@ -82,6 +89,11 @@ final class FauxFournisseurIdentite implements AutoCloseable {
     /** Toutes les routes répondent 503 : le fournisseur est en panne. */
     void mettreEnPanne(boolean panne) {
         this.enPanne = panne;
+    }
+
+    /** Chaque réponse attend ce délai : le fournisseur est surchargé. */
+    void ralentir(Duration lenteur) {
+        this.lenteur = lenteur;
     }
 
     /** Les claims d'un ID token valide pour cette demande ; le test peut les modifier avant {@link #autoriser}. */
@@ -165,6 +177,7 @@ final class FauxFournisseurIdentite implements AutoCloseable {
 
     private void repondre(HttpExchange echange, int statut, Object corps) {
         try (echange) {
+            if (!lenteur.isZero()) Thread.sleep(lenteur.toMillis());
             int code = enPanne ? 503 : statut;
             byte[] octets = json.writeValueAsBytes(enPanne ? Map.of("error", "temporarily_unavailable") : corps);
             echange.getResponseHeaders().add("Content-Type", "application/json");
@@ -172,6 +185,8 @@ final class FauxFournisseurIdentite implements AutoCloseable {
             echange.getResponseBody().write(octets);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -190,5 +205,6 @@ final class FauxFournisseurIdentite implements AutoCloseable {
     @Override
     public void close() {
         serveur.stop(0);
+        executeur.shutdownNow();
     }
 }
