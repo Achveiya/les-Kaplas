@@ -80,7 +80,11 @@ export function fetchBareme() {
   return appeler("/api/infractions/bareme");
 }
 
-async function appeler(chemin, filtres = {}, { method = "GET", corps } = {}) {
+/**
+ * Appel d'une route réservée aux agents ou aux gestionnaires, avec le jeton de la session. Aussi utilisé par le suivi
+ * de l'occupation (US12, occupation.js). Lève une ErreurControle (code et message) en cas d'échec.
+ */
+export async function appeler(chemin, filtres = {}, { method = "GET", corps } = {}) {
   const parametres = new URLSearchParams();
   Object.entries(filtres).forEach(([cle, valeur]) => {
     if (valeur !== undefined && valeur !== null && valeur !== "") parametres.set(cle, valeur);

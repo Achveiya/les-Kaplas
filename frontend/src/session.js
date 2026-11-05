@@ -15,6 +15,8 @@ const CLE_INVITE = "parkandsee.invite";
 export const EMAIL_COMPTE_DEMO = "camille.martin@example.com";
 /** E-mail de l'agent de contrôle du jeu de données de test (US10) ; même mot de passe de test. */
 export const EMAIL_AGENT_DEMO = "sami.durand@example.com";
+/** E-mail du gestionnaire du jeu de données de test (US12) ; même mot de passe de test. */
+export const EMAIL_GESTIONNAIRE_DEMO = "nathalie.roux@example.com";
 
 /** Erreur d'un appel de compte : `code` stable (ex. "EMAIL_DEJA_UTILISE"), `message` à afficher, `statut` HTTP. */
 export class ErreurCompte extends Error {

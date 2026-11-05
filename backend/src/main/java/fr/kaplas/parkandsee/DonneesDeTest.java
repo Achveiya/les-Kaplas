@@ -56,7 +56,7 @@ public class DonneesDeTest implements CommandLineRunner {
     private final InfractionRepository infractionRepository;
     private final PasswordEncoder passwordEncoder;
 
-    /** Mot de passe des comptes de démonstration (Camille Martin, Sami Durand). */
+    /** Mot de passe des comptes de démonstration (Camille Martin, Sami Durand, Nathalie Roux). */
     public static final String MOT_DE_PASSE_DEMO = "demo-kaplas";
 
     public DonneesDeTest(ParkingRepository parkingRepository, ZoneRepository zoneRepository,
@@ -108,6 +108,10 @@ public class DonneesDeTest implements CommandLineRunner {
                 passwordEncoder.encode(MOT_DE_PASSE_DEMO), Role.AGENT);
         agent.setNumeroBadge("BADGE-0001");
         utilisateurRepository.save(agent);
+        // US12 - Gestionnaire : suit l'occupation des parkings dans le temps. DonneesDeTestAllocations (SCRUM-26)
+        // reprend ce compte pour ses allocations d'exemple.
+        utilisateurRepository.save(new Utilisateur("Roux", "Nathalie", "nathalie.roux@example.com",
+                passwordEncoder.encode(MOT_DE_PASSE_DEMO), Role.GESTIONNAIRE));
 
         Vehicule vehicule = new Vehicule("AB-123-CD", TypeVehicule.VOITURE, conducteur);
         vehicule.setLongueur(4.20);

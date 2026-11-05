@@ -113,7 +113,11 @@ public class AuthService {
     public Long exigerRole(String enTeteAuthorization, Role... roles) {
         Utilisateur utilisateur = sessionValide(enTeteAuthorization).getUtilisateur();
         if (!Set.of(roles).contains(utilisateur.getRole())) {
-            throw new AuthException(HttpStatus.FORBIDDEN, "ACCES_REFUSE", "Cet écran est réservé aux agents de contrôle.");
+            // US12 - Le suivi de l'occupation dans le temps est réservé aux gestionnaires.
+            String message = Set.of(roles).equals(Set.of(Role.GESTIONNAIRE))
+                    ? "Cet écran est réservé aux gestionnaires."
+                    : "Cet écran est réservé aux agents de contrôle.";
+            throw new AuthException(HttpStatus.FORBIDDEN, "ACCES_REFUSE", message);
         }
         return utilisateur.getId();
     }
