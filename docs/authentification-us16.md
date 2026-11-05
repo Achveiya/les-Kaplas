@@ -41,7 +41,7 @@ code de l'application et se saisit à la main.
 | `POST /api/auth/deconnexion` | Ferme la session | 204, 401 |
 | `GET /api/auth/moi` | Le profil du compte connecté | 200, 401 |
 | `PATCH /api/auth/moi` | Modifie le prénom, le nom et l'e-mail | 200, 400, 401, 409 |
-| `PATCH /api/auth/moi/mot-de-passe` | Change le mot de passe (l'ancien est exigé) | 204, 400, 401 |
+| `PATCH /api/auth/moi/mot-de-passe` | Change le mot de passe (l'ancien est exigé, sauf pour le mot de passe de secours d'un compte créé par SSO : voir [sso-us15.md](sso-us15.md)) | 204, 400, 401 |
 | `GET /api/auth/moi/paiements` | Les paiements du compte, du plus récent au plus ancien | 200, 401 |
 
 Inscription :
@@ -109,7 +109,8 @@ Toutes les erreurs ont la forme `{ "code": "…", "message": "…" }`.
 
 ## Limites connues
 
-- Pas de « Mot de passe oublié », de connexion par un service tiers ni de vérification de l'e-mail.
+- Pas de « Mot de passe oublié » ni de vérification de l'e-mail. La connexion par le compte professionnel de
+  l'organisation (SSO OpenID Connect) est décrite dans [sso-us15.md](sso-us15.md) (US15).
 - Pas de limite au nombre de tentatives de connexion.
 - Les comptes n'ont pas encore leurs véhicules : tous les stationnements sont enregistrés pour le
   véhicule de test `AB-123-CD`, y compris ceux d'un conducteur connecté.

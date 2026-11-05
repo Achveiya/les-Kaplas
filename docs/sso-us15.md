@@ -35,6 +35,24 @@ Le calendrier, cité dans l'US, n'a pas de sous-tâche : il n'est pas traité ic
 Le rôle et l'e-mail d'un compte existant ne sont pas modifiés par le SSO : un rôle ne peut pas être retiré par
 erreur, et un nouvel e-mail ne peut pas entrer en conflit avec celui d'un autre compte.
 
+## Mode de connexion classique de secours
+
+La connexion par e-mail et mot de passe (US16) reste **toujours proposée** sur l'écran de connexion, SSO configuré ou
+non. Le SSO n'en dépend pas, et elle ne dépend pas du fournisseur d'identité.
+
+- **Fournisseur en panne ou trop lent** : chaque appel au fournisseur est limité à `SSO_DELAI_RESEAU` (5 s par
+  défaut). Le serveur ne reste pas bloqué : il renvoie le navigateur à `/connexion?sso=echec&raison=…`. L'écran
+  explique l'échec selon la raison (« Le service de connexion de votre organisation ne répond pas pour le moment.
+  Connectez-vous avec votre e-mail et votre mot de passe. ») au-dessus du formulaire classique.
+- **Démarrage sans fournisseur** : sa configuration n'est lue qu'au premier usage, et relue après un échec. Le serveur
+  démarre et la connexion classique fonctionne même si le fournisseur est injoignable.
+- **SSO non configuré, ou `/api/auth/sso/config` sans réponse** : le bouton du compte professionnel n'est pas affiché.
+- **Mot de passe de secours** : un compte créé par SSO n'a pas de mot de passe, la connexion classique ne lui servirait
+  donc à rien. Dans « Mon compte », la rubrique « Mot de passe de secours » lui permet d'en définir un **sans ancien
+  mot de passe** : sa session prouve déjà qui il est. Ensuite, il change de mot de passe comme les autres comptes,
+  ancien mot de passe exigé. `GET /api/auth/moi` renvoie `motDePasseDefini` (faux tant qu'il n'en a pas). Un compte
+  existant relié au SSO garde son mot de passe.
+
 ## Configuration
 
 Le SSO est **coupé par défaut**. Variables d'environnement du backend (`application.properties`) :
@@ -127,6 +145,19 @@ l'application.
 - un compte existant relié par son e-mail, qui garde son rôle et son mot de passe ;
 - les connexions suivantes, qui retrouvent le compte par son `sub` ;
 - le retour vers l'application avec un code d'échange.
+
+`SsoSecoursTest` (SCRUM-75) couvre le mode de secours :
+
+- fournisseur en panne au départ, renvoyé à l'écran de connexion avec la raison ;
+- fournisseur trop lent, échec au bout du délai sans bloquer ;
+- panne entre le départ et le retour, sans compte créé ;
+- connexion classique qui fonctionne pendant la panne ;
+- compte créé par SSO qui définit un mot de passe de secours puis se connecte sans SSO ;
+- mot de passe de secours qui ne se change ensuite qu'avec l'ancien ;
+- compte avec mot de passe qui doit toujours donner l'ancien.
+
+`SsoInactifTest` vérifie le cas par défaut : sans configuration, le SSO n'est pas proposé et ses adresses renvoient à la
+connexion classique.
 
 `SsoServiceTest` couvre le rôle d'un nouveau compte (claim simple, imbriqué ou absent), le défi PKCE (exemple de la
 RFC 7636) et la configuration complète ou non.
