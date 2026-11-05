@@ -30,3 +30,4 @@
 | [infractions-us14.md](infractions-us14.md) | Historique des infractions par zone : table, API, écran de l'agent (US14) |
 | [reservation-us5.md](reservation-us5.md) | Réservation d'une place à l'avance (US5) |
 | [allocation-places.md](allocation-places.md) | Allocation des places aux employés par le gestionnaire : API, notification, écran (Jira SCRUM-26) |
+| [sso-us15.md](sso-us15.md) | Connexion par le compte professionnel (SSO OpenID Connect) : parcours, configuration, sécurité, API (US15, Jira SCRUM-30) |
