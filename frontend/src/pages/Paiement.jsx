@@ -620,6 +620,13 @@ const STYLES_PAIEMENT = `
   .pai-garanties { padding-top: 22px; border-top: 1px solid ${theme.border}; }
   .pai-garanties li { display: flex; align-items: center; gap: 12px; font-size: 14.5px; color: ${theme.ink}; }
   .pai-garanties svg { width: 22px; height: 22px; }
+  /* Version sobre : pas d'icône décorative devant les lignes, des listes simples et plus discrètes. */
+  .pai-atouts svg, .pai-garanties svg { display: none; }
+  .pai-atouts { gap: 4px; }
+  .pai-atouts li { font-weight: 500; color: ${theme.muted}; }
+  .pai-atouts li:first-child { font-weight: 600; color: ${theme.ink}; }
+  .pai-garanties { gap: 6px; }
+  .pai-garanties li { font-size: 13px; color: ${theme.muted}; }
   .pai-titre { margin: 0 0 14px; font-size: 18px; font-weight: 700; color: ${theme.ink}; }
 
   .pai-prix { margin: 0; display: flex; flex-direction: column; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid ${theme.borderStrong}; }
