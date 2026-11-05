@@ -8,8 +8,11 @@ import fr.kaplas.parkandsee.domain.StatutPlace;
 import fr.kaplas.parkandsee.domain.Zone;
 import fr.kaplas.parkandsee.repository.CompteurStatutPlaces;
 import fr.kaplas.parkandsee.repository.InfractionRepository;
+import fr.kaplas.parkandsee.repository.OccupationReleve;
+import fr.kaplas.parkandsee.repository.OccupationZone;
 import fr.kaplas.parkandsee.repository.ParkingRepository;
 import fr.kaplas.parkandsee.repository.PlaceRepository;
+import fr.kaplas.parkandsee.repository.ReleveOccupationRepository;
 import fr.kaplas.parkandsee.repository.StationnementRepository;
 import fr.kaplas.parkandsee.repository.ZoneRepository;
 import fr.kaplas.parkandsee.web.dto.TableauDeBordAnalytiqueDto;
@@ -43,18 +46,18 @@ import java.util.Map;
 /**
  * Jira US13 - Tableau de bord analytique du gestionnaire : comprendre la demande de stationnement sur une période.
  *
- * <p>Indicateurs agrégés : taux d'occupation moyen, pics d'affluence (l'heure la plus chargée de la période, l'heure de
- * pointe de la journée, le profil par heure et par jour de la semaine) et taux d'infractions (infractions pour
- * 100 stationnements). Tout est calculé à la lecture, à partir des stationnements et des infractions enregistrés :
- * il n'y a pas de table de statistiques à tenir à jour.</p>
+ * <p>Indicateurs agrégés : taux d'occupation moyen, pics d'affluence (le relevé le plus chargé de la période, l'heure
+ * de pointe de la journée, le profil par heure et par jour de la semaine) et taux d'infractions (infractions pour
+ * 100 stationnements). Tout est calculé à la lecture : il n'y a pas de table de statistiques à tenir à jour.</p>
  *
- * <p>Méthode : la période est découpée en heures. Chaque stationnement ajoute à chaque heure le temps pendant lequel
- * il a occupé sa place ; le taux d'une heure est ce temps divisé par (places en service x durée de l'heure). Le temps
- * analysé s'arrête à l'heure actuelle : une période qui finit aujourd'hui n'est pas diluée par les heures à venir.</p>
+ * <p>L'occupation vient des relevés historisés tous les quarts d'heure (US12, {@code ReleveOccupation}), avec la même
+ * règle que le suivi de l'occupation : places occupées ou réservées, rapportées aux places en service. Le taux moyen
+ * et le pic sont donc les mêmes que sur l'écran « Occupation » pour le même parking et la même période. Les profils
+ * (par heure, par jour de la semaine, par jour, par zone) regroupent les relevés de la même façon.</p>
  *
- * <p>L'application ne note pas encore l'heure de sortie réelle (pas de capteur) : quand elle est inconnue, la fin
- * prévue payée sert de fin d'occupation. Les places hors service sont exclues de la capacité, et leurs stationnements
- * du calcul d'occupation.</p>
+ * <p>La demande (nombre et durée des stationnements) vient des stationnements commencés pendant la période, et le taux
+ * d'infractions des infractions relevées pendant la période, hors annulées. L'analyse s'arrête à l'heure actuelle :
+ * une période qui finit aujourd'hui n'est pas diluée par les heures à venir.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -65,7 +68,8 @@ public class StatistiquesService {
     /** Période la plus longue acceptée (une année bissextile). */
     static final int JOURS_MAX = 366;
 
-    private static final long SECONDES_PAR_HEURE = 3600;
+    /** Intervalle entre deux relevés de l'historisation (US12) : durée représentée par le relevé du pic. */
+    private static final int MINUTES_PAR_RELEVE = 15;
     private static final Locale FRANCAIS = Locale.FRENCH;
 
     private final StationnementRepository stationnementRepository;
@@ -73,15 +77,18 @@ public class StatistiquesService {
     private final PlaceRepository placeRepository;
     private final ZoneRepository zoneRepository;
     private final ParkingRepository parkingRepository;
+    private final ReleveOccupationRepository releveRepository;
 
     public StatistiquesService(StationnementRepository stationnementRepository,
                                InfractionRepository infractionRepository, PlaceRepository placeRepository,
-                               ZoneRepository zoneRepository, ParkingRepository parkingRepository) {
+                               ZoneRepository zoneRepository, ParkingRepository parkingRepository,
+                               ReleveOccupationRepository releveRepository) {
         this.stationnementRepository = stationnementRepository;
         this.infractionRepository = infractionRepository;
         this.placeRepository = placeRepository;
         this.zoneRepository = zoneRepository;
         this.parkingRepository = parkingRepository;
+        this.releveRepository = releveRepository;
     }
 
     /** Le tableau de bord calculé maintenant. Voir {@link #tableauDeBord(String, String, Long, LocalDateTime)}. */
@@ -118,8 +125,10 @@ public class StatistiquesService {
         LocalDateTime finDemandee = dernierJour.plusDays(1).atStartOfDay();
         LocalDateTime fin = finDemandee.isAfter(maintenant) ? maintenant : finDemandee;
 
-        Calcul calcul = new Calcul(debut, fin, zonesAnalysees(parkingId));
-        stationnementRepository.occupantLaPeriode(debut, fin, parkingId).forEach(calcul::ajouterStationnement);
+        Calcul calcul = new Calcul(zonesAnalysees(parkingId));
+        releveRepository.occupationParReleve(parkingId, debut, fin).forEach(calcul::ajouterReleve);
+        releveRepository.occupationParZone(parkingId, debut, fin).forEach(calcul::ajouterZone);
+        stationnementRepository.commencesPendant(debut, fin, parkingId).forEach(calcul::ajouterStationnement);
         infractionRepository.releveesPendant(debut, fin, parkingId, StatutInfraction.ANNULEE)
                 .forEach(calcul::ajouterInfraction);
 
@@ -128,7 +137,7 @@ public class StatistiquesService {
                 new Periode(premierJour, dernierJour, jours, debut, fin),
                 parking == null ? null : new ParkingAnalyse(parking.getId(), parking.getNom()),
                 calcul.indicateurs(),
-                calcul.parJour(premierJour, dernierJour),
+                calcul.parJour(premierJour, dernierJour, fin),
                 calcul.profilHoraire(),
                 calcul.profilHebdomadaire(),
                 calcul.parZone(),
@@ -183,20 +192,24 @@ public class StatistiquesService {
     }
 
     /**
-     * Accumulateurs de la période : temps occupé par heure et par zone, stationnements et infractions par jour, par
-     * zone et par motif. Les heures sont repérées par leur rang depuis le début de la période.
+     * Accumulateurs de la période. Occupation : places prises et places en service additionnées sur les relevés, par
+     * jour, par heure de la journée, par jour de la semaine et par zone. Demande et infractions : comptées par jour,
+     * par zone et par motif.
      */
     private static final class Calcul {
 
-        private final LocalDateTime debut;
-        private final LocalDateTime fin;
-        private final long secondesAnalysees;
-        private final int capacite;
         private final Map<Zone, Integer> zones;
         private final Map<Long, Zone> zonesParId = new HashMap<>();
-        /** Secondes x places occupées, par heure de la période. */
-        private final long[] occupationParHeure;
-        private final Map<Long, Long> occupationParZone = new HashMap<>();
+        private final int capacite;
+
+        private final Taux total = new Taux();
+        private final Map<LocalDate, Taux> occupationParJour = new HashMap<>();
+        private final Taux[] occupationParHeure = nouveaux(24);
+        private final Taux[] occupationParJourSemaine = nouveaux(7);
+        private final Map<Long, Taux> occupationParZone = new HashMap<>();
+        private OccupationReleve releveDuPic;
+        private double tauxDuPic = -1;
+
         private final Map<Long, Long> infractionsParZone = new HashMap<>();
         private final Map<LocalDate, Long> stationnementsParJour = new HashMap<>();
         private final Map<LocalDate, Long> infractionsParJour = new HashMap<>();
@@ -205,40 +218,42 @@ public class StatistiquesService {
         private long minutesDeStationnement;
         private long infractions;
 
-        Calcul(LocalDateTime debut, LocalDateTime fin, Map<Zone, Integer> zones) {
-            this.debut = debut;
-            this.fin = fin;
+        Calcul(Map<Zone, Integer> zones) {
             this.zones = zones;
-            this.secondesAnalysees = Math.max(0, Duration.between(debut, fin).getSeconds());
             this.capacite = zones.values().stream().mapToInt(Integer::intValue).sum();
-            this.occupationParHeure = new long[(int) ((secondesAnalysees + SECONDES_PAR_HEURE - 1) / SECONDES_PAR_HEURE)];
             zones.keySet().forEach(zone -> zonesParId.put(zone.getId(), zone));
         }
 
+        /** Un passage de l'historisation : toutes les zones du périmètre à cet instant, additionnées. */
+        void ajouterReleve(OccupationReleve releve) {
+            long prises = releve.getOccupees() + releve.getReservees();
+            long enService = releve.getPlaces() - releve.getHorsService();
+            LocalDateTime date = releve.getDateReleve();
+            total.ajouter(prises, enService);
+            occupationParJour.computeIfAbsent(date.toLocalDate(), jour -> new Taux()).ajouter(prises, enService);
+            occupationParHeure[date.getHour()].ajouter(prises, enService);
+            occupationParJourSemaine[date.getDayOfWeek().getValue() - 1].ajouter(prises, enService);
+            // Le pic : le relevé le plus chargé ; à égalité, le premier (comme le suivi de l'occupation, US12).
+            double taux = enService == 0 ? 0 : (double) prises / enService;
+            if (prises > 0 && taux > tauxDuPic) {
+                tauxDuPic = taux;
+                releveDuPic = releve;
+            }
+        }
+
+        void ajouterZone(OccupationZone zone) {
+            occupationParZone.computeIfAbsent(zone.getZoneId(), id -> new Taux())
+                    .ajouter(zone.getPrises(), zone.getEnService());
+        }
+
+        /** Demande : un stationnement commencé pendant la période, et sa durée (sortie réelle, sinon fin payée). */
         void ajouterStationnement(Stationnement stationnement) {
-            Zone zone = zonesParId.get(stationnement.getPlace().getZone().getId());
-            if (zone == null) return;
+            if (!zonesParId.containsKey(stationnement.getPlace().getZone().getId())) return;
             LocalDateTime sortie = stationnement.getFinReelle() != null
                     ? stationnement.getFinReelle() : stationnement.getFinPrevue();
-
-            // Demande : stationnements commencés pendant la période, et leur durée.
-            if (!stationnement.getDebut().isBefore(debut) && stationnement.getDebut().isBefore(fin)) {
-                stationnements++;
-                minutesDeStationnement += Math.max(0, Duration.between(stationnement.getDebut(), sortie).toMinutes());
-                stationnementsParJour.merge(stationnement.getDebut().toLocalDate(), 1L, Long::sum);
-            }
-
-            // Occupation : seulement les places en service, et la partie du stationnement comprise dans la période.
-            if (stationnement.getPlace().getStatut() == StatutPlace.HORS_SERVICE) return;
-            long depart = Math.max(0, Duration.between(debut, stationnement.getDebut()).getSeconds());
-            long arrivee = Math.min(secondesAnalysees, Duration.between(debut, sortie).getSeconds());
-            if (arrivee <= depart) return;
-            occupationParZone.merge(zone.getId(), arrivee - depart, Long::sum);
-            for (long heure = depart / SECONDES_PAR_HEURE; heure * SECONDES_PAR_HEURE < arrivee; heure++) {
-                long debutHeure = heure * SECONDES_PAR_HEURE;
-                long recouvrement = Math.min(arrivee, debutHeure + SECONDES_PAR_HEURE) - Math.max(depart, debutHeure);
-                occupationParHeure[(int) heure] += recouvrement;
-            }
+            stationnements++;
+            minutesDeStationnement += Math.max(0, Duration.between(stationnement.getDebut(), sortie).toMinutes());
+            stationnementsParJour.merge(stationnement.getDebut().toLocalDate(), 1L, Long::sum);
         }
 
         void ajouterInfraction(Infraction infraction) {
@@ -250,26 +265,14 @@ public class StatistiquesService {
         }
 
         Indicateurs indicateurs() {
-            long occupationTotale = 0;
-            for (long occupation : occupationParHeure) occupationTotale += occupation;
-
             Pic pic = null;
-            int rangPic = -1;
-            double tauxPic = 0;
-            for (int rang = 0; rang < occupationParHeure.length; rang++) {
-                double taux = taux(occupationParHeure[rang], dureeHeure(rang));
-                if (occupationParHeure[rang] > 0 && taux > tauxPic) {
-                    tauxPic = taux;
-                    rangPic = rang;
-                }
+            if (releveDuPic != null) {
+                LocalDateTime debutPic = releveDuPic.getDateReleve();
+                pic = new Pic(debutPic, debutPic.plusMinutes(MINUTES_PAR_RELEVE),
+                        pourcentage(releveDuPic.getOccupees() + releveDuPic.getReservees(),
+                                releveDuPic.getPlaces() - releveDuPic.getHorsService()),
+                        releveDuPic.getOccupees() + releveDuPic.getReservees());
             }
-            if (rangPic >= 0) {
-                long duree = dureeHeure(rangPic);
-                LocalDateTime debutPic = debut.plusHours(rangPic);
-                pic = new Pic(debutPic, debutPic.plusSeconds(duree), pourcentage(occupationParHeure[rangPic], (double) capacite * duree),
-                        Math.round(occupationParHeure[rangPic] * 10.0 / duree) / 10.0);
-            }
-
             Heure pointe = profilHoraire().stream()
                     .filter(heure -> heure.tauxOccupation() != null && heure.tauxOccupation() > 0)
                     .max(Comparator.comparingDouble(Heure::tauxOccupation))
@@ -277,7 +280,7 @@ public class StatistiquesService {
 
             return new Indicateurs(
                     capacite,
-                    pourcentage(occupationTotale, (double) capacite * secondesAnalysees),
+                    total.pourcentage(),
                     pic,
                     pointe == null ? null : pointe.heure(),
                     pointe == null ? null : pointe.tauxOccupation(),
@@ -287,13 +290,13 @@ public class StatistiquesService {
                     pourcentage(infractions, stationnements));
         }
 
-        List<Jour> parJour(LocalDate premierJour, LocalDate dernierJour) {
+        /** Une entrée par jour de la période déjà commencé (jusqu'à {@code fin}, l'heure actuelle au plus tard). */
+        List<Jour> parJour(LocalDate premierJour, LocalDate dernierJour, LocalDateTime fin) {
             List<Jour> jours = new ArrayList<>();
             for (LocalDate date = premierJour; !date.isAfter(dernierJour) && date.atStartOfDay().isBefore(fin);
                  date = date.plusDays(1)) {
-                int premiereHeure = (int) ChronoUnit.HOURS.between(debut, date.atStartOfDay());
-                int derniereHeure = Math.min(premiereHeure + 24, occupationParHeure.length);
-                jours.add(new Jour(date, tauxDesHeures(premiereHeure, derniereHeure, rang -> true),
+                Taux taux = occupationParJour.get(date);
+                jours.add(new Jour(date, taux == null ? null : taux.pourcentage(),
                         stationnementsParJour.getOrDefault(date, 0L), infractionsParJour.getOrDefault(date, 0L)));
             }
             return jours;
@@ -302,9 +305,7 @@ public class StatistiquesService {
         List<Heure> profilHoraire() {
             List<Heure> profil = new ArrayList<>(24);
             for (int heure = 0; heure < 24; heure++) {
-                int heureDuJour = heure;
-                profil.add(new Heure(heure, tauxDesHeures(0, occupationParHeure.length,
-                        rang -> debut.plusHours(rang).getHour() == heureDuJour)));
+                profil.add(new Heure(heure, occupationParHeure[heure].pourcentage()));
             }
             return profil;
         }
@@ -313,19 +314,20 @@ public class StatistiquesService {
             List<JourSemaine> profil = new ArrayList<>(7);
             for (DayOfWeek jour : DayOfWeek.values()) {
                 profil.add(new JourSemaine(jour.getValue(), jour.getDisplayName(TextStyle.FULL, FRANCAIS),
-                        tauxDesHeures(0, occupationParHeure.length,
-                                rang -> debut.plusHours(rang).getDayOfWeek() == jour)));
+                        occupationParJourSemaine[jour.getValue() - 1].pourcentage()));
             }
             return profil;
         }
 
         List<TableauDeBordAnalytiqueDto.Zone> parZone() {
             List<TableauDeBordAnalytiqueDto.Zone> resultat = new ArrayList<>();
-            zones.forEach((zone, places) -> resultat.add(new TableauDeBordAnalytiqueDto.Zone(
-                    zone.getId(), zone.getCode(), zone.getNom(), zone.getParking().getId(), zone.getParking().getNom(),
-                    places,
-                    pourcentage(occupationParZone.getOrDefault(zone.getId(), 0L), (double) places * secondesAnalysees),
-                    infractionsParZone.getOrDefault(zone.getId(), 0L))));
+            zones.forEach((zone, places) -> {
+                Taux taux = occupationParZone.get(zone.getId());
+                resultat.add(new TableauDeBordAnalytiqueDto.Zone(
+                        zone.getId(), zone.getCode(), zone.getNom(), zone.getParking().getId(),
+                        zone.getParking().getNom(), places, taux == null ? null : taux.pourcentage(),
+                        infractionsParZone.getOrDefault(zone.getId(), 0L)));
+            });
             resultat.sort(Comparator.comparing((TableauDeBordAnalytiqueDto.Zone zone) ->
                             zone.tauxOccupation() == null ? -1 : zone.tauxOccupation()).reversed()
                     .thenComparing(TableauDeBordAnalytiqueDto.Zone::parking)
@@ -340,25 +342,25 @@ public class StatistiquesService {
                     .toList();
         }
 
-        /** Taux d'occupation des heures [de, a[ de la période retenues par le filtre ; null sans temps ou sans place. */
-        private Double tauxDesHeures(int de, int a, java.util.function.IntPredicate retenue) {
-            long occupation = 0;
-            long duree = 0;
-            for (int rang = Math.max(0, de); rang < a; rang++) {
-                if (!retenue.test(rang)) continue;
-                occupation += occupationParHeure[rang];
-                duree += dureeHeure(rang);
-            }
-            return pourcentage(occupation, (double) capacite * duree);
+        private static Taux[] nouveaux(int nombre) {
+            Taux[] taux = new Taux[nombre];
+            for (int i = 0; i < nombre; i++) taux[i] = new Taux();
+            return taux;
+        }
+    }
+
+    /** Places prises et places en service additionnées sur des relevés ; taux null sans relevé ni place en service. */
+    private static final class Taux {
+        private long prises;
+        private long enService;
+
+        void ajouter(long prisesDuReleve, long enServiceDuReleve) {
+            prises += prisesDuReleve;
+            enService += enServiceDuReleve;
         }
 
-        private double taux(long occupation, long duree) {
-            return capacite == 0 || duree == 0 ? 0 : (double) occupation / ((double) capacite * duree);
-        }
-
-        /** Durée analysée de l'heure de rang donné : 3600 s, sauf la dernière quand la période s'arrête maintenant. */
-        private long dureeHeure(int rang) {
-            return Math.min(SECONDES_PAR_HEURE, secondesAnalysees - rang * SECONDES_PAR_HEURE);
+        Double pourcentage() {
+            return StatistiquesService.pourcentage(prises, enService);
         }
     }
 }

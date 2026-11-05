@@ -36,8 +36,9 @@ import java.util.Optional;
 import java.util.Random;
 
 /**
- * Jira US13 - Historique de stationnements et d'infractions des 4 dernières semaines (profil "seed"), pour que le
- * tableau de bord analytique du gestionnaire ait des courbes à montrer dès le démarrage.
+ * Jira US13 - Historique de stationnements et d'infractions des 30 derniers jours (profil "seed"), pour que le
+ * tableau de bord analytique du gestionnaire ait de la demande et des infractions à montrer dès le démarrage.
+ * L'occupation, elle, vient des relevés simulés par {@link DonneesDeTestOccupation} (US12).
  *
  * <p>Chaque parking a son propre rythme, pour que les pics d'affluence se lisent sur les graphiques :</p>
  * <ul>
@@ -63,7 +64,7 @@ public class DonneesDeTestStatistiques {
     private static final Logger log = LoggerFactory.getLogger(DonneesDeTestStatistiques.class);
 
     /** Jours d'historique, aujourd'hui compris. */
-    static final int JOURS_HISTORIQUE = 28;
+    static final int JOURS_HISTORIQUE = 30;
     private static final int NOMBRE_VEHICULES = 150;
     private static final String EMAIL_AGENT = "sami.durand@example.com";
     private static final double TAUX_INFRACTION = 0.025;

@@ -8,8 +8,8 @@
  *
  * - Filtres en haut : période (7, 30 ou 90 derniers jours, ou dates choisies) et parking. Ils sont gardés dans
  *   l'adresse (?du=2026-10-01&au=2026-10-23&parkingId=1) : un lien partagé rouvre la même analyse.
- * - Indicateurs clés : taux d'occupation moyen, pic d'affluence (l'heure la plus chargée de la période), heure de
- *   pointe de la journée, taux d'infractions (pour 100 stationnements).
+ * - Indicateurs clés : taux d'occupation moyen et pic d'affluence (calculés sur les relevés de l'historisation, comme
+ *   l'écran « Occupation », US12), heure de pointe de la journée, taux d'infractions (pour 100 stationnements).
  * - Graphiques : occupation par jour, profil horaire (heure de pointe en couleur pleine), infractions par jour,
  *   occupation par jour de la semaine, occupation et infractions par zone, infractions par motif. Chaque graphique se
  *   lit au survol ou au clavier, et a son tableau « Voir les données ».
@@ -60,6 +60,12 @@ function duree(minutes) {
   if (minutes == null) return "—";
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** "10 h 15", "9 h" : l'heure d'un relevé d'occupation. */
+function heureDuReleve(iso) {
+  const date = new Date(iso);
+  return date.getMinutes() ? `${date.getHours()} h ${String(date.getMinutes()).padStart(2, "0")}` : `${date.getHours()} h`;
 }
 
 /** "11 h – 12 h" */
@@ -312,7 +318,7 @@ function Analyse({ tableau, chargement }) {
           <h2>Taux d'occupation moyen</h2>
           <p className="ana-chiffre ana-chiffre--hero">{pourcent(indicateurs.tauxOccupationMoyen)}</p>
           <p className="ana-detail">
-            de jour comme de nuit, sur {indicateurs.places} places en service
+            de jour comme de nuit (places occupées ou réservées), sur {indicateurs.places} places en service
           </p>
         </article>
         <article className="sta-carte ana-tuile">
@@ -321,8 +327,8 @@ function Analyse({ tableau, chargement }) {
             <>
               <p className="ana-chiffre">{pourcent(indicateurs.pic.tauxOccupation)}</p>
               <p className="ana-detail">
-                {formatJourPic.format(new Date(indicateurs.pic.debut))}, {tranche(new Date(indicateurs.pic.debut).getHours())} ·{" "}
-                {formatNombre.format(indicateurs.pic.placesOccupees)} places occupées en moyenne
+                {formatJourPic.format(new Date(indicateurs.pic.debut))} à {heureDuReleve(indicateurs.pic.debut)} ·{" "}
+                {formatNombre.format(indicateurs.pic.placesOccupees)} places prises sur {indicateurs.places}
               </p>
             </>
           ) : (

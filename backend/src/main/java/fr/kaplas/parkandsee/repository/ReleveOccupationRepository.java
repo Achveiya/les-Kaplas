@@ -28,4 +28,18 @@ public interface ReleveOccupationRepository extends JpaRepository<ReleveOccupati
             """)
     List<OccupationReleve> occupationParReleve(@Param("parkingId") Long parkingId, @Param("du") LocalDateTime du,
                                                @Param("au") LocalDateTime au);
+
+    /**
+     * Jira US13 - Tableau de bord analytique : les relevés de la période [du, au[ additionnés par zone, pour un parking
+     * ou pour tous ({@code parkingId} null). Même taux que {@link #occupationParReleve}, zone par zone.
+     */
+    @Query("""
+            select r.zone.id as zoneId, sum(r.occupees + r.reservees) as prises, sum(r.places - r.horsService) as enService
+            from ReleveOccupation r
+            where r.dateReleve >= :du and r.dateReleve < :au
+              and (:parkingId is null or r.zone.parking.id = :parkingId)
+            group by r.zone.id
+            """)
+    List<OccupationZone> occupationParZone(@Param("parkingId") Long parkingId, @Param("du") LocalDateTime du,
+                                           @Param("au") LocalDateTime au);
 }

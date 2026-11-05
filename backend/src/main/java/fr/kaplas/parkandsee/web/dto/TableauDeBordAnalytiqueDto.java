@@ -7,9 +7,9 @@ import java.util.List;
 /**
  * Jira US13 - Tableau de bord analytique du gestionnaire, sur une période (GET /api/statistiques/tableau-de-bord).
  *
- * Les taux sont des pourcentages arrondis à 0,1, ou null quand ils ne se calculent pas (aucune place dans le périmètre,
- * aucun stationnement pour le taux d'infractions). Un taux d'occupation est la part du temps-place occupé : 50 % sur une
- * heure veut dire qu'en moyenne la moitié des places en service étaient occupées pendant cette heure.
+ * Les taux sont des pourcentages arrondis à 0,1, ou null quand ils ne se calculent pas (aucun relevé d'occupation,
+ * aucun stationnement pour le taux d'infractions). Un taux d'occupation se calcule sur les relevés historisés (US12) :
+ * places occupées ou réservées, rapportées aux places en service.
  *
  * @param periode            jours demandés et intervalle réellement analysé (il s'arrête à l'heure actuelle)
  * @param parking            le parking analysé, ou null pour tous les parkings
@@ -40,9 +40,9 @@ public record TableauDeBordAnalytiqueDto(
     }
 
     /**
-     * @param places                    places en service dans le périmètre (hors service exclues)
+     * @param places                    places en service aujourd'hui dans le périmètre (hors service exclues)
      * @param tauxOccupationMoyen       occupation moyenne sur toute la période
-     * @param pic                       l'heure la plus chargée de la période, ou null sans aucune occupation
+     * @param pic                       le relevé le plus chargé de la période, ou null sans aucune occupation
      * @param heureDePointe             l'heure de la journée (0 à 23) la plus chargée en moyenne, ou null
      * @param tauxOccupationHeureDePointe occupation moyenne de cette heure
      * @param stationnements            stationnements commencés pendant la période
@@ -62,7 +62,7 @@ public record TableauDeBordAnalytiqueDto(
             Double tauxInfractions) {
     }
 
-    /** Pic d'affluence : l'heure [debut, fin[ où l'occupation moyenne a été la plus forte. */
+    /** Pic d'affluence : le relevé (quart d'heure [debut, fin[) le plus chargé, et ses places prises. */
     public record Pic(LocalDateTime debut, LocalDateTime fin, double tauxOccupation, double placesOccupees) {
     }
 

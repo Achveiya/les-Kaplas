@@ -18,31 +18,40 @@ est le tableau de bord analytique, décrit ici.
 
 ## Calcul des indicateurs
 
-Tout est calculé à la lecture (`StatistiquesService`), à partir des stationnements et des infractions déjà
-enregistrés : il n'y a ni table ni traitement planifié de statistiques à tenir à jour.
+Tout est calculé à la lecture (`StatistiquesService`) : il n'y a ni table ni traitement planifié de statistiques à
+tenir à jour.
 
-- **Taux d'occupation moyen** : la période est découpée en heures. Chaque stationnement ajoute à chaque heure le temps
-  pendant lequel il occupe sa place. Taux = temps occupé / (places en service x temps analysé). 50 % sur une heure
-  veut dire qu'en moyenne la moitié des places en service étaient occupées pendant cette heure. La moyenne compte
-  toutes les heures, de jour comme de nuit.
+- **Taux d'occupation moyen** : calculé sur les **relevés de l'historisation** (US12, un relevé par zone tous les
+  quarts d'heure, voir [occupation-us12.md](occupation-us12.md)), avec la même règle : places occupées ou réservées,
+  rapportées aux places en service. Pour le même parking et la même période, le taux moyen et le pic sont donc
+  **les mêmes que sur l'écran « Occupation »** (un test le vérifie).
 - **Pics d'affluence** :
-  - `pic` : l'heure la plus chargée de la période (date, heure, taux, nombre moyen de places occupées) ;
+  - `pic` : le relevé le plus chargé de la période (date, heure, taux, places prises) ;
   - `heureDePointe` : l'heure de la journée (0 à 23) la plus chargée en moyenne sur la période ;
-  - `profilHoraire` (24 heures) et `profilHebdomadaire` (lundi à dimanche) : l'occupation moyenne de chaque heure
-    et de chaque jour de la semaine.
+  - `profilHoraire` (24 heures) et `profilHebdomadaire` (lundi à dimanche) : les relevés regroupés par heure de la
+    journée et par jour de la semaine. Une heure ou un jour sans relevé n'a pas de taux (`null`).
 - **Taux d'infractions** : infractions relevées pendant la période (hors annulées) pour 100 stationnements commencés
-  pendant la période. Avec le nombre de stationnements et leur durée moyenne, pour lire la demande.
+  pendant la période. Avec le nombre de stationnements et leur durée moyenne (sortie réelle, sinon fin payée), pour
+  lire la demande.
 
 Choix de calcul :
 
-- **Fin d'occupation** : la sortie réelle (`fin_reelle`) quand elle est connue, sinon la fin prévue payée.
-  L'application ne note pas encore l'heure de sortie (pas de capteur).
-- **Places hors service** : exclues de la capacité, et leurs stationnements exclus de l'occupation. Ces
-  stationnements comptent quand même dans la demande (nombre de stationnements).
+- **Moyennes** : places prises additionnées sur les relevés, divisées par les places en service additionnées sur les
+  mêmes relevés (comme l'US12). Par zone, par jour, par heure : la même règle sur les relevés du groupe.
+- **Places hors service** : exclues du calcul. Les stationnements sur une place hors service comptent quand même dans
+  la demande (nombre de stationnements).
 - **Période** : jours `du` et `au` inclus. L'analyse s'arrête à l'heure actuelle : une période qui finit aujourd'hui
   n'est pas diluée par les heures à venir. La journée en cours est donc partielle, et l'écran l'indique.
-- Un taux est `null` quand il ne se calcule pas : aucune place dans le périmètre, ou aucun stationnement pour le taux
-  d'infractions.
+- Un taux est `null` quand il ne se calcule pas : aucun relevé (aucune place en service), ou aucun stationnement pour
+  le taux d'infractions.
+
+## Différence avec l'écran « Occupation » (US12)
+
+| | Occupation (US12) | Statistiques (US13 du Jira) |
+|---|---|---|
+| Question | Comment l'occupation évolue-t-elle ? | Comment se comporte la demande ? |
+| Contenu | Courbe d'évolution, historique d'une place | Profils par heure et par jour de la semaine, zones, infractions et motifs |
+| Occupation | Relevés de l'historisation | Les mêmes relevés, mêmes taux |
 
 ## API (rôle GESTIONNAIRE, jeton `Authorization: Bearer`)
 
@@ -63,7 +72,7 @@ Réponse (taux en %, à 0,1 près) :
   "parking": null,
   "indicateurs": {
     "places": 76, "tauxOccupationMoyen": 18.2,
-    "pic": { "debut": "2026-10-19T11:00:00", "fin": "2026-10-19T12:00:00", "tauxOccupation": 80.8, "placesOccupees": 61.4 },
+    "pic": { "debut": "2026-10-19T10:15:00", "fin": "2026-10-19T10:30:00", "tauxOccupation": 80.8, "placesOccupees": 61 },
     "heureDePointe": 11, "tauxOccupationHeureDePointe": 52.2,
     "stationnements": 566, "dureeMoyenneMinutes": 226, "infractions": 16, "tauxInfractions": 2.8
   },
@@ -98,14 +107,14 @@ le futur ou de plus de 366 jours), `PARKING_INCONNU` (404) ; 401 sans session, 4
 
 ## Données de démonstration (profil `seed`)
 
-`DonneesDeTestStatistiques` génère 4 semaines d'historique, avec un rythme propre à chaque parking pour que les pics
-se voient : Gare Centrale (pendulaires, arrivées de 6 h à 9 h en semaine), Hôtel de Ville (démarches, heures
-d'ouverture), Cité Descartes (campus, en semaine). Environ 2 600 stationnements terminés et 56 infractions (toutes
-avant aujourd'hui). Tirage à graine fixe : les mêmes données à chaque démarrage, à la date près.
+- **Occupation** : les relevés des 30 derniers jours simulés par `DonneesDeTestOccupation` (US12).
+- **Demande et infractions** : `DonneesDeTestStatistiques` génère 30 jours de stationnements terminés, avec un rythme
+  propre à chaque parking (Gare Centrale : pendulaires ; Hôtel de Ville : heures d'ouverture ; Cité Descartes :
+  campus en semaine), et environ 2,5 % d'infractions, toutes avant aujourd'hui. Tirage à graine fixe : les mêmes
+  données à chaque démarrage, à la date près.
 
 Ces stationnements finissent au moins 90 minutes avant le démarrage : l'état actuel des places, les véhicules à
-contrôler et l'accueil de l'agent ne changent pas. Leurs plaques commencent par W (`WA-100-AA`...). La journée en
-cours est donc presque vide dans la démo.
+contrôler et l'accueil de l'agent ne changent pas. Leurs plaques commencent par W (`WA-100-AA`...).
 
 Pour montrer l'écran : se connecter avec `nathalie.roux@example.com` (mot de passe `demo-kaplas`), onglet
 « Statistiques », puis « 30 jours » et un parking.
@@ -115,15 +124,13 @@ Pour montrer l'écran : se connecter avec `nathalie.roux@example.com` (mot de pa
 `./mvnw test` (`StatistiquesControllerTest`, 20 tests) : indicateurs d'une journée calculés à la main (occupation,
 pic, heure de pointe, durée moyenne, taux d'infractions), séries des graphiques, détail par zone et par motif, tous
 les parkings ou un seul, parking sans activité ou sans place, données hors période ignorées, période de plusieurs
-jours, période par défaut, stationnement en cours compté jusqu'à maintenant, périodes et parking invalides, accès
-refusé sans session, à un agent et à un conducteur, la consultation ne modifie rien.
+jours, période par défaut, même taux moyen et même pic que le suivi de l'occupation (US12), périodes et parking
+invalides, accès refusé sans session, à un agent et à un conducteur, la consultation ne modifie rien.
 
 ## Limites connues
 
-- Pas de sortie réelle des véhicules : la fin payée sert de fin d'occupation, ce qui sous-estime l'occupation des
-  véhicules restés après leur fin payée (sauf quand une infraction est relevée).
-- Les réservations et les allocations aux employés ne comptent pas dans l'occupation (seuls les stationnements).
-- Capacité = places en service aujourd'hui : une place passée hors service récemment sort aussi des périodes passées.
-- Calcul fait à chaque appel : très bien pour quelques milliers de stationnements par mois ; au-delà, il faudrait des
-  agrégats par heure pré-calculés.
+- La demande compte les stationnements payés : un véhicule garé sans payer n'apparaît que s'il est verbalisé.
+- La durée d'un stationnement est sa fin payée quand la sortie réelle est inconnue (pas de capteur).
+- Capacité affichée = places en service aujourd'hui ; les taux, eux, utilisent les places en service de chaque relevé.
+- Calcul fait à chaque appel : très bien pour quelques mois de relevés ; au-delà, il faudrait des agrégats pré-calculés.
 - Pas d'export (CSV / PDF) ni de comparaison avec la période précédente.
