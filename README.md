@@ -247,6 +247,7 @@ Tous les écrans suivent ce chemin : **page → api.js → contrôleur → servi
 | `/api/agent/tableau-de-bord` | Accueil de l'agent : sa journée, véhicules à contrôler, occupation | [docs/accueil-agent-us11.md](docs/accueil-agent-us11.md) |
 | `/api/infractions` | Verbalisation et envoi à l'API distante simulée (agent) | [docs/verbalisation-us13.md](docs/verbalisation-us13.md) |
 | `/api/infractions`, `/api/infractions/par-zone` | Historique des infractions, filtré ou regroupé par zone (agent) | [docs/infractions-us14.md](docs/infractions-us14.md) |
+| `/api/calendrier` | Calendrier professionnel : connexion, flux iCalendar des réservations, fichier `.ics` | [docs/calendrier-pro-scrum34.md](docs/calendrier-pro-scrum34.md) |
 
 ##  Workflow Git
 
