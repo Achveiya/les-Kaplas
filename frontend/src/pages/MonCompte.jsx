@@ -16,7 +16,9 @@
  * - "Mes paiements" : les paiements faits en étant connecté (GET /api/auth/moi/paiements), avec un lien vers
  *   chaque reçu ;
  * - "Mon profil" : prénom, nom, e-mail (PATCH /api/auth/moi) ;
- * - "Mot de passe" : l'ancien est exigé (PATCH /api/auth/moi/mot-de-passe).
+ * - "Mot de passe" : l'ancien est exigé (PATCH /api/auth/moi/mot-de-passe). Un compte créé par la connexion avec le
+ *   compte professionnel (US15, SSO) n'a pas de mot de passe : il y définit un « mot de passe de secours », sans
+ *   ancien, pour se connecter avec son e-mail si le SSO est indisponible.
  *
  * Le stationnement en cours est déduit des paiements du compte : celui dont la fin payée n'est pas passée.
  * Sans session, l'écran renvoie à la connexion.
@@ -28,7 +30,7 @@ import { AvisExpiration, STYLES_RESERVATION, StatutReservation, formatDateHeure,
 import { EcranStationnement, EnTeteEcran, formatEuros } from "../components/Stationnement";
 import { peutControler } from "../controle";
 import { fetchMesReservations, reservationEnCours } from "../reservations";
-import { changerMotDePasse, fetchMesPaiements, modifierProfil, seDeconnecter, useSession } from "../session";
+import { changerMotDePasse, fetchMesPaiements, modifierProfil, seDeconnecter, useSession, verifierSession } from "../session";
 import { theme } from "../theme";
 import { MOT_DE_PASSE_MIN } from "./Inscription";
 
@@ -113,8 +115,8 @@ export default function MonCompte() {
   }
   if (vue === "mot-de-passe") {
     return (
-      <Rubrique titre="Mot de passe">
-        <FormulaireMotDePasse />
+      <Rubrique titre={sansMotDePasse(utilisateur) ? "Mot de passe de secours" : "Mot de passe"}>
+        <FormulaireMotDePasse utilisateur={utilisateur} />
       </Rubrique>
     );
   }
@@ -210,7 +212,7 @@ export default function MonCompte() {
             <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
             <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
           </Icone>
-          Mot de passe
+          {sansMotDePasse(utilisateur) ? "Mot de passe de secours" : "Mot de passe"}
         </Link>
         <button type="button" onClick={deconnecter} className="acc-tuile">
           <Icone>
@@ -451,7 +453,13 @@ function FormulaireProfil({ utilisateur }) {
   );
 }
 
-function FormulaireMotDePasse() {
+/** US15 - Compte créé par SSO, sans mot de passe pour l'instant. */
+function sansMotDePasse(utilisateur) {
+  return utilisateur.motDePasseDefini === false;
+}
+
+function FormulaireMotDePasse({ utilisateur }) {
+  const premier = sansMotDePasse(utilisateur);
   const vide = { ancien: "", nouveau: "", confirmation: "" };
   const [champs, setChamps] = useState(vide);
   const [retour, setRetour] = useState({});
@@ -466,25 +474,42 @@ function FormulaireMotDePasse() {
     }
     setEnvoi(true);
     setRetour({});
-    changerMotDePasse({ ancienMotDePasse: champs.ancien, nouveauMotDePasse: champs.nouveau })
+    changerMotDePasse({ ancienMotDePasse: premier ? undefined : champs.ancien, nouveauMotDePasse: champs.nouveau })
       .then(() => {
         setChamps(vide);
-        setRetour({ succes: "Votre mot de passe a été changé." });
+        setRetour({
+          succes: premier
+            ? "Votre mot de passe de secours est enregistré : vous pourrez vous connecter avec votre e-mail si la connexion par votre compte professionnel est indisponible."
+            : "Votre mot de passe a été changé.",
+        });
+        // Le compte a désormais un mot de passe : le profil gardé dans le navigateur est relu.
+        if (premier) verifierSession();
       })
       .catch((echec) => setRetour({ erreur: echec.message }))
       .finally(() => setEnvoi(false));
   }
 
   return (
-    <form onSubmit={changer} className="sta-carte cpt-formulaire" aria-label="Changer le mot de passe">
-      <ChampMotDePasse
-        id="ancien-mot-de-passe"
-        libelle="Mot de passe actuel"
-        autoComplete="current-password"
-        value={champs.ancien}
-        onChange={modifier("ancien")}
-        required
-      />
+    <form
+      onSubmit={changer}
+      className="sta-carte cpt-formulaire"
+      aria-label={premier ? "Définir un mot de passe de secours" : "Changer le mot de passe"}
+    >
+      {premier ? (
+        <p className="cpt-aide-secours">
+          Vous vous connectez avec votre compte professionnel. Définissez un mot de passe pour pouvoir aussi vous
+          connecter avec votre e-mail, si ce service est indisponible.
+        </p>
+      ) : (
+        <ChampMotDePasse
+          id="ancien-mot-de-passe"
+          libelle="Mot de passe actuel"
+          autoComplete="current-password"
+          value={champs.ancien}
+          onChange={modifier("ancien")}
+          required
+        />
+      )}
       <ChampMotDePasse
         id="nouveau-mot-de-passe"
         libelle="Nouveau mot de passe"
@@ -505,7 +530,7 @@ function FormulaireMotDePasse() {
       />
       <Retour {...retour} />
       <button type="submit" disabled={envoi} className="sta-bouton">
-        {envoi ? "Changement..." : "Changer le mot de passe"}
+        {envoi ? (premier ? "Enregistrement..." : "Changement...") : premier ? "Définir le mot de passe" : "Changer le mot de passe"}
       </button>
     </form>
   );
