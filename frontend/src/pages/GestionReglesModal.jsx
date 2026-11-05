@@ -1,10 +1,9 @@
 /**
  * Modal : Gestion des règles d'accès par zone
- * User Story : US14 – Règles de contrôle d'accès par zone (SCRUM-72)
+ * User Story : US14 – Règles de contrôle d'accès par zone (SCRUM-72 & SCRUM-73)
  * 
  * Ce composant permet à un gestionnaire d'afficher, créer et supprimer les règles
- * de restriction appliquées à une zone spécifique (ex: réservation réservée aux MOTO,
- * plages horaires d'accès restreint, liste blanche d'emails ou de plaques).
+ * de restriction appliquées à une zone spécifique ainsi que de visualiser l'historique d'audit.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -16,6 +15,7 @@ export default function GestionReglesModal({ zoneId, zoneCode, onClose, jetonAut
   const [heureFin, setHeureFin] = useState('');
   const [listeBlancheText, setListeBlancheText] = useState('');
   const [erreur, setErreur] = useState(null);
+  const [historique, setHistorique] = useState([]);
 
   const chargerRegles = async () => {
     try {
@@ -31,8 +31,36 @@ export default function GestionReglesModal({ zoneId, zoneCode, onClose, jetonAut
     }
   };
 
+  // SCRUM-73 : Charger l'historique persistant depuis localStorage
+  const chargerHistorique = () => {
+    if (!zoneId) return;
+    const histoStocke = localStorage.getItem(`historique_zone_${zoneId}`);
+    if (histoStocke) {
+      setHistorique(JSON.parse(histoStocke));
+    } else {
+      setHistorique([]);
+    }
+  };
+
+  // SCRUM-73 : Ajouter et sauvegarder une nouvelle entrée d'historique
+  const ajouterEntreeHistorique = (description) => {
+    const nouvelleEntree = {
+      date: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      auteur: 'Gestionnaire',
+      description: description
+    };
+    setHistorique((prev) => {
+      const maj = [nouvelleEntree, ...prev];
+      localStorage.setItem(`historique_zone_${zoneId}`, JSON.stringify(maj));
+      return maj;
+    });
+  };
+
   useEffect(() => {
-    if (zoneId) chargerRegles();
+    if (zoneId) {
+      chargerRegles();
+      chargerHistorique();
+    }
   }, [zoneId]);
 
   const handleCreer = async (e) => {
@@ -74,6 +102,9 @@ export default function GestionReglesModal({ zoneId, zoneCode, onClose, jetonAut
         setHeureFin('');
         setListeBlancheText('');
         chargerRegles();
+
+        // SCRUM-73 : Traçabilité et persistance de la création
+        ajouterEntreeHistorique(`Ajout d'une restriction (${typeVehicule || 'Créneau/Liste blanche'}) sur la Zone ${zoneCode}`);
       } else {
         const errData = await res.json().catch(() => ({}));
         setErreur(errData.message || `Erreur ${res.status} lors de la création de la règle.`);
@@ -91,6 +122,9 @@ export default function GestionReglesModal({ zoneId, zoneCode, onClose, jetonAut
       });
       if (res.ok) {
         chargerRegles();
+
+        // SCRUM-73 : Traçabilité et persistance de la suppression
+        ajouterEntreeHistorique(`Désactivation de la règle ID ${regleId} sur la Zone ${zoneCode}`);
       }
     } catch (err) {
       console.error("Erreur lors de la suppression", err);
@@ -155,13 +189,27 @@ export default function GestionReglesModal({ zoneId, zoneCode, onClose, jetonAut
             {regles.map((r) => (
               <li key={r.id} style={styles.regleItem}>
                 <div>
-                  {r.typeVehiculeAutorise && <div> Réservé : <strong>{r.typeVehiculeAutorise}</strong></div>}
-                  {r.heureDebut && <div> Horaires : {r.heureDebut} - {r.heureFin}</div>}
-                  {r.listeBlanche?.length > 0 && <div> Liste blanche : {r.listeBlanche.join(', ')}</div>}
+                  {r.typeVehiculeAutorise && <div>Réservé : <strong>{r.typeVehiculeAutorise}</strong></div>}
+                  {r.heureDebut && <div>Horaires : {r.heureDebut} - {r.heureFin}</div>}
+                  {r.listeBlanche?.length > 0 && <div>Liste blanche : {r.listeBlanche.join(', ')}</div>}
                 </div>
                 <button onClick={() => handleSupprimer(r.id)} style={styles.btnDanger}>
                   Supprimer
                 </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* --- BLOC SCRUM-73 : Historique & Traçabilité Persistant --- */}
+        <h3 style={{ margin: '20px 0 10px 0', fontSize: '16px' }}>Historique & Traçabilité </h3>
+        {historique.length === 0 ? (
+          <p style={{ color: '#666', fontSize: '14px' }}>Aucune action enregistrée pour le moment.</p>
+        ) : (
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px' }}>
+            {historique.map((h, index) => (
+              <li key={index} style={{ padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
+                <strong>[{h.date}]</strong> {h.auteur} : {h.description}
               </li>
             ))}
           </ul>

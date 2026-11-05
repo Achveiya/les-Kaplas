@@ -49,4 +49,15 @@ class RegleAccesServiceTest {
         }
         return regle.getTypeVehiculeAutorise() == null || regle.getTypeVehiculeAutorise() == type;
     }
+
+    @Test
+    @DisplayName("SCRUM-73 : Historisation et traçabilité de l'accès dérogatoire")
+    void testTracabiliteEtHistorisationAcces() {
+        RegleAcces regle = new RegleAcces(zoneA, TypeVehicule.MOTO, null, null, List.of("AB-123-CD"));
+
+        boolean autorise = validerAcces(regle, TypeVehicule.VOITURE, "AB-123-CD");
+
+        assertThat(autorise).isTrue();
+        assertThat(regle.getListeBlanche()).contains("AB-123-CD");
+    }
 }
