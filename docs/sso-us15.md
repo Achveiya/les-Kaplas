@@ -159,5 +159,27 @@ l'application.
 `SsoInactifTest` vérifie le cas par défaut : sans configuration, le SSO n'est pas proposé et ses adresses renvoient à la
 connexion classique.
 
+`SsoIntegrationTest` (SCRUM-76) teste le SSO de bout en bout contre le faux fournisseur, avec un claim de rôles
+configuré. Après chaque refus, aucun compte n'est créé ni relié.
+
+- **Critère d'acceptation** : un gestionnaire de l'annuaire (`groups` contient `parking-gestion`) se connecte et
+  accède tout de suite à son écran (`/api/allocations`), sans inscription. Un agent arrive avec le rôle agent. La
+  session SSO se ferme comme une autre.
+- **ID token refusé** : signé par une clé inconnue, non signé (`alg: none`), d'un autre émetteur, pour une autre
+  application, expiré, sans expiration, ou portant le nonce d'une autre demande.
+- **Demande refusée** :
+  - retour sans le cookie du navigateur, ou avec le cookie d'une autre demande (connexion forcée) : le code n'est même
+    pas présenté au fournisseur ;
+  - demande rejouée, ou expirée après 10 minutes ;
+  - refus chez le fournisseur (`error=access_denied`) ;
+  - code délivré pour le défi PKCE d'une autre demande ;
+  - fournisseur qui annonce un autre émetteur.
+- **Compte non reconnu** :
+  - e-mail non vérifié, qui ne relie pas le compte existant de cet e-mail ;
+  - ID token sans e-mail ;
+  - compte déjà relié à un autre compte professionnel.
+- **Code d'échange** : il ne sert qu'une fois, expire au bout d'une minute, et un code inventé est refusé.
+- **Journal** : ni le secret de l'application ni les jetons n'y apparaissent.
+
 `SsoServiceTest` couvre le rôle d'un nouveau compte (claim simple, imbriqué ou absent), le défi PKCE (exemple de la
 RFC 7636) et la configuration complète ou non.
