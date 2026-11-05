@@ -146,7 +146,8 @@ Le code se trouve dans `backend/src/main/java/fr/kaplas/parkandsee/domain/`. Le 
 | GET | `/api/parkings?lat=&lon=&type=` | Parkings avec `tarifHoraire`, `nbPlaces` / `nbPlacesLibres`. Si `lat` et `lon` sont fournis, ajoute `distanceMetres` et trie du plus proche au plus loin. Avec `type` (`PMR`, `ELECTRIQUE`...), seules les places de ce type sont comptées |
 | GET | `/api/parkings/{parkingId}` | Un parking (nom, adresse, tarif horaire, places libres) |
 | GET | `/api/parkings/{parkingId}/zones` | Zones du parking (triées par niveau) avec leurs places libres |
-| GET | `/api/zones/{zoneId}/places?statut=LIBRE` | Places de la zone (numéro, type, statut, dimensions, position). `statut` est facultatif. `compatibilite` dit si la place est adaptée au véhicule du conducteur (US3) |
+| GET | `/api/zones/{zoneId}/places?statut=LIBRE&gabarit=MOYEN` | Places de la zone (numéro, type, statut, dimensions, position). `statut` et `gabarit` sont facultatifs. `compatibilite` dit si la place est adaptée au gabarit choisi, ou à défaut au véhicule du conducteur (US3) |
+| GET | `/api/gabarits` | Les gabarits de véhicule à choisir, avec des modèles d'exemple et leurs dimensions types |
 | GET | `/api/vehicule` | Le véhicule du conducteur et son gabarit en mètres (US3) ; `404` s'il n'est pas connu |
 
 ### Dimensions de la place et véhicule (US3, SCRUM-9)
@@ -163,7 +164,26 @@ Le véhicule comparé est le véhicule de test (`AB-123-CD`, 4,20 × 1,80 × 1,5
 stationnements tant que les comptes n'ont pas leurs véhicules. Dans les données de test, la cinquième place de
 chaque zone est une place moto (2,20 × 1,20 m), trop petite pour lui.
 
-Erreurs : `404` si le parking ou la zone n'existe pas, `400` si le statut ou le type est invalide.
+### Gabarit du véhicule
+
+Comme sur Zenpark ou Onepark, le conducteur choisit le gabarit de son véhicule avant de chercher une place
+(« Votre véhicule » sur la carte et sur le plan des places) : il reconnaît son modèle, il n'a pas à connaître ses
+dimensions, et ça marche aussi sans compte. Le choix est retenu dans le navigateur (« Moyen » par défaut). Le plan
+des places envoie `gabarit=…` et chaque place est comparée à ses dimensions types (enum `GabaritVehicule`) :
+
+| Gabarit | Exemples | Longueur × largeur × hauteur |
+|---|---|---|
+| `PETIT` | Polo, Twingo, Yaris | 4,10 × 1,75 × 1,55 m |
+| `MOYEN` | Clio, 208, Golf | 4,30 × 1,80 × 1,55 m |
+| `GRAND` | 3008, 5008, Model 3 | 4,75 × 1,90 × 1,70 m |
+| `TRES_GRAND` | Model Y, Cayenne, X5 | 4,95 × 2,00 × 1,80 m |
+| `TRES_HAUT` | Trafic, Transit, Master | 4,99 × 2,00 × 2,50 m |
+| `MOTO` | Moto, scooter | 2,20 × 0,90 × 1,40 m |
+
+Exemple : un utilitaire « Très haut » est `TROP_BASSE` sur toutes les places du parking Gare Centrale (hauteur
+limitée à 2,10 m et 1,90 m) ; une moto est `ADAPTEE` sur une place moto.
+
+Erreurs : `404` si le parking ou la zone n'existe pas, `400` si le statut, le type ou le gabarit est invalide.
 
 Exemple de réponse de `GET /api/zones/1/places?statut=LIBRE` :
 

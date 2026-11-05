@@ -21,8 +21,12 @@ l'État type ANTAI, ou prestataire de recouvrement).
 4. **Lieu** : celui du stationnement du véhicule. Sans stationnement (ou « Le véhicule est garé ailleurs »), l'agent
    choisit le parking, la zone et, s'il la connaît, la place.
 5. **Commentaire** : facultatif, obligatoire pour « Autre motif » (500 caractères au plus).
-6. **Récapitulatif** : plaque, motif, lieu, agent et montant. « Valider et transmettre » enregistre et transmet.
-7. **Résultat** (`/verbalisation-resultat?id=…`) :
+6. **Photo du véhicule (preuve)** : facultative. Sur téléphone, le champ ouvre l'appareil photo arrière. La photo
+   est réduite dans le navigateur (1600 px, JPEG) avant l'envoi. Demandée par les enseignants : elle atteste
+   l'infraction en cas de contestation.
+7. **Récapitulatif** : plaque, motif, lieu, photo (jointe ou non), agent et montant. « Valider et transmettre »
+   enregistre, transmet, puis joint la photo. Si seule la photo échoue, l'amende reste enregistrée et l'écran le dit.
+8. **Résultat** (`/verbalisation-resultat?id=…`), avec la photo :
 
 | Bandeau | Signification |
 |---|---|
@@ -31,7 +35,8 @@ l'État type ANTAI, ou prestataire de recouvrement).
 | Brun « Transmission en échec » | Toutes les tentatives automatiques ont échoué ; l'agent peut encore réessayer |
 | Rouge « Refusée par le service distant » | L'API a refusé l'avis (ex. plaque inconnue) ; l'infraction reste enregistrée pour un gestionnaire |
 
-Chaque ligne de l'historique (US14) affiche aussi le numéro d'avis ou l'état de la transmission.
+Chaque ligne de l'historique (US14) affiche aussi le numéro d'avis ou l'état de la transmission, et « Voir la
+photo » quand une photo est jointe.
 
 ## Enregistrement local et envoi à l'API distante
 
@@ -109,6 +114,11 @@ Toutes les routes attendent l'en-tête `Authorization: Bearer <jeton>` de la ses
 | `GET /api/infractions/{id}` | Une infraction et l'état de sa transmission |
 | `POST /api/infractions/{id}/transmission` | Renvoie tout de suite une infraction en attente ou en échec |
 | `GET /api/infractions/bareme` | Le montant de chaque motif |
+| `PUT /api/infractions/{id}/photo` | Joint la photo de preuve (multipart, champ `photo`) ; `204`. Une nouvelle photo remplace l'ancienne. `400` vide, `413` plus de 5 Mo, `415` pas JPEG/PNG/WebP (vérifié sur le contenu, pas seulement sur le type annoncé) |
+| `GET /api/infractions/{id}/photo` | La photo ; `404` s'il n'y en a pas |
+
+La photo est dans sa propre table (`photo_infraction`, colonne `bytea`) pour que l'historique ne charge pas les
+images ; l'infraction porte seulement `photo: true/false`.
 
 Corps de `POST /api/infractions` (seuls `plaque` et `motif` sont obligatoires) :
 
