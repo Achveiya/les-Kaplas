@@ -121,7 +121,13 @@ export function EnTeteAgent({ utilisateur, onDeconnecter }) {
         <strong>
           {utilisateur.prenom} {utilisateur.nom}
         </strong>
-        <span>{peutControler(utilisateur) ? "Agent de contrôle · Park & See" : "Compte conducteur · Park & See"}</span>
+        <span>
+          {utilisateur.role === "GESTIONNAIRE"
+            ? "Gestionnaire · Park & See"
+            : peutControler(utilisateur)
+              ? "Agent de contrôle · Park & See"
+              : "Compte conducteur · Park & See"}
+        </span>
       </div>
       <button type="button" onClick={onDeconnecter}>
         Se déconnecter

@@ -24,6 +24,7 @@ import Verbalisation from "./pages/Verbalisation";
 import VerbalisationResultat from "./pages/VerbalisationResultat";
 import ChoisirPlace from "./pages/ChoisirPlace";
 import AllocationPlaces from "./pages/AllocationPlaces";
+import SuiviOccupation from "./pages/SuiviOccupation";
 import { peutControler } from "./controle";
 import { estInvite, useSession, verifierSession } from "./session";
 
@@ -57,6 +58,7 @@ export default function App() {
       <Route path="/verbalisation-resultat" element={<VerbalisationResultat />} />
       <Route path="/allocations" element={<AllocationPlaces />} />
       <Route path="/choisir-place" element={<ChoisirPlace />} />
+      <Route path="/gestionnaire/occupation" element={<SuiviOccupation />} />
       {/* Ancienne adresse du plan du parking */}
       <Route path="/plan-parking" element={<RedirectionChoisirPlace />} />
 

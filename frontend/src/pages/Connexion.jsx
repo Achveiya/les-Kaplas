@@ -21,7 +21,7 @@ import React, { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, useRetourApresConnexion } from "../components/Compte";
 import { STYLES_STATIONNEMENT } from "../components/Stationnement";
-import { EMAIL_AGENT_DEMO, EMAIL_COMPTE_DEMO, continuerSansCompte, seConnecter, useSession } from "../session";
+import { EMAIL_AGENT_DEMO, EMAIL_COMPTE_DEMO, EMAIL_GESTIONNAIRE_DEMO, continuerSansCompte, seConnecter, useSession } from "../session";
 
 export default function Connexion() {
   const session = useSession();
@@ -105,6 +105,7 @@ export default function Connexion() {
             {[
               ["Conducteur", EMAIL_COMPTE_DEMO],
               ["Agent de contrôle", EMAIL_AGENT_DEMO],
+              ["Gestionnaire", EMAIL_GESTIONNAIRE_DEMO],
             ].map(([profil, adresse]) => (
               <div key={adresse}>
                 <span>
