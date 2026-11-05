@@ -122,7 +122,8 @@ erDiagram
 Choix à valider en équipe :
 
 - **Disponibilité = `place.statut`** : c'est l'état temps réel lu par l'API. Il doit être mis à jour à chaque entrée
-  ou sortie de véhicule (capteur, début ou fin de stationnement). L'historique d'occupation (US12) sera à ajouter plus tard.
+  ou sortie de véhicule (capteur, début ou fin de stationnement). L'historique d'occupation est relevé tous les quarts d'heure dans `releve_occupation` (US12, voir
+  [occupation-us12.md](occupation-us12.md)).
 - **Plusieurs paiements par stationnement** : le paiement initial (US2), puis un paiement par prolongation (US17).
   Chaque paiement garde son `type` et la période qu'il a payée : pour une prolongation, de l'ancienne à la
   nouvelle fin du stationnement.
