@@ -316,7 +316,8 @@ function StationnementEnCours({ paiements }) {
 function resumeReservations(reservations, erreur) {
   if (erreur) return "Liste indisponible pour le moment";
   if (!reservations) return "Chargement...";
-  if (reservationEnCours(reservations)) return "1 réservation en cours";
+  const active = reservationEnCours(reservations);
+  if (active) return new Date(active.debut) > Date.now() ? "1 réservation à venir" : "1 réservation en cours";
   if (reservations.length === 0) return "Réservez une place à l'avance";
   return reservations.length === 1 ? "1 réservation passée" : `${reservations.length} réservations passées`;
 }
@@ -343,7 +344,7 @@ function ReservationEnCours({ reservations }) {
         </Icone>
       </span>
       <span>
-        <strong>Réservation en cours</strong>
+        <strong>{new Date(enCours.debut).getTime() > maintenant ? "Réservation à venir" : "Réservation en cours"}</strong>
         <small>
           Place {enCours.place} · {enCours.parking} · {formatJourHeure(enCours.debut, maintenant)}
         </small>
@@ -618,6 +619,14 @@ const STYLES_ACCUEIL = `
     .acc-bonjour h1 { font-size: 28px; }
     .acc-tuile { min-height: 104px; padding: 18px; }
   }
+  /* Version sobre : pas d'icône décorative devant chaque ligne ; les tuiles deviennent une simple liste de liens. */
+  .acc-ligne .acc-icone, .acc-principal .acc-icone, .acc-tuile svg { display: none; }
+  .acc-ligne { padding: 14px 0; border: 0; border-bottom: 1px solid ${theme.border}; border-radius: 0; background: none; }
+  .acc-ligne + .acc-ligne { margin-top: -12px; }
+  .acc-principal { box-shadow: none; padding: 18px 20px; }
+  .acc-tuiles { grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .acc-tuile { min-height: 0; padding: 12px 0; border: 0; border-bottom: 1px solid ${theme.border}; border-radius: 0; background: none; font-weight: 500; }
+  @media (hover: hover) { .acc-ligne:hover, .acc-tuile:hover { box-shadow: none; border-color: ${theme.borderStrong}; } }
   @media (prefers-reduced-motion: reduce) {
     .acc-en-cours, .acc-principal, .acc-ligne, .acc-tuile { transition: none; }
     .acc-en-cours:hover, .acc-principal:hover { transform: none; }

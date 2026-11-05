@@ -168,7 +168,7 @@ export default function ReservationDetail() {
             <span className="res-etat-icone" aria-hidden="true">
               <IconeStatut statut={statut} />
             </span>
-            <h2>{enCours && !nouvelle ? "Réservation en cours" : TITRES[statut]}</h2>
+            <h2>{enCours && !nouvelle ? (maintenant < debut ? "Réservation à venir" : "Réservation en cours") : TITRES[statut]}</h2>
             <p className="res-texte">{messageStatut(statut, reservation, maintenant)}</p>
             <div className="res-reference">
               <small>Référence</small>
