@@ -3,6 +3,7 @@ package fr.kaplas.parkandsee.web;
 import com.jayway.jsonpath.JsonPath;
 import fr.kaplas.parkandsee.domain.Parking;
 import fr.kaplas.parkandsee.domain.Place;
+import fr.kaplas.parkandsee.domain.RegleAcces;
 import fr.kaplas.parkandsee.domain.Reservation;
 import fr.kaplas.parkandsee.domain.Role;
 import fr.kaplas.parkandsee.domain.StatutPlace;
@@ -14,6 +15,7 @@ import fr.kaplas.parkandsee.domain.Vehicule;
 import fr.kaplas.parkandsee.domain.Zone;
 import fr.kaplas.parkandsee.repository.ParkingRepository;
 import fr.kaplas.parkandsee.repository.PlaceRepository;
+import fr.kaplas.parkandsee.repository.RegleAccesRepository;
 import fr.kaplas.parkandsee.repository.ReservationRepository;
 import fr.kaplas.parkandsee.repository.StationnementRepository;
 import fr.kaplas.parkandsee.repository.UtilisateurRepository;
@@ -84,6 +86,11 @@ class ReservationControllerTest {
 
     @Autowired
     private StationnementRepository stationnementRepository;
+
+    @Autowired
+     private RegleAccesRepository regleAccesRepository;
+
+ 
 
     /** SCRUM-23 - Remplacé dans ces tests : on vérifie l'appel, sans rien envoyer. */
     @MockBean
@@ -345,6 +352,69 @@ class ReservationControllerTest {
 
         // Vérification : l'envoi de la notification a bien été tenté
         verify(notificationService).envoyerConfirmationReservation(any());
+    }
+
+    @Test
+    void bloqueReservationSiRegleAccesNonRespectee() throws Exception {
+        // Given : Une règle interdisant la zone aux voitures (ex: réservé aux vélos/motos)
+        RegleAcces regle = new RegleAcces(zone, TypeVehicule.MOTO, null, null, null);
+        regleAccesRepository.save(regle);
+
+        // When & Then : Tenter de réserver avec une voiture renvoie un conflit/interdiction
+        reserver(jetonInes, placeLibre.getId(), dans(60), 90)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ACCES_REFUSE"));
+        assertThat(placeRepository.findById(placeLibre.getId()).orElseThrow().getStatut()).isEqualTo(StatutPlace.LIBRE);
+    }
+
+    @Test
+    void laListeBlancheDerogeALaRegleDeType() throws Exception {
+        // Zone réservée aux motos, mais la plaque du véhicule de test est sur la liste blanche de la règle
+        regleAccesRepository.save(new RegleAcces(zone, TypeVehicule.MOTO, null, null,
+                new java.util.ArrayList<>(java.util.List.of(PaiementService.IMMATRICULATION_TEST))));
+
+        reserver(jetonInes, placeLibre.getId(), dans(60), 90).andExpect(status().isCreated());
+    }
+
+    @Test
+    void uneRegleListeBlancheSeuleReserveLaZoneAuxInscrits() throws Exception {
+        regleAccesRepository.save(new RegleAcces(zone, null, null, null,
+                new java.util.ArrayList<>(java.util.List.of("ines.reservation@example.com"))));
+
+        reserver(jetonNoa, placeLibre.getId(), dans(60), 90)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCES_REFUSE"));
+        reserver(jetonInes, placeLibre.getId(), dans(60), 90).andExpect(status().isCreated());
+    }
+
+    @Test
+    void laPlageHoraireSeVerifieSurLeDebutDuCreneauEtNonSurLHeureDeLaDemande() throws Exception {
+        LocalDateTime debut = dans(120);
+        java.time.LocalTime heure = debut.toLocalTime();
+        // Plage qui couvre le début du créneau mais pas l'heure actuelle (elle peut passer minuit)
+        regleAccesRepository.save(new RegleAcces(zone, null, heure.minusMinutes(5), heure.plusMinutes(5), null));
+
+        reserver(jetonInes, placeLibre.getId(), debut, 60).andExpect(status().isCreated());
+    }
+
+    @Test
+    void refuseUnCreneauHorsDeLaPlageHoraire() throws Exception {
+        LocalDateTime debut = dans(60);
+        java.time.LocalTime heure = debut.toLocalTime();
+        regleAccesRepository.save(new RegleAcces(zone, null, heure.plusMinutes(10), heure.plusMinutes(20), null));
+
+        reserver(jetonInes, placeLibre.getId(), debut, 60)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ACCES_REFUSE"));
+    }
+
+    @Test
+    void uneRegleDesactiveeNeBloquePlus() throws Exception {
+        RegleAcces regle = new RegleAcces(zone, TypeVehicule.MOTO, null, null, null);
+        regle.setActive(false);
+        regleAccesRepository.save(regle);
+
+        reserver(jetonInes, placeLibre.getId(), dans(60), 90).andExpect(status().isCreated());
     }
 
     /** Une réservation confirmée dont la limite de présentation est dépassée, sur une place restée "réservée". */
