@@ -150,7 +150,7 @@ export default function GestionReglesModal({ zoneId, zoneCode, onClose, jetonAut
               <option value="">Tous les véhicules autorisés</option>
               <option value="VOITURE">Réservé Voiture</option>
               <option value="MOTO">Réservé Moto</option>
-              <option value="ELECTRIQUE">Réservé Électrique</option>
+              <option value="UTILITAIRE">Réservé Utilitaire</option>
             </select>
           </label>
 

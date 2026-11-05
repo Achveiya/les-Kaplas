@@ -19,7 +19,6 @@ import fr.kaplas.parkandsee.web.dto.ReservationDto;
 import fr.kaplas.parkandsee.web.dto.ReservationRequete;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -73,12 +72,12 @@ public class ReservationService {
     private final AllocationPlaceRepository allocationRepository;
     private final NotificationService notificationService;
     private final SecureRandom aleatoire = new SecureRandom();
-    private final RegleAccesService regleAccesService; 
+    private final RegleAccesService regleAccesService;
 
     public ReservationService(ReservationRepository reservationRepository, PlaceRepository placeRepository,
                               UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository,
                               AllocationPlaceRepository allocationRepository,
-                              NotificationService notificationService, RegleAccesService regleAccesService ) {
+                              NotificationService notificationService, RegleAccesService regleAccesService) {
         this.reservationRepository = reservationRepository;
         this.placeRepository = placeRepository;
         this.utilisateurRepository = utilisateurRepository;
@@ -133,7 +132,7 @@ public class ReservationService {
 
         // ==================== AJOUT SCRUM-71 ====================
         // Vérification des règles d'accès configurées sur la zone (horaires, type véhicule, liste blanche)
-        regleAccesService.verifierAccesZone(place.getZone(), utilisateur, vehicule);
+        regleAccesService.verifierAccesZone(place.getZone(), utilisateur, vehicule, debut);
         // ========================================================               
 
         Reservation reservation = reservationRepository.save(new Reservation(nouvelleReference(), place, utilisateur,
