@@ -127,6 +127,31 @@ export async function seConnecter({ email, motDePasse }) {
   return ouverte.utilisateur;
 }
 
+// US15 - Connexion par le compte professionnel (SSO OpenID Connect). Le navigateur part vers le fournisseur
+// d'identité par /api/auth/sso/autorisation ; au retour, le serveur renvoie vers /connexion/sso?code=… et ce code à
+// usage unique est échangé ici contre une session ordinaire.
+
+/** GET /api/auth/sso/config : { actif, libelle }. Le SSO n'est pas proposé si le serveur ne répond pas. */
+export async function fetchConfigurationSso() {
+  try {
+    return await appeler("/api/auth/sso/config");
+  } catch {
+    return { actif: false, libelle: null };
+  }
+}
+
+/** L'adresse qui lance la connexion par le compte professionnel (navigation complète, pas un appel fetch). */
+export function adresseConnexionSso() {
+  return `${API_BASE_URL}/api/auth/sso/autorisation`;
+}
+
+/** POST /api/auth/sso/echange : ouvre la session du compte professionnel ; ErreurCompte "CODE_SSO_INVALIDE" sinon. */
+export async function echangerCodeSso(code) {
+  const ouverte = await appeler("/api/auth/sso/echange", { methode: "POST", corps: { code } });
+  definirSession({ jeton: ouverte.jeton, utilisateur: ouverte.utilisateur });
+  return ouverte.utilisateur;
+}
+
 /** POST /api/auth/deconnexion : ferme la session côté serveur, puis dans le navigateur (même si le serveur ne répond pas). */
 export async function seDeconnecter() {
   const jeton = session?.jeton;

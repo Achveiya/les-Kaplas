@@ -31,3 +31,4 @@
 | [reservation-us5.md](reservation-us5.md) | Réservation d'une place à l'avance (US5) |
 | [allocation-places.md](allocation-places.md) | Allocation des places aux employés par le gestionnaire : API, notification, écran (Jira SCRUM-26) |
 | [occupation-us12.md](occupation-us12.md) | Suivi de l'occupation dans le temps (gestionnaire) : historisation, API, graphique d'évolution (US12) |
+| [sso-us15.md](sso-us15.md) | Connexion par le compte professionnel (SSO OpenID Connect) : parcours, configuration, sécurité, API (US15, Jira SCRUM-30) |

@@ -8,6 +8,7 @@ import InfosParking from "./pages/InfosParking";
 // pour l'instant (voir le commentaire en tête de chaque fichier). Ils sont déjà
 // branchés au routeur pour que le parcours complet fonctionne dès qu'ils sont codés.
 import Connexion from "./pages/Connexion";
+import ConnexionSso from "./pages/ConnexionSso";
 import Inscription from "./pages/Inscription";
 import MonCompte from "./pages/MonCompte";
 import Paiement from "./pages/Paiement";
@@ -42,6 +43,7 @@ export default function App() {
       <Route path="/fiche-place/:parkingId" element={<RedirectionInfosParking />} />
 
       <Route path="/connexion" element={<Connexion />} />
+      <Route path="/connexion/sso" element={<ConnexionSso />} />
       <Route path="/inscription" element={<Inscription />} />
       <Route path="/mon-compte" element={<MonCompte />} />
       <Route path="/paiement" element={<Paiement />} />
