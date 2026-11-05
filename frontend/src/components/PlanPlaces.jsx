@@ -120,21 +120,26 @@ function CasePlace({ place, active, mienne, reservee, onClick, style }) {
   );
 }
 
-/** Lien vers la réservation de la place choisie, pour plus tard (US5). */
-export function BoutonReserver({ place }) {
+/**
+ * Une seule action pour la place choisie : « Maintenant » (on se gare et on paie tout de suite, US2) ou « Plus tard »
+ * (on réserve et on paie le créneau, US5). Un seul bouton « Réserver » au lieu de deux boutons à expliquer.
+ */
+export function ActionPlace({ place, compact }) {
+  const [quand, setQuand] = React.useState("maintenant");
+  const lien = quand === "maintenant" ? `/paiement?placeId=${place.id}` : `/reservation?placeId=${place.id}`;
   return (
-    <Link to={`/reservation?placeId=${place.id}`} className="fiche-bouton-reserver">
-      Réserver cette place
-    </Link>
-  );
-}
-
-/** Lien vers le paiement de la place choisie (US2). */
-export function BoutonChoisir({ place }) {
-  return (
-    <Link to={`/paiement?placeId=${place.id}`} className="fiche-bouton-choisir">
-      Choisir cette place
-    </Link>
+    <div className={compact ? "fiche-action fiche-action--compact" : "fiche-action"}>
+      <div className="fiche-quand" role="radiogroup" aria-label="Quand vous garez-vous ?">
+        {[["maintenant", "Maintenant"], ["plus-tard", "Plus tard"]].map(([cle, libelle]) => (
+          <button key={cle} type="button" role="radio" aria-checked={quand === cle} onClick={() => setQuand(cle)}>
+            {libelle}
+          </button>
+        ))}
+      </div>
+      <Link to={lien} className="fiche-bouton-choisir">
+        Réserver
+      </Link>
+    </div>
   );
 }
 
@@ -275,6 +280,16 @@ export const STYLES_FICHE = `
     .fiche-bouton-choisir:hover { filter: brightness(0.93); }
   }
 
+  .fiche-action { display: flex; flex-direction: column; gap: 10px; }
+  .fiche-action--compact { flex-direction: row; align-items: stretch; }
+  .fiche-action--compact .fiche-bouton-choisir { flex: 1; }
+  .fiche-quand { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 10px; background: ${theme.chip}; }
+  .fiche-quand button {
+    border: 0; background: none; padding: 9px 12px; border-radius: 8px; cursor: pointer;
+    font: inherit; font-size: 14px; font-weight: 600; color: ${theme.muted};
+  }
+  .fiche-quand button[aria-checked="true"] { background: ${theme.surface}; color: ${theme.ink}; box-shadow: 0 1px 2px rgba(18, 21, 28, 0.08); }
+  .fiche-quand button:focus-visible { outline: 2px solid ${theme.ink}; outline-offset: 1px; }
   .fiche-bouton-reserver {
     display: block; text-align: center; padding: 15px 16px; border-radius: 12px; box-sizing: border-box;
     background: ${theme.surface}; border: 1px solid ${theme.borderStrong}; color: ${theme.ink};

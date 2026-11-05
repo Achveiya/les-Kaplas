@@ -39,9 +39,14 @@ Livré en plus au Sprint 1 :
 
 - [x] Verbalisation d'un véhicule par l'agent, enregistrée puis transmise à une API de verbalisation à distance simulée (US13)
 - [x] Historique des infractions d'une zone (agent) : liste filtrable et regroupement par zone (US14)
+- [x] Suivi de l'occupation dans le temps (gestionnaire) : relevé tous les quarts d'heure, graphique d'évolution filtré par parking et par période, et historique de chaque place (US12)
 
 ### Sprint 3
 
+- [x] Suivi de l'occupation dans le temps pour le gestionnaire (US12), règles d'accès par zone (US14), connexion SSO (US15), synchronisation avec le calendrier professionnel (SCRUM-34)
+- [x] Retours des enseignants : **réservation payée d'avance** (annulation remboursée jusqu'à 30 min avant l'arrivée, sinon conservée), **photo de preuve** jointe à l'amende par l'agent
+- [x] Parcours plus cohérent : choix du **gabarit du véhicule** avant de chercher (Petit, Moyen… comme Zenpark), un seul bouton « Réserver » (maintenant / plus tard), arrivée sans repayer, statut « À venir »
+- [x] Écrans de l'agent simplifiés : un seul champ « Contrôler », résultat neutre avec tolérance de 10 min (« Dépassement léger »)
 - [x] Tableau de bord analytique du gestionnaire : taux d'occupation moyen, pics d'affluence et taux d'infractions,
   par période et par parking, en graphiques (US13 du Jira, [docs/tableau-de-bord-analytique.md](docs/tableau-de-bord-analytique.md))
 
@@ -56,7 +61,7 @@ Livré en plus au Sprint 1 :
 | Persistance | JPA / Hibernate ; PostgreSQL, ou H2 en mémoire avec le profil `local` (développement, démo, tests) |
 | API | REST, JSON |
 | Sécurité | Mots de passe hachés avec BCrypt ; sessions par jeton (`Authorization: Bearer`) ; contrôle réservé au rôle agent |
-| Tests | JUnit 5 et MockMvc (90 tests backend) |
+| Tests | JUnit 5 et MockMvc (248 tests backend) |
 | Gestion de version | Git, GitHub |
 | CI/CD | GitHub Actions (prévu, pas encore en place) |
 | Gestion de projet | Jira (Scrum/Agile) |
@@ -154,15 +159,17 @@ Avec le profil `local`, ces comptes existent dans les données de test (mot de p
 |---|---|---|
 | Conducteur | `camille.martin@example.com` | La carte des parkings |
 | Agent de contrôle | `sami.durand@example.com` | Son tableau de bord (occupation, véhicules à contrôler) |
-| Gestionnaire | `nathalie.roux@example.com` | L'accueil de l'agent, avec les onglets « Statistiques » (tableau de bord analytique) et « Allocations » |
+| Gestionnaire | `nathalie.roux@example.com` | Le suivi de l'occupation (US12), puis les onglets « Statistiques » (tableau de bord analytique), « Allocations » (SCRUM-26), « Contrôle » et « Historique » |
 
 « Continuer sans compte » permet aussi de parcourir l'application sans se connecter. Les plaques à essayer pour le
 contrôle sont dans [docs/controle-us10.md](docs/controle-us10.md).
 
-Pour montrer la réservation à l'avance (compte conducteur) : carte → « Choisir » → une place libre → « Réserver
-cette place » → créneau → confirmation, puis « Mon compte » → « Mes réservations ». Une réservation non honorée
-expire d'elle-même 15 minutes après le début du créneau : un traitement planifié du serveur libère la place (toutes
-les minutes, réglable par `parkandsee.reservation.expiration.delai-ms`). Le détail est dans
+Pour montrer la réservation payée d'avance (compte conducteur) : carte → « Votre véhicule » (gabarit) → « Choisir »
+→ une place libre → « Plus tard » → « Réserver » → créneau → récapitulatif avec « Annulation gratuite jusqu'à … » →
+« Payer et réserver ». Sur « Ma réservation » : « Je suis arrivé » (à partir de 15 min avant) démarre le
+stationnement sans repayer ; « Annuler » rembourse jusqu'à 30 min avant l'arrivée. Une réservation non honorée
+expire d'elle-même 15 minutes après le début du créneau, sans remboursement : un traitement planifié du serveur
+libère la place (toutes les minutes, réglable par `parkandsee.reservation.expiration.delai-ms`). Le détail est dans
 [docs/reservation-us5.md](docs/reservation-us5.md).
 
 ## Structure du dépôt
@@ -191,6 +198,7 @@ les-Kaplas/
 │       │   ├── AccueilAgent.jsx (tableau de bord de l'agent)
 │       │   ├── Verbalisation.jsx, VerbalisationResultat.jsx
 │       │   ├── HistoriqueInfractions.jsx
+│       │   ├── SuiviOccupation.jsx (évolution de l'occupation, gestionnaire)
 │       │   └── TableauDeBordAnalytique.jsx (gestionnaire)
 │       ├── components/          # Éléments réutilisés par plusieurs écrans (plan des places, mise en page...)
 │       └── hooks/               # Fonctions React partagées (téléphone ou ordinateur)
@@ -204,7 +212,8 @@ les-Kaplas/
 │       │   ├── DonneesDeTest.java           # Données d'exemple chargées avec le profil local
 │       │   ├── ConfigurationSecurite.java   # Hachage des mots de passe (BCrypt)
 │       │   ├── domain/          # Les entités, une par table : Parking, Zone, Place, Vehicule,
-│       │   │                    #   Utilisateur, Stationnement, Paiement, SessionUtilisateur, Infraction
+│       │   │                    #   Utilisateur, Stationnement, Paiement, SessionUtilisateur, Infraction,
+│       │   │                    #   ReleveOccupation
 │       │   ├── repository/      # Lecture et écriture en base (Spring Data JPA)
 │       │   ├── service/         # Les règles métier : disponibilité, paiement, stationnement,
 │       │   │                    #   authentification, contrôle
@@ -225,6 +234,7 @@ les-Kaplas/
 │   ├── accueil-agent-us11.md    # Tableau de bord de l'agent (occupation, véhicules à contrôler)
 │   ├── verbalisation-us13.md    # Verbalisation et API de verbalisation à distance (simulée)
 │   ├── infractions-us14.md      # Historique des infractions par zone
+│   ├── occupation-us12.md       # Suivi de l'occupation dans le temps (gestionnaire)
 │   └── tableau-de-bord-analytique.md # Tableau de bord analytique du gestionnaire (US13 du Jira)
 │
 └── demo/
@@ -247,14 +257,18 @@ Tous les écrans suivent ce chemin : **page → api.js → contrôleur → servi
 
 | Routes | Rôle | Détail |
 |---|---|---|
-| `/api/parkings`, `/api/zones`, `/api/places`, `/api/vehicule` | Disponibilité, plan, dimensions | [docs/modele-donnees-us1.md](docs/modele-donnees-us1.md) |
+| `/api/parkings`, `/api/zones`, `/api/places`, `/api/vehicule`, `/api/gabarits` | Disponibilité, plan, dimensions, gabarit du véhicule | [docs/modele-donnees-us1.md](docs/modele-donnees-us1.md) |
 | `/api/paiements` | Paiement et prolongation | [docs/paiement-us2.md](docs/paiement-us2.md) |
+| `/api/reservations` | Réservation payée d'avance, annulation (remboursement), arrivée | [docs/reservation-us5.md](docs/reservation-us5.md) |
 | `/api/stationnements` | Suivi du stationnement en cours et alerte d'expiration | Commentaires de `StationnementController.java` |
 | `/api/auth` | Inscription, connexion, compte | [docs/authentification-us16.md](docs/authentification-us16.md) |
 | `/api/controle` | Contrôle d'une plaque par un agent | [docs/controle-us10.md](docs/controle-us10.md) |
 | `/api/agent/tableau-de-bord` | Accueil de l'agent : sa journée, véhicules à contrôler, occupation | [docs/accueil-agent-us11.md](docs/accueil-agent-us11.md) |
-| `/api/infractions` | Verbalisation et envoi à l'API distante simulée (agent) | [docs/verbalisation-us13.md](docs/verbalisation-us13.md) |
+| `/api/infractions` | Verbalisation, photo de preuve et envoi à l'API distante simulée (agent) | [docs/verbalisation-us13.md](docs/verbalisation-us13.md) |
 | `/api/infractions`, `/api/infractions/par-zone` | Historique des infractions, filtré ou regroupé par zone (agent) | [docs/infractions-us14.md](docs/infractions-us14.md) |
+| `/api/gestionnaire/occupation` | Évolution de l'occupation d'un parking sur une période (gestionnaire) | [docs/occupation-us12.md](docs/occupation-us12.md) |
+| `/api/gestionnaire/places/{id}/historique` | Statuts successifs d'une place sur une période (gestionnaire) | [docs/occupation-us12.md](docs/occupation-us12.md) |
+| `/api/calendrier` | Calendrier professionnel : connexion, flux iCalendar des réservations, fichier `.ics` | [docs/calendrier-pro-scrum34.md](docs/calendrier-pro-scrum34.md) |
 | `/api/statistiques/tableau-de-bord` | Tableau de bord analytique : occupation, pics d'affluence, infractions par période (gestionnaire) | [docs/tableau-de-bord-analytique.md](docs/tableau-de-bord-analytique.md) |
 
 ##  Workflow Git

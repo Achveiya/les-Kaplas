@@ -46,6 +46,12 @@
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
+        <!-- US15 - SSO OpenID Connect : validation de l'ID token (signature JWKS, émetteur, audience, expiration) avec
+             Nimbus. Sans spring-security-web : aucune chaîne de filtres n'est activée, les routes restent inchangées. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.postgresql</groupId>

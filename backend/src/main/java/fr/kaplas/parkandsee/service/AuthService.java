@@ -113,7 +113,11 @@ public class AuthService {
     public Long exigerRole(String enTeteAuthorization, Role... roles) {
         Utilisateur utilisateur = sessionValide(enTeteAuthorization).getUtilisateur();
         if (!Set.of(roles).contains(utilisateur.getRole())) {
-            throw new AuthException(HttpStatus.FORBIDDEN, "ACCES_REFUSE", "Cet écran est réservé aux agents de contrôle.");
+            // US12 - Le suivi de l'occupation dans le temps est réservé aux gestionnaires.
+            String message = Set.of(roles).equals(Set.of(Role.GESTIONNAIRE))
+                    ? "Cet écran est réservé aux gestionnaires."
+                    : "Cet écran est réservé aux agents de contrôle.";
+            throw new AuthException(HttpStatus.FORBIDDEN, "ACCES_REFUSE", message);
         }
         return utilisateur.getId();
     }
@@ -149,12 +153,19 @@ public class AuthService {
         return UtilisateurDto.depuis(utilisateur);
     }
 
-    /** Change le mot de passe si l'ancien est le bon, puis ferme les autres sessions du compte. */
+    /**
+     * Change le mot de passe si l'ancien est le bon, puis ferme les autres sessions du compte.
+     *
+     * US15 - Un compte créé par SSO n'a pas de mot de passe : il en définit un de secours sans ancien mot de passe (sa
+     * session prouve déjà qui il est), pour se connecter de façon classique si le SSO est indisponible.
+     */
     public void changerMotDePasse(String enTeteAuthorization, MotDePasseRequete requete) {
         SessionUtilisateur session = sessionValide(enTeteAuthorization);
         Utilisateur utilisateur = session.getUtilisateur();
         String ancien = requete.ancienMotDePasse() == null ? "" : requete.ancienMotDePasse();
-        if (!estBCrypt(utilisateur.getMotDePasseHash()) || !passwordEncoder.matches(ancien, utilisateur.getMotDePasseHash())) {
+        boolean premierMotDePasse = SsoService.SANS_MOT_DE_PASSE.equals(utilisateur.getMotDePasseHash());
+        if (!premierMotDePasse && (!estBCrypt(utilisateur.getMotDePasseHash())
+                || !passwordEncoder.matches(ancien, utilisateur.getMotDePasseHash()))) {
             throw new AuthException(HttpStatus.BAD_REQUEST, "ANCIEN_MOT_DE_PASSE_INCORRECT",
                     "L'ancien mot de passe est incorrect.");
         }
@@ -165,7 +176,11 @@ public class AuthService {
                 .forEach(sessionRepository::delete);
     }
 
-    private SessionDto ouvrirSession(Utilisateur utilisateur) {
+    /**
+     * Ouvre une session pour ce compte : après l'inscription, la connexion par mot de passe, ou la connexion SSO (US15,
+     * {@link SsoService}) une fois le compte professionnel reconnu.
+     */
+    public SessionDto ouvrirSession(Utilisateur utilisateur) {
         byte[] octets = new byte[32];
         aleatoire.nextBytes(octets);
         String jeton = Base64.getUrlEncoder().withoutPadding().encodeToString(octets);

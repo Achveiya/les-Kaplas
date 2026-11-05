@@ -56,7 +56,7 @@ public class DonneesDeTest implements CommandLineRunner {
     private final InfractionRepository infractionRepository;
     private final PasswordEncoder passwordEncoder;
 
-    /** Mot de passe des comptes de démonstration (Camille Martin, Sami Durand). */
+    /** Mot de passe des comptes de démonstration (Camille Martin, Sami Durand, Nathalie Roux). */
     public static final String MOT_DE_PASSE_DEMO = "demo-kaplas";
 
     public DonneesDeTest(ParkingRepository parkingRepository, ZoneRepository zoneRepository,
@@ -108,6 +108,10 @@ public class DonneesDeTest implements CommandLineRunner {
                 passwordEncoder.encode(MOT_DE_PASSE_DEMO), Role.AGENT);
         agent.setNumeroBadge("BADGE-0001");
         utilisateurRepository.save(agent);
+        // US12 - Gestionnaire : suit l'occupation des parkings dans le temps. DonneesDeTestAllocations (SCRUM-26)
+        // reprend ce compte pour ses allocations d'exemple.
+        utilisateurRepository.save(new Utilisateur("Roux", "Nathalie", "nathalie.roux@example.com",
+                passwordEncoder.encode(MOT_DE_PASSE_DEMO), Role.GESTIONNAIRE));
 
         Vehicule vehicule = new Vehicule("AB-123-CD", TypeVehicule.VOITURE, conducteur);
         vehicule.setLongueur(4.20);
@@ -134,6 +138,10 @@ public class DonneesDeTest implements CommandLineRunner {
         stationnementRepository.save(new Stationnement(expire, occupeeDescartesA, null,
                 maintenant.minusMinutes(85), maintenant.minusMinutes(25)));
         Vehicule sansStationnement = vehiculeRepository.save(new Vehicule("JK-012-LM", TypeVehicule.MOTO, null));
+        // Dépassement léger (6 min, sous la tolérance de 10 min affichée à l'agent) : étiquette orange à la démo.
+        Vehicule leger = vehiculeRepository.save(new Vehicule("GH-221-KL", TypeVehicule.VOITURE, null));
+        stationnementRepository.save(new Stationnement(leger, place(gareB, "B03"), null,
+                maintenant.minusMinutes(66), maintenant.minusMinutes(6)));
 
         // US14 - Historique des infractions relevées par l'agent : toutes les zones, tous les motifs et statuts,
         // sur les 40 derniers jours. Les plaques absentes de la table vehicule n'ont pas de véhicule rattaché.

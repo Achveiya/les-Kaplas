@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { STATUTS_RESERVATION, expirationsASignaler, marquerExpirationsVues, notifierExpiration } from "../reservations";
+import { STATUTS_RESERVATION, expirationsASignaler, libelleStatut, marquerExpirationsVues, notifierExpiration } from "../reservations";
 import { theme } from "../theme";
 import { formatHeure } from "./Stationnement";
 
@@ -45,8 +45,11 @@ export function formatReste(millisecondes) {
 }
 
 /** Pastille du statut d'une réservation : "En cours", "Utilisée", "Annulée", "Expirée". */
-export function StatutReservation({ statut }) {
-  return <span className={`res-statut res-statut--${statut.toLowerCase()}`}>{STATUTS_RESERVATION[statut] ?? statut}</span>;
+/** Pastille de statut ; avec `debut`, une réservation confirmée pas encore commencée s'affiche « À venir ». */
+export function StatutReservation({ statut, debut }) {
+  const texte = debut ? libelleStatut({ statut, debut }) : STATUTS_RESERVATION[statut] ?? statut;
+  const avenir = texte === "À venir";
+  return <span className={`res-statut res-statut--${avenir ? "avenir" : statut.toLowerCase()}`}>{texte}</span>;
 }
 
 /**
@@ -168,6 +171,9 @@ export const STYLES_RESERVATION = `
   /* Statut d'une réservation */
   .res-statut { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
   .res-statut--confirmee { background: #E8F0FD; color: #174EA6; }
+  .res-politique { margin: 0; padding: 10px 12px; border-radius: 10px; background: #F0FDF4; color: #15803D; font-size: 14px; font-weight: 600; }
+  .res-politique--non { background: #FFF7ED; color: #C2410C; }
+  .res-statut--avenir { background: #F3F4F6; color: #374151; }
   .res-statut--honoree { background: ${theme.successBg}; color: ${theme.successText}; }
   .res-statut--annulee { background: ${theme.chip}; color: ${theme.muted}; }
   .res-statut--expiree { background: ${theme.warningBg}; color: ${theme.warningText}; }

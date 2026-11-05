@@ -24,6 +24,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
@@ -37,9 +38,11 @@ import java.util.Optional;
  * Réserver fait passer la place au statut "réservée" : elle n'est plus comptée comme libre par l'API de
  * disponibilité et ne peut plus être payée par un autre conducteur. Le conducteur qui a réservé est attendu jusqu'à
  * la limite de présentation ({@link #DELAI_PRESENTATION_MINUTES} minutes après le début du créneau) : il se présente
- * en payant son stationnement sur la place, ce qui honore la réservation ; il peut aussi l'annuler avant.
+ * en signalant son arrivée, ce qui démarre le stationnement jusqu'à la fin du créneau et honore la réservation.
  *
- * La réservation est gratuite : le stationnement se paie à l'arrivée, par le module de paiement (US2).
+ * Le créneau se paie à la réservation (paiement simulé). Annulée au plus tard {@link #DELAI_ANNULATION_GRATUITE_MINUTES}
+ * minutes avant l'arrivée, la réservation est remboursée en entier ; annulée plus tard, ou non honorée, le montant
+ * est conservé. Une place bloquée pour un conducteur qui ne vient pas ne fait donc plus perdre d'argent au parking.
  *
  * Une réservation non honorée expire à la limite de présentation : le traitement planifié
  * {@link ExpirationReservations} la passe à "expirée" et libère sa place (SCRUM-61).
@@ -52,6 +55,10 @@ import java.util.Optional;
 @Transactional(readOnly = true)
 public class ReservationService {
 
+    /** Annulation remboursée jusqu'à ce nombre de minutes avant l'heure d'arrivée. */
+    public static final int DELAI_ANNULATION_GRATUITE_MINUTES = 30;
+    /** Le conducteur peut signaler son arrivée jusqu'à ce nombre de minutes avant le début du créneau. */
+    public static final int ARRIVEE_ANTICIPEE_MINUTES = 15;
     /** Délai laissé au conducteur pour se présenter après le début de son créneau. */
     public static final int DELAI_PRESENTATION_MINUTES = 15;
     /** Une place se réserve au plus ce nombre d'heures à l'avance : elle est bloquée dès la réservation. */
@@ -71,18 +78,25 @@ public class ReservationService {
     private final VehiculeRepository vehiculeRepository;
     private final AllocationPlaceRepository allocationRepository;
     private final NotificationService notificationService;
+    private final OccupationService occupationService;
     private final SecureRandom aleatoire = new SecureRandom();
+    private final RegleAccesService regleAccesService;
+    private final SimulateurPaiement simulateurPaiement;
 
     public ReservationService(ReservationRepository reservationRepository, PlaceRepository placeRepository,
                               UtilisateurRepository utilisateurRepository, VehiculeRepository vehiculeRepository,
                               AllocationPlaceRepository allocationRepository,
-                              NotificationService notificationService) {
+                              NotificationService notificationService, RegleAccesService regleAccesService,
+                              OccupationService occupationService, SimulateurPaiement simulateurPaiement) {
         this.reservationRepository = reservationRepository;
         this.placeRepository = placeRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.vehiculeRepository = vehiculeRepository;
         this.allocationRepository = allocationRepository;
         this.notificationService = notificationService;
+        this.regleAccesService = regleAccesService;
+        this.occupationService = occupationService;
+        this.simulateurPaiement = simulateurPaiement;
     }
 
     /**
@@ -128,10 +142,27 @@ public class ReservationService {
                 .orElseThrow(() -> new ReservationException(HttpStatus.INTERNAL_SERVER_ERROR, "VEHICULE_ABSENT",
                         "Le véhicule de test est absent de la base."));
 
-        Reservation reservation = reservationRepository.save(new Reservation(nouvelleReference(), place, utilisateur,
+        // ==================== AJOUT SCRUM-71 ====================
+        // Vérification des règles d'accès configurées sur la zone (horaires, type véhicule, liste blanche)
+        regleAccesService.verifierAccesZone(place.getZone(), utilisateur, vehicule, debut);
+        // ========================================================
+
+        // Le créneau se paie maintenant : si le paiement est refusé, rien n'est réservé.
+        if (requete.moyen() == null) {
+            throw new ReservationException(HttpStatus.BAD_REQUEST, "PAIEMENT_REQUIS",
+                    "Choisissez un moyen de paiement : le créneau se paie à la réservation.");
+        }
+        BigDecimal montant = PaiementService.calculerMontant(place.getZone().getParking().getTarifHoraire(), duree);
+        String referenceTransaction = simulateurPaiement.autoriser(requete.moyen(), requete.numeroCarte());
+
+        Reservation reservation = new Reservation(nouvelleReference(), place, utilisateur,
                 vehicule, debut, debut.plusMinutes(duree), debut.plusMinutes(DELAI_PRESENTATION_MINUTES),
-                maintenant.truncatedTo(ChronoUnit.SECONDS)));
-        place.setStatut(StatutPlace.RESERVEE);
+                maintenant.truncatedTo(ChronoUnit.SECONDS));
+        reservation.payer(montant, requete.moyen(), referenceTransaction);
+        // ReservationRequete.toString() masque le numéro de carte.
+        log.info("Réservation payée : {} → {} EUR, référence {}", requete, montant, referenceTransaction);
+        reservation = reservationRepository.save(reservation);
+        occupationService.changerStatut(place, StatutPlace.RESERVEE, maintenant);
 
         // SCRUM-23 - Confirmation envoyée au conducteur. Un échec d'envoi ne doit jamais empêcher la réservation.
         try {
@@ -174,8 +205,41 @@ public class ReservationService {
             });
         }
         reservation.annuler(maintenant.truncatedTo(ChronoUnit.SECONDS));
-        liberer(reservation.getPlace());
+        // Remboursement intégral si l'annulation arrive assez tôt ; sinon le montant est conservé.
+        if (reservation.getMontantPaye() != null && !maintenant.isAfter(annulationGratuiteJusqua(reservation))) {
+            reservation.rembourser(maintenant.truncatedTo(ChronoUnit.SECONDS));
+        }
+        liberer(reservation.getPlace(), maintenant);
         return versDto(reservation, maintenant);
+    }
+
+    /** Heure limite de l'annulation remboursée : {@link #DELAI_ANNULATION_GRATUITE_MINUTES} minutes avant l'arrivée. */
+    public static LocalDateTime annulationGratuiteJusqua(Reservation reservation) {
+        return reservation.getDebut().minusMinutes(DELAI_ANNULATION_GRATUITE_MINUTES);
+    }
+
+    /**
+     * Le conducteur signale son arrivée sur sa réservation payée. Vérifie qu'elle est la sienne, en cours, payée, et
+     * qu'il n'arrive pas plus de {@link #ARRIVEE_ANTICIPEE_MINUTES} minutes en avance ; la place est verrouillée.
+     */
+    @Transactional
+    public Reservation preparerArrivee(Long reservationId, Long utilisateurId, LocalDateTime maintenant) {
+        reservationRepository.placeIdDe(reservationId, utilisateurId).ifPresent(placeRepository::verrouiller);
+        Reservation reservation = charger(reservationId, utilisateurId);
+        if (!reservation.estActive(maintenant)) {
+            throw new ReservationException(HttpStatus.CONFLICT, "RESERVATION_CLOTUREE",
+                    "Cette réservation n'est plus en cours : elle a été utilisée, annulée ou a expiré.");
+        }
+        if (reservation.getMontantPaye() == null) {
+            throw new ReservationException(HttpStatus.CONFLICT, "RESERVATION_NON_PAYEE",
+                    "Cette réservation n'a pas été payée : payez la place depuis l'écran de paiement.");
+        }
+        if (maintenant.isBefore(reservation.getDebut().minusMinutes(ARRIVEE_ANTICIPEE_MINUTES))) {
+            throw new ReservationException(HttpStatus.CONFLICT, "ARRIVEE_TROP_TOT",
+                    "Votre créneau commence à " + reservation.getDebut().toLocalTime() + " : vous pourrez signaler votre "
+                            + "arrivée " + ARRIVEE_ANTICIPEE_MINUTES + " minutes avant.");
+        }
+        return reservation;
     }
 
     /**
@@ -204,7 +268,7 @@ public class ReservationService {
         }
         // L'heure d'expiration est la limite de présentation, quel que soit le moment où passe le traitement.
         reservation.expirer(reservation.getLimitePresentation());
-        liberer(reservation.getPlace());
+        liberer(reservation.getPlace(), reservation.getLimitePresentation());
         return true;
     }
 
@@ -226,9 +290,9 @@ public class ReservationService {
     }
 
     /** La place redevient libre, sauf si un autre événement l'a déjà fait changer de statut. */
-    private static void liberer(Place place) {
+    private void liberer(Place place, LocalDateTime date) {
         if (place.getStatut() == StatutPlace.RESERVEE) {
-            place.setStatut(StatutPlace.LIBRE);
+            occupationService.changerStatut(place, StatutPlace.LIBRE, date);
         }
     }
 
@@ -296,6 +360,9 @@ public class ReservationService {
                 PaiementService.calculerMontant(parking.getTarifHoraire(), (int) minutes),
                 reservation.getVehicule().getImmatriculation(),
                 reservation.getStationnement() == null ? null : reservation.getStationnement().getId(),
-                reservation.getClotureeLe());
+                reservation.getClotureeLe(),
+                reservation.getMontantPaye(), annulationGratuiteJusqua(reservation),
+                reservation.getMontantRembourse(), reservation.getRembourseLe(),
+                reservation.getDebut().minusMinutes(ARRIVEE_ANTICIPEE_MINUTES));
     }
 }

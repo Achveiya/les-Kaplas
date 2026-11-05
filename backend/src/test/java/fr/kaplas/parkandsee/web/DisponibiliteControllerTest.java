@@ -191,6 +191,30 @@ class DisponibiliteControllerTest {
     }
 
     @Test
+    void compareLesPlacesAuGabaritChoisiParLeConducteur() throws Exception {
+        // Aucun véhicule connu (sans compte) : le gabarit choisi suffit.
+        place(zoneA, "A04", StatutPlace.LIBRE, TypePlace.MOTO, 2.2, 1.2, null);
+        place(zoneA, "A06", StatutPlace.LIBRE, TypePlace.STANDARD, 5.0, 2.5, 1.9);
+
+        mockMvc.perform(get("/api/zones/{id}/places", zoneA.getId()).param("gabarit", "MOYEN"))
+                .andExpect(jsonPath("$[?(@.numero == 'A04')].compatibilite").value(contains("TROP_COURTE")))
+                .andExpect(jsonPath("$[?(@.numero == 'A06')].compatibilite").value(contains("ADAPTEE")));
+        // Un utilitaire haut ne passe pas sous 1,90 m ; une moto tient sur la place moto.
+        mockMvc.perform(get("/api/zones/{id}/places", zoneA.getId()).param("gabarit", "TRES_HAUT"))
+                .andExpect(jsonPath("$[?(@.numero == 'A06')].compatibilite").value(contains("TROP_BASSE")));
+        mockMvc.perform(get("/api/zones/{id}/places", zoneA.getId()).param("gabarit", "MOTO"))
+                .andExpect(jsonPath("$[?(@.numero == 'A04')].compatibilite").value(contains("ADAPTEE")));
+    }
+
+    @Test
+    void listeLesGabaritsAvecDesExemplesDeModeles() throws Exception {
+        mockMvc.perform(get("/api/gabarits"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].code").value(contains("PETIT", "MOYEN", "GRAND", "TRES_GRAND", "TRES_HAUT", "MOTO")))
+                .andExpect(jsonPath("$[?(@.code == 'MOYEN')].exemples[0]").value(contains("Clio")));
+    }
+
+    @Test
     void neDitRienDeLaCompatibiliteSansLesDimensionsDuVehicule() throws Exception {
         // Aucun véhicule connu.
         mockMvc.perform(get("/api/zones/{id}/places", zoneA.getId()))

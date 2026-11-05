@@ -16,7 +16,11 @@
  * - "Mes paiements" : les paiements faits en étant connecté (GET /api/auth/moi/paiements), avec un lien vers
  *   chaque reçu ;
  * - "Mon profil" : prénom, nom, e-mail (PATCH /api/auth/moi) ;
- * - "Mot de passe" : l'ancien est exigé (PATCH /api/auth/moi/mot-de-passe).
+ * - "Mot de passe" : l'ancien est exigé (PATCH /api/auth/moi/mot-de-passe). Un compte créé par la connexion avec le
+ *   compte professionnel (US15, SSO) n'a pas de mot de passe : il y définit un « mot de passe de secours », sans
+ *   ancien, pour se connecter avec son e-mail si le SSO est indisponible ;
+ * - "Calendrier pro" (SCRUM-34) : connecter son calendrier professionnel, où les réservations s'ajoutent seules
+ *   (CalendrierPro.jsx).
  *
  * Le stationnement en cours est déduit des paiements du compte : celui dont la fin payée n'est pas passée.
  * Sans session, l'écran renvoie à la connexion.
@@ -24,11 +28,12 @@
 import React, { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, initiales } from "../components/Compte";
+import CalendrierPro from "../components/CalendrierPro";
 import { AvisExpiration, STYLES_RESERVATION, StatutReservation, formatDateHeure, formatJourHeure } from "../components/Reservation";
 import { EcranStationnement, EnTeteEcran, formatEuros } from "../components/Stationnement";
 import { peutControler } from "../controle";
 import { fetchMesReservations, reservationEnCours } from "../reservations";
-import { changerMotDePasse, fetchMesPaiements, modifierProfil, seDeconnecter, useSession } from "../session";
+import { changerMotDePasse, fetchMesPaiements, modifierProfil, seDeconnecter, useSession, verifierSession } from "../session";
 import { theme } from "../theme";
 import { MOT_DE_PASSE_MIN } from "./Inscription";
 
@@ -111,10 +116,17 @@ export default function MonCompte() {
       </Rubrique>
     );
   }
+  if (vue === "calendrier") {
+    return (
+      <Rubrique titre="Calendrier professionnel">
+        <CalendrierPro />
+      </Rubrique>
+    );
+  }
   if (vue === "mot-de-passe") {
     return (
-      <Rubrique titre="Mot de passe">
-        <FormulaireMotDePasse />
+      <Rubrique titre={sansMotDePasse(utilisateur) ? "Mot de passe de secours" : "Mot de passe"}>
+        <FormulaireMotDePasse utilisateur={utilisateur} />
       </Rubrique>
     );
   }
@@ -189,6 +201,21 @@ export default function MonCompte() {
         <Chevron />
       </Link>
 
+      <Link to={`${ACCUEIL}?vue=calendrier`} className="acc-ligne">
+        <span className="acc-icone" aria-hidden="true">
+          <Icone>
+            <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+            <line x1="3.5" y1="10" x2="20.5" y2="10" />
+            <polyline points="9 15 11 17 15 13" />
+          </Icone>
+        </span>
+        <span>
+          <strong>Calendrier professionnel</strong>
+          <small>Vos réservations ajoutées à votre agenda, sans double saisie</small>
+        </span>
+        <Chevron />
+      </Link>
+
       <nav className="acc-tuiles" aria-label="Mon compte">
         <Link to={`/choisir-place?parkingId=${stationnementEnCours(paiements)?.parkingId ?? PARKING_PAR_DEFAUT}`} className="acc-tuile">
           <Icone>
@@ -210,7 +237,7 @@ export default function MonCompte() {
             <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
             <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
           </Icone>
-          Mot de passe
+          {sansMotDePasse(utilisateur) ? "Mot de passe de secours" : "Mot de passe"}
         </Link>
         <button type="button" onClick={deconnecter} className="acc-tuile">
           <Icone>
@@ -236,11 +263,12 @@ function Rubrique({ titre, children }) {
   );
 }
 
-/** Le stationnement payé avec ce compte dont la fin n'est pas passée ; celui qui se termine le plus tôt s'il y en a plusieurs. */
+/** Le stationnement payé avec ce compte dont la fin n'est pas passée ; le plus récent s'il y en a plusieurs. */
 function stationnementEnCours(paiements, maintenant = Date.now()) {
+  // Le plus récent : celui que le conducteur vient de payer, pas un ancien qui se termine plus tôt.
   return (paiements ?? [])
     .filter((paiement) => new Date(paiement.finPrevue).getTime() > maintenant)
-    .sort((a, b) => new Date(a.finPrevue) - new Date(b.finPrevue))[0];
+    .sort((a, b) => new Date(b.datePaiement) - new Date(a.datePaiement))[0];
 }
 
 function resumePaiements(paiements, erreur) {
@@ -288,7 +316,8 @@ function StationnementEnCours({ paiements }) {
 function resumeReservations(reservations, erreur) {
   if (erreur) return "Liste indisponible pour le moment";
   if (!reservations) return "Chargement...";
-  if (reservationEnCours(reservations)) return "1 réservation en cours";
+  const active = reservationEnCours(reservations);
+  if (active) return new Date(active.debut) > Date.now() ? "1 réservation à venir" : "1 réservation en cours";
   if (reservations.length === 0) return "Réservez une place à l'avance";
   return reservations.length === 1 ? "1 réservation passée" : `${reservations.length} réservations passées`;
 }
@@ -315,7 +344,7 @@ function ReservationEnCours({ reservations }) {
         </Icone>
       </span>
       <span>
-        <strong>Réservation en cours</strong>
+        <strong>{new Date(enCours.debut).getTime() > maintenant ? "Réservation à venir" : "Réservation en cours"}</strong>
         <small>
           Place {enCours.place} · {enCours.parking} · {formatJourHeure(enCours.debut, maintenant)}
         </small>
@@ -355,7 +384,7 @@ function MesReservations({ reservations, erreur }) {
                     {formatDateHeure(reservation.debut)} · {reservation.reference}
                   </small>
                 </span>
-                <StatutReservation statut={reservation.statut} />
+                <StatutReservation statut={reservation.statut} debut={reservation.debut} />
               </Link>
             </li>
           ))}
@@ -451,7 +480,13 @@ function FormulaireProfil({ utilisateur }) {
   );
 }
 
-function FormulaireMotDePasse() {
+/** US15 - Compte créé par SSO, sans mot de passe pour l'instant. */
+function sansMotDePasse(utilisateur) {
+  return utilisateur.motDePasseDefini === false;
+}
+
+function FormulaireMotDePasse({ utilisateur }) {
+  const premier = sansMotDePasse(utilisateur);
   const vide = { ancien: "", nouveau: "", confirmation: "" };
   const [champs, setChamps] = useState(vide);
   const [retour, setRetour] = useState({});
@@ -466,25 +501,42 @@ function FormulaireMotDePasse() {
     }
     setEnvoi(true);
     setRetour({});
-    changerMotDePasse({ ancienMotDePasse: champs.ancien, nouveauMotDePasse: champs.nouveau })
+    changerMotDePasse({ ancienMotDePasse: premier ? undefined : champs.ancien, nouveauMotDePasse: champs.nouveau })
       .then(() => {
         setChamps(vide);
-        setRetour({ succes: "Votre mot de passe a été changé." });
+        setRetour({
+          succes: premier
+            ? "Votre mot de passe de secours est enregistré : vous pourrez vous connecter avec votre e-mail si la connexion par votre compte professionnel est indisponible."
+            : "Votre mot de passe a été changé.",
+        });
+        // Le compte a désormais un mot de passe : le profil gardé dans le navigateur est relu.
+        if (premier) verifierSession();
       })
       .catch((echec) => setRetour({ erreur: echec.message }))
       .finally(() => setEnvoi(false));
   }
 
   return (
-    <form onSubmit={changer} className="sta-carte cpt-formulaire" aria-label="Changer le mot de passe">
-      <ChampMotDePasse
-        id="ancien-mot-de-passe"
-        libelle="Mot de passe actuel"
-        autoComplete="current-password"
-        value={champs.ancien}
-        onChange={modifier("ancien")}
-        required
-      />
+    <form
+      onSubmit={changer}
+      className="sta-carte cpt-formulaire"
+      aria-label={premier ? "Définir un mot de passe de secours" : "Changer le mot de passe"}
+    >
+      {premier ? (
+        <p className="cpt-aide-secours">
+          Vous vous connectez avec votre compte professionnel. Définissez un mot de passe pour pouvoir aussi vous
+          connecter avec votre e-mail, si ce service est indisponible.
+        </p>
+      ) : (
+        <ChampMotDePasse
+          id="ancien-mot-de-passe"
+          libelle="Mot de passe actuel"
+          autoComplete="current-password"
+          value={champs.ancien}
+          onChange={modifier("ancien")}
+          required
+        />
+      )}
       <ChampMotDePasse
         id="nouveau-mot-de-passe"
         libelle="Nouveau mot de passe"
@@ -505,7 +557,7 @@ function FormulaireMotDePasse() {
       />
       <Retour {...retour} />
       <button type="submit" disabled={envoi} className="sta-bouton">
-        {envoi ? "Changement..." : "Changer le mot de passe"}
+        {envoi ? (premier ? "Enregistrement..." : "Changement...") : premier ? "Définir le mot de passe" : "Changer le mot de passe"}
       </button>
     </form>
   );
@@ -567,6 +619,14 @@ const STYLES_ACCUEIL = `
     .acc-bonjour h1 { font-size: 28px; }
     .acc-tuile { min-height: 104px; padding: 18px; }
   }
+  /* Version sobre : pas d'icône décorative devant chaque ligne ; les tuiles deviennent une simple liste de liens. */
+  .acc-ligne .acc-icone, .acc-principal .acc-icone, .acc-tuile svg { display: none; }
+  .acc-ligne { padding: 14px 0; border: 0; border-bottom: 1px solid ${theme.border}; border-radius: 0; background: none; }
+  .acc-ligne + .acc-ligne { margin-top: -12px; }
+  .acc-principal { box-shadow: none; padding: 18px 20px; }
+  .acc-tuiles { grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .acc-tuile { min-height: 0; padding: 12px 0; border: 0; border-bottom: 1px solid ${theme.border}; border-radius: 0; background: none; font-weight: 500; }
+  @media (hover: hover) { .acc-ligne:hover, .acc-tuile:hover { box-shadow: none; border-color: ${theme.borderStrong}; } }
   @media (prefers-reduced-motion: reduce) {
     .acc-en-cours, .acc-principal, .acc-ligne, .acc-tuile { transition: none; }
     .acc-en-cours:hover, .acc-principal:hover { transform: none; }

@@ -180,12 +180,17 @@ export async function fetchZones(parkingId) {
 }
 
 /** US1 - GET /api/zones/{id}/places?statut= : places d'une zone (libres et occupées). */
-export async function fetchPlaces(zoneId, statut) {
+export async function fetchPlaces(zoneId, statut, gabarit) {
+  const parametres = new URLSearchParams();
+  if (statut) parametres.set("statut", statut);
+  // Gabarit choisi par le conducteur (gabarit.js) : chaque place lui est comparée.
+  if (gabarit) parametres.set("gabarit", gabarit.code);
+  const query = parametres.toString() ? `?${parametres}` : "";
   try {
-    const query = statut ? `?statut=${statut}` : "";
     return await getJson(`/api/zones/${zoneId}/places${query}`);
   } catch (err) {
-    return secours(err, `/api/zones/${zoneId}/places`, MOCK_PLACES[zoneId] ?? []);
+    const places = MOCK_PLACES[zoneId] ?? [];
+    return secours(err, `/api/zones/${zoneId}/places`, gabarit ? places.map((p) => ({ ...p, compatibilite: compatibiliteDemo(p, gabarit) })) : places);
   }
 }
 

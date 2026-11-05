@@ -8,22 +8,24 @@ infraction.
 
 ## Parcours
 
-1. L'agent se connecte : il arrive sur son tableau de bord (`/agent`, voir [accueil-agent-us11.md](accueil-agent-us11.md)).
-   Il saisit la plaque dans « Contrôler ou verbaliser » et appuie sur « Vérifier » ; l'écran `/controle-verification`
-   reste accessible par son adresse.
-2. Il saisit la plaque et appuie sur « Vérifier ».
-3. Le résultat s'affiche : `/controle-resultat?plaque=AB-123-CD`.
-4. « Nouveau contrôle » revient à la saisie.
+1. L'agent se connecte : il arrive sur l'onglet Contrôle (`/agent`, voir [accueil-agent-us11.md](accueil-agent-us11.md)).
+2. Il saisit la plaque et appuie sur « Contrôler » (ou « Contrôler » sur une ligne de « À contrôler »).
+3. Le résultat s'affiche : `/controle-resultat?plaque=AB-123-CD`. « ← Retour » revient à l'onglet Contrôle.
+
+L'écran de résultat reste **neutre et factuel** : l'agent constate, il n'accuse pas. Fond blanc, la plaque, une
+petite étiquette de statut, un chiffre principal et trois lignes (véhicule, place, contrôlé à).
 
 | Cas | Ce que voit l'agent |
 |---|---|
-| Stationnement payé, fin non dépassée | Bandeau vert « En règle », valide jusqu'à l'heure de fin. Aucune action de verbalisation |
-| Stationnement expiré | Bandeau rouge « En infraction », motif « Stationnement expiré depuis … », action « Verbaliser » |
-| Aucun stationnement en cours | Bandeau rouge « En infraction », motif « Aucun stationnement payé en cours », action « Verbaliser » |
-| Plaque inconnue | « Aucun véhicule trouvé ». Aucune verbalisation n'est créée |
+| Stationnement payé, fin non dépassée | Étiquette verte « En règle », temps restant en grand (« 46 min »), payé jusqu'à… Pas de bouton |
+| Dépassement de moins de 10 min | Étiquette orange « Dépassement léger », « +6 min », « tolérance 10 min ». « Verbaliser » reste possible, bouton seulement bordé de rouge |
+| Stationnement expiré depuis 10 min ou plus | Étiquette rouge « En infraction », dépassement en grand (« +42 min »), payé jusqu'à… Bouton « Verbaliser » foncé |
+| Aucun stationnement en cours | Étiquette rouge « En infraction », « Aucun paiement », bouton « Verbaliser » |
+| Plaque inconnue | Étiquette « Inconnu ». Aucune verbalisation n'est créée |
 | Plaque mal saisie | Message d'erreur sur l'écran de saisie, qui invite à la corriger. Le serveur n'est pas appelé |
 
-Sous le résultat : le type de véhicule, le parking, la place, la période payée et l'heure du contrôle.
+La tolérance de 10 minutes (`TOLERANCE_MIN` dans `ControleResultat.jsx`) est une règle d'affichage : plus juste
+pour le client, elle laisse l'agent décider. Le serveur considère toujours le véhicule en infraction.
 
 ## Comptes de démonstration
 
@@ -40,7 +42,8 @@ Plaques à essayer :
 | Plaque | Résultat |
 |---|---|
 | `GH-789-JK` | En règle (stationnement payé pour 4 heures à partir du démarrage du serveur) |
-| `EF-456-GH` | En infraction : stationnement expiré |
+| `EF-456-GH` | En infraction : stationnement expiré depuis 25 min au démarrage du serveur |
+| `GH-221-KL` | Dépassement léger : expiré depuis 6 min au démarrage du serveur (relancer le serveur juste avant la démo) |
 | `JK-012-LM` | En infraction : aucun stationnement |
 | `ZZ-999-ZZ` | Aucun véhicule trouvé |
 | `AB-12` | Plaque mal saisie |

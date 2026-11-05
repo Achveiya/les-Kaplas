@@ -8,6 +8,7 @@ import InfosParking from "./pages/InfosParking";
 // pour l'instant (voir le commentaire en tête de chaque fichier). Ils sont déjà
 // branchés au routeur pour que le parcours complet fonctionne dès qu'ils sont codés.
 import Connexion from "./pages/Connexion";
+import ConnexionSso from "./pages/ConnexionSso";
 import Inscription from "./pages/Inscription";
 import MonCompte from "./pages/MonCompte";
 import Paiement from "./pages/Paiement";
@@ -24,6 +25,7 @@ import Verbalisation from "./pages/Verbalisation";
 import VerbalisationResultat from "./pages/VerbalisationResultat";
 import ChoisirPlace from "./pages/ChoisirPlace";
 import AllocationPlaces from "./pages/AllocationPlaces";
+import SuiviOccupation from "./pages/SuiviOccupation";
 import TableauDeBordAnalytique from "./pages/TableauDeBordAnalytique";
 import { peutControler } from "./controle";
 import { estInvite, useSession, verifierSession } from "./session";
@@ -42,6 +44,7 @@ export default function App() {
       <Route path="/fiche-place/:parkingId" element={<RedirectionInfosParking />} />
 
       <Route path="/connexion" element={<Connexion />} />
+      <Route path="/connexion/sso" element={<ConnexionSso />} />
       <Route path="/inscription" element={<Inscription />} />
       <Route path="/mon-compte" element={<MonCompte />} />
       <Route path="/paiement" element={<Paiement />} />
@@ -59,6 +62,7 @@ export default function App() {
       <Route path="/allocations" element={<AllocationPlaces />} />
       <Route path="/statistiques" element={<TableauDeBordAnalytique />} />
       <Route path="/choisir-place" element={<ChoisirPlace />} />
+      <Route path="/gestionnaire/occupation" element={<SuiviOccupation />} />
       {/* Ancienne adresse du plan du parking */}
       <Route path="/plan-parking" element={<RedirectionChoisirPlace />} />
 
@@ -74,6 +78,8 @@ export default function App() {
  */
 function Accueil() {
   const session = useSession();
+  // Le gestionnaire arrive sur ses propres outils (occupation), l'agent sur le contrôle.
+  if (session?.utilisateur?.role === "GESTIONNAIRE") return <Navigate to="/gestionnaire/occupation" replace />;
   if (session && peutControler(session.utilisateur)) return <Navigate to="/agent" replace />;
   return session || estInvite() ? <CarteRecherche /> : <Navigate to="/connexion" replace />;
 }

@@ -37,6 +37,7 @@ import {
 } from "../allocations";
 import NavigationAgent, { ADRESSE_ACCUEIL_AGENT, ADRESSE_ALLOCATIONS } from "../components/NavigationAgent";
 import { EcranStationnement } from "../components/Stationnement";
+import  GestionReglesModal from "./GestionReglesModal";
 import { seDeconnecter, useSession } from "../session";
 import { theme } from "../theme";
 import { STYLES_CONTROLE } from "./ControleVerification";
@@ -98,6 +99,9 @@ export default function AllocationPlaces() {
   const [problemeFormulaire, setProblemeFormulaire] = useState(null);
   const [envoiEnCours, setEnvoiEnCours] = useState(false);
   const [creee, setCreee] = useState(null);
+
+  // Zone sélectionnée pour la gestion des règles d'accès (SCRUM-72)
+  const [zoneRegles, setZoneRegles] = useState(null);
 
   // Révocation : l'allocation en attente de confirmation, celle en cours de révocation, le dernier résultat.
   const [aConfirmer, setAConfirmer] = useState(null);
@@ -312,6 +316,20 @@ export default function AllocationPlaces() {
                   </option>
                 ))}
               </select>
+              {/* BOUTON RÈGLES D'ACCÈS AJOUTÉ ICI */}
+              {zoneId !== "" && (
+                <button
+                  type="button"
+                  className="sta-bouton sta-bouton--secondaire sta-bouton--compact"
+                  style={{ marginTop: '6px' }}
+                  onClick={() => {
+                    const zoneTrouvee = zones.find((z) => String(z.id) === String(zoneId));
+                    setZoneRegles(zoneTrouvee || { id: Number(zoneId), code: `Zone ${zoneId}` });
+                  }}
+                >
+                  Gérer les règles d'accès
+                </button>
+              )}
             </label>
             <label className="alo-champ">
               <span>Place</span>
@@ -444,6 +462,16 @@ export default function AllocationPlaces() {
           )}
         </section>
       </div>
+      
+      {/* Modal d'édition/création des règles d'accès par zone (SCRUM-72) */}
+      {zoneRegles && (
+        <GestionReglesModal
+          zoneId={zoneRegles.id}
+          zoneCode={zoneRegles.code}
+          jetonAuth={session?.jeton}
+          onClose={() => setZoneRegles(null)}
+        />
+      )}
     </EcranStationnement>
   );
 }

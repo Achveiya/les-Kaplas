@@ -80,7 +80,11 @@ export function fetchBareme() {
   return appeler("/api/infractions/bareme");
 }
 
-async function appeler(chemin, filtres = {}, { method = "GET", corps } = {}) {
+/**
+ * Appel d'une route réservée aux agents ou aux gestionnaires, avec le jeton de la session. Aussi utilisé par le suivi
+ * de l'occupation (US12, occupation.js). Lève une ErreurControle (code et message) en cas d'échec.
+ */
+export async function appeler(chemin, filtres = {}, { method = "GET", corps } = {}) {
   const parametres = new URLSearchParams();
   Object.entries(filtres).forEach(([cle, valeur]) => {
     if (valeur !== undefined && valeur !== null && valeur !== "") parametres.set(cle, valeur);
@@ -109,4 +113,53 @@ async function appeler(chemin, filtres = {}, { method = "GET", corps } = {}) {
     throw new ErreurControle("SERVEUR_INJOIGNABLE", "Le serveur est injoignable : réessayez dans un instant.");
   }
   throw new ErreurControle(contenu.code, contenu.message);
+}
+
+/**
+ * Photo de preuve : réduite dans le navigateur (1600 px de côté au plus, JPEG) avant l'envoi, pour qu'une photo de
+ * téléphone de plusieurs Mo parte vite, même en 4G. PUT /api/infractions/{id}/photo.
+ */
+export async function envoyerPhoto(infractionId, fichier) {
+  const image = await reduirePhoto(fichier);
+  const corps = new FormData();
+  corps.append("photo", image, "preuve.jpg");
+  const jeton = jetonSession();
+  const reponse = await fetch(`${API_BASE_URL}/api/infractions/${infractionId}/photo`, {
+    method: "PUT",
+    headers: jeton ? { Authorization: `Bearer ${jeton}` } : {},
+    body: corps,
+  });
+  if (!reponse.ok) throw new ErreurControle("PHOTO_REFUSEE", "La photo n'a pas pu être jointe à l'infraction.");
+}
+
+/** La photo de preuve d'une infraction, en adresse locale (blob:) à afficher dans une balise img. */
+export async function urlPhoto(infractionId) {
+  const jeton = jetonSession();
+  const reponse = await fetch(`${API_BASE_URL}/api/infractions/${infractionId}/photo`, {
+    headers: jeton ? { Authorization: `Bearer ${jeton}` } : {},
+  });
+  if (!reponse.ok) throw new ErreurControle("PHOTO_ABSENTE", "Photo indisponible.");
+  return URL.createObjectURL(await reponse.blob());
+}
+
+function reduirePhoto(fichier, cote = 1600) {
+  return new Promise((resoudre) => {
+    const url = URL.createObjectURL(fichier);
+    const image = new Image();
+    image.onload = () => {
+      const echelle = Math.min(1, cote / Math.max(image.width, image.height));
+      const toile = document.createElement("canvas");
+      toile.width = Math.round(image.width * echelle);
+      toile.height = Math.round(image.height * echelle);
+      toile.getContext("2d").drawImage(image, 0, 0, toile.width, toile.height);
+      URL.revokeObjectURL(url);
+      toile.toBlob((blob) => resoudre(blob ?? fichier), "image/jpeg", 0.82);
+    };
+    // Format que le navigateur ne sait pas lire (HEIC sur certains ordinateurs) : envoyé tel quel.
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      resoudre(fichier);
+    };
+    image.src = url;
+  });
 }
