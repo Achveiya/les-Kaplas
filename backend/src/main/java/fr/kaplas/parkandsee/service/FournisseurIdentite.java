@@ -31,8 +31,9 @@ import java.util.Map;
  * US15 - Dialogue avec le fournisseur d'identité OpenID Connect de l'organisation : lecture de sa configuration
  * (découverte), adresse d'autorisation, échange du code contre les jetons et validation de l'ID token.
  *
- * La configuration du fournisseur est lue au premier usage puis gardée : le serveur démarre même si le fournisseur est
- * injoignable, et la connexion classique reste disponible. Chaque appel est limité à {@link ProprietesSso#delaiReseau()}.
+ * La configuration du fournisseur n'est pas lue au démarrage : le serveur démarre même si le fournisseur est
+ * injoignable, et la connexion classique reste disponible. Elle est relue à chaque départ vers le fournisseur, ce qui
+ * vérifie qu'il répond avant d'y envoyer l'utilisateur. Chaque appel est limité à {@link ProprietesSso#delaiReseau()}.
  */
 @Component
 public class FournisseurIdentite {
@@ -71,7 +72,9 @@ public class FournisseurIdentite {
         valeurs.put("nonce", nonce);
         valeurs.put("code_challenge", challenge);
         valeurs.put("code_challenge_method", "S256");
-        UriComponentsBuilder adresse = UriComponentsBuilder.fromUriString(metadonnees().autorisation());
+        // Configuration relue : si le fournisseur ne répond pas, l'utilisateur reste dans l'application (connexion
+        // classique) au lieu d'arriver sur une page d'erreur du navigateur.
+        UriComponentsBuilder adresse = UriComponentsBuilder.fromUriString(actualiser().autorisation());
         valeurs.keySet().forEach(nom -> adresse.queryParam(nom, "{" + nom + "}"));
         return adresse.encode().buildAndExpand(valeurs).toUri();
     }
@@ -134,10 +137,26 @@ public class FournisseurIdentite {
         return idToken;
     }
 
-    /** La configuration du fournisseur, lue une fois ; un échec n'est pas gardé : le prochain essai la relit. */
+    /** La configuration du fournisseur, lue au premier usage puis gardée ; un échec n'est pas gardé. */
     Metadonnees metadonnees() {
         Metadonnees connues = metadonnees;
-        if (connues != null) return connues;
+        return connues != null ? connues : actualiser();
+    }
+
+    /**
+     * Relit la configuration du fournisseur et la garde. Si ses adresses ont changé, le décodeur de l'ID token est
+     * reconstruit ; sinon il est gardé, avec les clés publiques déjà lues.
+     */
+    Metadonnees actualiser() {
+        Metadonnees lues = lire();
+        if (!lues.equals(metadonnees)) {
+            metadonnees = lues;
+            decodeur = null;
+        }
+        return lues;
+    }
+
+    private Metadonnees lire() {
         String emetteur = proprietes.emetteur();
         Map<?, ?> document;
         try {
@@ -155,7 +174,6 @@ public class FournisseurIdentite {
             throw new SsoException("CONFIGURATION_SSO_INVALIDE",
                     "L'émetteur publié (" + lues.emetteur() + ") n'est pas celui configuré (" + emetteur + ")");
         }
-        metadonnees = lues;
         return lues;
     }
 

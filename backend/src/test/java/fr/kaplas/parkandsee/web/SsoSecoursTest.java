@@ -95,6 +95,25 @@ class SsoSecoursTest {
     }
 
     @Test
+    void unFournisseurQuiTombeEnPanneApresUneConnexionReussieEstDetecteAvantDYEnvoyerLUtilisateur() throws Exception {
+        // Une première connexion a fait lire (et garder) la configuration du fournisseur.
+        navigateur.connecter("sujet-avant-panne", "avant.panne@capgemini.com", claims -> { });
+        FOURNISSEUR.mettreEnPanne(true);
+
+        // Le navigateur n'est pas envoyé vers un fournisseur qui ne répond pas : il reste dans l'application.
+        URI adresse = URI.create(mockMvc.perform(get("/api/auth/sso/autorisation"))
+                .andExpect(status().isFound())
+                .andReturn().getResponse().getHeader(HttpHeaders.LOCATION));
+
+        assertThat(adresse.toString()).startsWith("http://localhost:3000/connexion?");
+        assertThat(NavigateurSso.raisonDEchec(adresse)).isEqualTo("FOURNISSEUR_INJOIGNABLE");
+
+        // Le fournisseur revient : le SSO fonctionne de nouveau, sans redémarrer le serveur.
+        FOURNISSEUR.mettreEnPanne(false);
+        navigateur.connecter("sujet-apres-panne", "apres.panne@capgemini.com", claims -> { });
+    }
+
+    @Test
     void unFournisseurTropLentEchoueAuBoutDuDelaiSansBloquerLUtilisateur() throws Exception {
         FOURNISSEUR.ralentir(Duration.ofSeconds(4));
         long debut = System.nanoTime();
