@@ -44,8 +44,12 @@ non. Le SSO n'en dépend pas, et elle ne dépend pas du fournisseur d'identité.
   défaut). Le serveur ne reste pas bloqué : il renvoie le navigateur à `/connexion?sso=echec&raison=…`. L'écran
   explique l'échec selon la raison (« Le service de connexion de votre organisation ne répond pas pour le moment.
   Connectez-vous avec votre e-mail et votre mot de passe. ») au-dessus du formulaire classique.
-- **Démarrage sans fournisseur** : sa configuration n'est lue qu'au premier usage, et relue après un échec. Le serveur
-  démarre et la connexion classique fonctionne même si le fournisseur est injoignable.
+- **Démarrage sans fournisseur** : sa configuration n'est pas lue au démarrage. Le serveur démarre et la connexion
+  classique fonctionne même si le fournisseur est injoignable.
+- **Panne après des connexions réussies** : la configuration du fournisseur est relue à chaque clic sur « Se connecter
+  avec … », ce qui vérifie qu'il répond avant d'y envoyer l'utilisateur. Sinon l'utilisateur reste dans l'application,
+  avec le message et le formulaire classique, au lieu d'arriver sur une page d'erreur du navigateur. Les clés
+  publiques restent gardées. Quand le fournisseur revient, le SSO refonctionne sans redémarrer le serveur.
 - **SSO non configuré, ou `/api/auth/sso/config` sans réponse** : le bouton du compte professionnel n'est pas affiché.
 - **Mot de passe de secours** : un compte créé par SSO n'a pas de mot de passe, la connexion classique ne lui servirait
   donc à rien. Dans « Mon compte », la rubrique « Mot de passe de secours » lui permet d'en définir un **sans ancien
@@ -133,6 +137,17 @@ l'application.
 | `EMAIL_ABSENT`, `EMAIL_NON_VERIFIE` | L'ID token ne permet pas de reconnaître le compte |
 | `COMPTE_DEJA_LIE` | Le compte de cet e-mail est déjà relié à un autre compte professionnel |
 
+## Vérification avec un vrai fournisseur
+
+Le parcours a été vérifié dans Chromium contre Keycloak 26 (realm de test importé, client confidentiel, rôles du
+realm ajoutés à l'ID token), avec la configuration ci-dessus en variables d'environnement :
+
+- une gestionnaire sans compte arrive sur son tableau de bord, avec le rôle gestionnaire ;
+- un conducteur qui a déjà un compte (même e-mail) le retrouve, et son mot de passe marche toujours ;
+- un nouveau conducteur définit son mot de passe de secours ;
+- Keycloak arrêté : retour immédiat à l'écran de connexion avec le message, connexion classique possible ;
+- Keycloak redémarré : le SSO refonctionne.
+
 ## Tests
 
 `SsoControllerTest` (SCRUM-74) joue le parcours complet du navigateur avec un faux fournisseur d'identité
@@ -149,6 +164,8 @@ l'application.
 `SsoSecoursTest` (SCRUM-75) couvre le mode de secours :
 
 - fournisseur en panne au départ, renvoyé à l'écran de connexion avec la raison ;
+- fournisseur qui tombe en panne après une connexion réussie, détecté avant d'y envoyer l'utilisateur, puis SSO qui
+  refonctionne à son retour ;
 - fournisseur trop lent, échec au bout du délai sans bloquer ;
 - panne entre le départ et le retour, sans compte créé ;
 - connexion classique qui fonctionne pendant la panne ;
