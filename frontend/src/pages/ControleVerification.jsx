@@ -122,11 +122,7 @@ export function EnTeteAgent({ utilisateur, onDeconnecter }) {
           {utilisateur.prenom} {utilisateur.nom}
         </strong>
         <span>
-          {utilisateur.role === "GESTIONNAIRE"
-            ? "Gestionnaire · Park & See"
-            : peutControler(utilisateur)
-              ? "Agent de contrôle · Park & See"
-              : "Compte conducteur · Park & See"}
+          {utilisateur.role === "GESTIONNAIRE" ? "Gestionnaire" : peutControler(utilisateur) ? "Agent de contrôle" : "Conducteur"}
         </span>
       </div>
       <button type="button" onClick={onDeconnecter}>
@@ -138,15 +134,15 @@ export function EnTeteAgent({ utilisateur, onDeconnecter }) {
 
 /** Styles des deux écrans de contrôle : gros caractères et forts contrastes, pour un usage en extérieur. */
 export const STYLES_CONTROLE = `
-  .ctl-entete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
-  .ctl-entete div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .ctl-entete strong { font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+  .ctl-entete { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid #E5E7EB; }
+  .ctl-entete div { min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+  .ctl-entete strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
   .ctl-entete span { font-size: 13px; color: ${theme.muted}; }
   .ctl-entete button {
-    flex-shrink: 0; cursor: pointer; min-height: 44px; padding: 0 14px; border-radius: 12px;
-    border: 1px solid ${theme.borderStrong}; background: ${theme.surface}; color: ${theme.ink};
-    font-family: inherit; font-size: 13.5px; font-weight: 700;
+    flex-shrink: 0; cursor: pointer; min-height: 44px; padding: 0; border: 0; background: none; color: ${theme.muted};
+    font-family: inherit; font-size: 14px;
   }
+  .ctl-entete button:hover { color: ${theme.ink}; }
   .ctl-entete button:focus-visible, .ctl-plaque:focus-visible { outline: 3px solid ${theme.ink}; outline-offset: 2px; }
   .ctl-titre { margin: 0; font-size: 22px; font-weight: 800; }
   .ctl-texte { margin: 0; font-size: 15px; line-height: 1.45; color: ${theme.muted}; }

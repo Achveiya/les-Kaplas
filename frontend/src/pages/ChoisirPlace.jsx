@@ -14,8 +14,8 @@
  * GET /api/parkings/{id} (nom, tarif), GET /api/parkings/{id}/zones (zones et niveaux) et
  * GET /api/zones/{id}/places (statut, type et position de chaque place sur le plan).
  * La place du stationnement en cours du conducteur (GET /api/stationnements/{id}) porte l'étiquette "Vous".
- * Une place libre se choisit d'un clic, puis "Choisir cette place" mène au paiement (US2), ou
- * "Réserver cette place" à sa réservation pour plus tard (US5, Reservation.jsx).
+ * Une place libre se choisit d'un clic, puis « Réserver » : « Maintenant » mène au paiement (US2), « Plus tard » à
+ * la réservation payée d'avance (US5, Reservation.jsx).
  * La place que le conducteur connecté a réservée (GET /api/reservations) porte l'étiquette "Réservée".
  *
  * US3 : la fiche de la place choisie affiche sa longueur, sa largeur et sa hauteur maximale, et dit si elle est
@@ -30,11 +30,12 @@
  */
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchParking, fetchParkings, fetchPlaces, fetchStationnement, fetchVehicule, fetchZones } from "../api";
+import { fetchParking, fetchParkings, fetchPlaces, fetchStationnement, fetchZones } from "../api";
+import SelecteurGabarit from "../components/SelecteurGabarit";
+import { useGabarit } from "../gabarit";
 import BandeauDemo from "../components/BandeauDemo";
 import {
-  BoutonChoisir,
-  BoutonReserver,
+  ActionPlace,
   EclairIcon,
   formatMetres,
   formatTarif,
@@ -66,7 +67,9 @@ export default function ChoisirPlace() {
   const [plan, setPlan] = useState([]);
   const [placeId, setPlaceId] = useState(null);
   /** Le véhicule du conducteur (US3), pour rappeler son gabarit à côté des dimensions de la place. */
-  const [vehicule, setVehicule] = useState(null);
+  // Gabarit choisi par le conducteur : c'est à lui que chaque place est comparée.
+  const gabarit = useGabarit();
+  const vehicule = { immatriculation: gabarit.libelle, longueur: gabarit.longueur, largeur: gabarit.largeur, hauteur: gabarit.hauteur };
   /** La réservation en cours du conducteur connecté (US5), pour la repérer sur le plan. */
   const [maReservation, setMaReservation] = useState(null);
   const session = useSession();
@@ -104,17 +107,6 @@ export default function ChoisirPlace() {
     };
   }, []);
 
-  useEffect(() => {
-    let annule = false;
-    fetchVehicule()
-      .then((data) => {
-        if (!annule) setVehicule(data);
-      })
-      .catch(() => {});
-    return () => {
-      annule = true;
-    };
-  }, []);
 
   // 1. Charger le parking, ses zones et le stationnement en cours du conducteur (s'il en a un).
   useEffect(() => {
@@ -157,7 +149,7 @@ export default function ChoisirPlace() {
     setLoading(true);
     setPlaceId(null);
 
-    Promise.all(zonesDuNiveau.map((zone) => fetchPlaces(zone.id).then((places) => ({ zone, places }))))
+    Promise.all(zonesDuNiveau.map((zone) => fetchPlaces(zone.id, undefined, gabarit).then((places) => ({ zone, places }))))
       .then((data) => {
         if (!annule) setPlan(data);
       })
@@ -171,7 +163,7 @@ export default function ChoisirPlace() {
     return () => {
       annule = true;
     };
-  }, [zones, niveau]);
+  }, [zones, niveau, gabarit]);
 
   const niveaux = useMemo(() => niveauxDe(zones), [zones]);
   const toutesLesPlaces = plan.flatMap((p) => p.places);
@@ -213,6 +205,7 @@ export default function ChoisirPlace() {
         </header>
 
         <BandeauDemo style={{ marginBottom: 16 }} />
+        <SelecteurGabarit style={{ marginBottom: 16 }} />
 
         {!parkingId ? (
           <p className="choix-carte choix-message">
@@ -312,10 +305,9 @@ export default function ChoisirPlace() {
               </strong>
               {parking?.tarifHoraire != null && <span>{formatTarif(parking.tarifHoraire)} / h</span>}
             </div>
-            <BoutonReserver place={selection.place} />
           </div>
           <div>
-            <BoutonChoisir place={selection.place} />
+            <ActionPlace place={selection.place} compact />
           </div>
         </div>
       )}
@@ -562,9 +554,7 @@ function FichePlaceChoisie({ place, zone, tarifHoraire, vehicule, autrePlace, on
       )}
 
       <div className="choix-fiche-action">
-        <BoutonChoisir place={place} />
-        <BoutonReserver place={place} />
-        <p>« Choisir » : vous payez et vous vous garez maintenant. « Réserver » : la place vous est tenue pour plus tard.</p>
+        <ActionPlace place={place} />
       </div>
     </section>
   );

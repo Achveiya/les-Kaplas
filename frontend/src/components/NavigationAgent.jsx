@@ -24,42 +24,37 @@ export const ADRESSE_SUIVI_OCCUPATION = "/gestionnaire/occupation";
  */
 export default function NavigationAgent({ actif }) {
   const session = useSession();
-  const accueil = actif === "accueil" || actif === "controle" || actif === "verbalisation";
+  const controle = actif === "accueil" || actif === "controle" || actif === "verbalisation";
+  const gestionnaire = estGestionnaire(session?.utilisateur);
+  const onglets = [
+    // Le gestionnaire commence par ses propres outils ; le contrôle reste accessible.
+    gestionnaire && [ADRESSE_SUIVI_OCCUPATION, "Occupation", actif === "occupation"],
+    peutAllouer(session?.utilisateur) && [ADRESSE_ALLOCATIONS, "Allocations", actif === "allocations"],
+    [ADRESSE_ACCUEIL_AGENT, "Contrôle", controle],
+    [ADRESSE_HISTORIQUE, "Historique", actif === "historique"],
+  ].filter(Boolean);
   return (
     <nav className="nav-agent" aria-label="Écrans de l'agent">
       <style>{STYLES}</style>
-      <Link to={ADRESSE_ACCUEIL_AGENT} aria-current={accueil ? "page" : undefined}>
-        Accueil
-      </Link>
-      <Link to={ADRESSE_HISTORIQUE} aria-current={actif === "historique" ? "page" : undefined}>
-        Historique
-      </Link>
-      {peutAllouer(session?.utilisateur) && (
-        <Link to={ADRESSE_ALLOCATIONS} aria-current={actif === "allocations" ? "page" : undefined}>
-          Allocations
+      {onglets.map(([adresse, libelle, courant]) => (
+        <Link key={adresse} to={adresse} aria-current={courant ? "page" : undefined}>
+          {libelle}
         </Link>
-      )}
-      {estGestionnaire(session?.utilisateur) && (
-        <Link to={ADRESSE_SUIVI_OCCUPATION} aria-current={actif === "occupation" ? "page" : undefined}>
-          Occupation
-        </Link>
-      )}
+      ))}
     </nav>
   );
 }
 
 const STYLES = `
-  .nav-agent { display: flex; gap: 6px; padding: 4px; border-radius: 14px; background: ${theme.chip}; border: 1px solid ${theme.border}; }
+  .nav-agent { display: flex; gap: 24px; border-bottom: 1px solid ${theme.border}; overflow-x: auto; scrollbar-width: none; }
+  .nav-agent::-webkit-scrollbar { display: none; }
   .nav-agent a {
-    flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 0 8px;
-    border-radius: 10px; color: ${theme.muted}; font-size: 14px; font-weight: 700; text-decoration: none; text-align: center;
+    flex-shrink: 0; min-height: 44px; display: flex; align-items: center; margin-bottom: -1px;
+    border-bottom: 2px solid transparent; color: ${theme.muted}; font-size: 14px; font-weight: 500; text-decoration: none;
   }
   .nav-agent a:hover { color: ${theme.ink}; }
-  .nav-agent a[aria-current="page"] { background: ${theme.surface}; color: ${theme.ink}; box-shadow: 0 1px 4px rgba(18, 21, 28, 0.08); }
+  .nav-agent a[aria-current="page"] { color: ${theme.ink}; border-bottom-color: ${theme.ink}; font-weight: 600; }
   .nav-agent a:focus-visible { outline: 3px solid ${theme.ink}; outline-offset: 2px; }
   /* Quatre onglets pour un gestionnaire : ils doivent tenir sur un téléphone de 360 px. */
-  @media (max-width: 400px) {
-    .nav-agent { gap: 4px; }
-    .nav-agent a { padding: 0 4px; font-size: 13px; }
-  }
+  @media (max-width: 400px) { .nav-agent { gap: 16px; } }
 `;

@@ -138,6 +138,10 @@ public class DonneesDeTest implements CommandLineRunner {
         stationnementRepository.save(new Stationnement(expire, occupeeDescartesA, null,
                 maintenant.minusMinutes(85), maintenant.minusMinutes(25)));
         Vehicule sansStationnement = vehiculeRepository.save(new Vehicule("JK-012-LM", TypeVehicule.MOTO, null));
+        // Dépassement léger (6 min, sous la tolérance de 10 min affichée à l'agent) : étiquette orange à la démo.
+        Vehicule leger = vehiculeRepository.save(new Vehicule("GH-221-KL", TypeVehicule.VOITURE, null));
+        stationnementRepository.save(new Stationnement(leger, place(gareB, "B03"), null,
+                maintenant.minusMinutes(66), maintenant.minusMinutes(6)));
 
         // US14 - Historique des infractions relevées par l'agent : toutes les zones, tous les motifs et statuts,
         // sur les 40 derniers jours. Les plaques absentes de la table vehicule n'ont pas de véhicule rattaché.

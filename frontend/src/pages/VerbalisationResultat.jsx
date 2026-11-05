@@ -12,7 +12,8 @@
  * - « Refusée par le service distant » (rouge), avec le motif du refus.
  */
 import React, { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import PhotoPreuve from "../components/PhotoPreuve";
 import NavigationAgent, { ADRESSE_ACCUEIL_AGENT, ADRESSE_HISTORIQUE, ADRESSE_VERBALISATION } from "../components/NavigationAgent";
 import { EcranStationnement, formatEuros, formatHeure } from "../components/Stationnement";
 import { peutControler } from "../controle";
@@ -58,6 +59,7 @@ export default function VerbalisationResultat() {
   const navigate = useNavigate();
   const [parametres] = useSearchParams();
   const id = parametres.get("id");
+  const photoEchec = useLocation().state?.photoEchec === true;
   const agent = session != null && peutControler(session.utilisateur);
 
   const [infraction, setInfraction] = useState(null);
@@ -167,6 +169,12 @@ export default function VerbalisationResultat() {
                 Référence interne <strong>PS-{String(infraction.id).padStart(6, "0")}</strong>
               </div>
             </div>
+            {infraction.photo && <PhotoPreuve infractionId={infraction.id} hauteur={240} />}
+            {photoEchec && !infraction.photo && (
+              <p className="sta-note" style={{ textAlign: "left", color: theme.dangerText ?? "#b91c1c" }}>
+                L'infraction est enregistrée, mais la photo n'a pas pu être jointe.
+              </p>
+            )}
           </section>
         </>
       )}

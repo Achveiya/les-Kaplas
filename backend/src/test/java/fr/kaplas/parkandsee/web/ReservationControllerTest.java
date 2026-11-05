@@ -210,7 +210,7 @@ class ReservationControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PLACE_INCONNUE"));
         mockMvc.perform(avecJeton(post("/api/reservations"), jetonInes).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"debut\": \"" + dans(30) + "\", \"dureeMinutes\": 60}"))
+                        .content("{\"debut\": \"" + dans(30) + "\", \"dureeMinutes\": 60, \"moyen\": \"CB\", \"numeroCarte\": \"4242 4242 4242 4242\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("PLACE_REQUISE"));
     }
@@ -300,22 +300,91 @@ class ReservationControllerTest {
     }
 
     @Test
-    void leConducteurQuiAReserveSePresenteEnPayantSaPlace() throws Exception {
-        Long id = idDe(reserver(jetonInes, placeLibre.getId(), dans(0), 60));
-
-        payer(jetonInes, placeLibre.getId())
+    void leCreneauSePaieALaReservation() throws Exception {
+        // 1 h 30 à 2,40 EUR / h
+        reserver(jetonInes, placeLibre.getId(), dans(120), 90)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.place").value("A01"));
+                .andExpect(jsonPath("$.montantPaye").value(3.60))
+                .andExpect(jsonPath("$.montantRembourse").value(nullValue()))
+                .andExpect(jsonPath("$.annulationGratuiteJusqua").value(containsString(dans(90).toString())));
+    }
+
+    @Test
+    void sansPaiementRienNEstReserve() throws Exception {
+        mockMvc.perform(avecJeton(post("/api/reservations"), jetonInes).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"placeId\": " + placeLibre.getId() + ", \"debut\": \"" + dans(60) + "\", \"dureeMinutes\": 60}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PAIEMENT_REQUIS"));
+        mockMvc.perform(avecJeton(post("/api/reservations"), jetonInes).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"placeId\": " + placeLibre.getId() + ", \"debut\": \"" + dans(60)
+                                + "\", \"dureeMinutes\": 60, \"moyen\": \"CB\", \"numeroCarte\": \"4000 0000 0000 0002\"}"))
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.code").value("PAIEMENT_REFUSE"));
+        assertThat(reservationRepository.count()).isZero();
+        assertThat(placeRepository.findById(placeLibre.getId()).orElseThrow().getStatut()).isEqualTo(StatutPlace.LIBRE);
+    }
+
+    @Test
+    void uneAnnulationAssezTotEstRembourseeEnEntier() throws Exception {
+        Long id = idDe(reserver(jetonInes, placeLibre.getId(), dans(120), 60));
+
+        mockMvc.perform(avecJeton(delete("/api/reservations/{id}", id), jetonInes))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("ANNULEE"))
+                .andExpect(jsonPath("$.montantRembourse").value(2.40))
+                .andExpect(jsonPath("$.rembourseLe").isNotEmpty());
+    }
+
+    @Test
+    void uneAnnulationTardiveNEstPasRemboursee() throws Exception {
+        // Arrivée dans 20 min : le délai d'annulation remboursée (30 min avant) est passé.
+        Long id = idDe(reserver(jetonInes, placeLibre.getId(), dans(20), 60));
+
+        mockMvc.perform(avecJeton(delete("/api/reservations/{id}", id), jetonInes))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("ANNULEE"))
+                .andExpect(jsonPath("$.montantPaye").value(2.40))
+                .andExpect(jsonPath("$.montantRembourse").value(nullValue()));
+        // La place est quand même libérée pour les autres.
+        assertThat(placeRepository.findById(placeLibre.getId()).orElseThrow().getStatut()).isEqualTo(StatutPlace.LIBRE);
+    }
+
+    @Test
+    void aLArriveeLeStationnementCouvreLeCreneauSansRepayer() throws Exception {
+        LocalDateTime debut = dans(0);
+        Long id = idDe(reserver(jetonInes, placeLibre.getId(), debut, 60));
+
+        // Payer une seconde fois est refusé : la réservation est déjà payée.
+        payer(jetonInes, placeLibre.getId()).andExpect(status().isConflict());
+
+        mockMvc.perform(avecJeton(post("/api/reservations/{id}/arrivee", id), jetonInes))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.place").value("A01"))
+                .andExpect(jsonPath("$.montant").value(2.40))
+                .andExpect(jsonPath("$.finPrevue").value(containsString(debut.plusMinutes(60).toString())));
 
         assertThat(placeRepository.findById(placeLibre.getId()).orElseThrow().getStatut()).isEqualTo(StatutPlace.OCCUPEE);
         mockMvc.perform(avecJeton(get("/api/reservations/{id}", id), jetonInes))
                 .andExpect(jsonPath("$.statut").value("HONOREE"))
                 .andExpect(jsonPath("$.stationnementId").isNumber());
-        // Une réservation utilisée ne s'annule plus.
+        // Une réservation utilisée ne s'annule plus, et l'arrivée ne se signale qu'une fois.
         mockMvc.perform(avecJeton(delete("/api/reservations/{id}", id), jetonInes))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("RESERVATION_CLOTUREE"));
-        assertThat(placeRepository.findById(placeLibre.getId()).orElseThrow().getStatut()).isEqualTo(StatutPlace.OCCUPEE);
+        mockMvc.perform(avecJeton(post("/api/reservations/{id}/arrivee", id), jetonInes))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void lArriveeNeSeSignalePasTropTotNiPourLaReservationDUnAutre() throws Exception {
+        Long id = idDe(reserver(jetonInes, placeLibre.getId(), dans(120), 60));
+
+        mockMvc.perform(avecJeton(post("/api/reservations/{id}/arrivee", id), jetonInes))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ARRIVEE_TROP_TOT"));
+        mockMvc.perform(avecJeton(post("/api/reservations/{id}/arrivee", id), jetonNoa))
+                .andExpect(status().isNotFound());
+        assertThat(stationnementRepository.count()).isZero();
     }
 
     @Test
@@ -434,7 +503,7 @@ class ReservationControllerTest {
     }
 
     private static String corps(Long placeId, String debut, int dureeMinutes) {
-        return "{\"placeId\": " + placeId + ", \"debut\": \"" + debut + "\", \"dureeMinutes\": " + dureeMinutes + "}";
+        return "{\"placeId\": " + placeId + ", \"debut\": \"" + debut + "\", \"dureeMinutes\": " + dureeMinutes + ", \"moyen\": \"CB\", \"numeroCarte\": \"4242 4242 4242 4242\"}";
     }
 
     private ResultActions reserver(String jeton, Long placeId, LocalDateTime debut, int dureeMinutes) throws Exception {

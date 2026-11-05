@@ -15,6 +15,7 @@
  * ligne dit aussi où en est l'envoi au service de verbalisation à distance (numéro d'avis, attente, refus).
  */
 import React, { useEffect, useMemo, useState } from "react";
+import PhotoPreuve from "../components/PhotoPreuve";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import NavigationAgent, { ADRESSE_HISTORIQUE } from "../components/NavigationAgent";
 import { EcranStationnement, formatEuros } from "../components/Stationnement";
@@ -349,6 +350,19 @@ function CarteZone({ zone, active, onChoisir }) {
   );
 }
 
+/** Photo de preuve de l'infraction, chargée seulement quand l'agent l'ouvre. */
+function PhotoRepliable({ infractionId }) {
+  const [ouverte, setOuverte] = useState(false);
+  return (
+    <>
+      <button type="button" className="his-photo" onClick={() => setOuverte((o) => !o)} aria-expanded={ouverte}>
+        {ouverte ? "Masquer la photo" : "Voir la photo"}
+      </button>
+      {ouverte && <PhotoPreuve infractionId={infractionId} />}
+    </>
+  );
+}
+
 function LigneInfraction({ infraction }) {
   const date = new Date(infraction.dateInfraction);
   return (
@@ -361,6 +375,7 @@ function LigneInfraction({ infraction }) {
         <span className="his-immat">{infraction.immatriculation}</span>
         <span className="his-motif">{MOTIFS[infraction.motif] ?? infraction.motif}</span>
         {infraction.commentaire && <span className="his-commentaire">{infraction.commentaire}</span>}
+        {infraction.photo && <PhotoRepliable infractionId={infraction.id} />}
       </div>
       <div className="his-ligne-ou">
         <strong>
@@ -458,6 +473,7 @@ const STYLES_HISTORIQUE = `
   .his-ligne-quoi { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
   .his-immat { padding: 3px 8px; border-radius: 6px; border: 1.5px solid ${theme.ink}; font: 800 14px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.05em; }
   .his-motif { font-size: 14px; font-weight: 700; }
+  .his-photo { align-self: flex-start; padding: 0; border: 0; background: none; color: ${theme.accent}; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .his-commentaire { font-size: 13px; color: ${theme.muted}; font-style: italic; overflow-wrap: anywhere; }
   .his-ligne-ou { grid-column: 2; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: ${theme.muted}; min-width: 0; }
   .his-ligne-ou strong { font-size: 13.5px; color: ${theme.ink}; }

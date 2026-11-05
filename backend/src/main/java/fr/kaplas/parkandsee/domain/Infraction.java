@@ -115,6 +115,10 @@ public class Infraction {
     @Column(name = "message_transmission", length = 255)
     private String messageTransmission;
 
+    /** Une photo prise par l'agent est jointe comme preuve (table {@code photo_infraction}). */
+    @Column(name = "avec_photo", nullable = false)
+    private boolean avecPhoto;
+
     protected Infraction() {
     }
 
@@ -150,6 +154,8 @@ public class Infraction {
     public int getTentativesTransmission() { return tentativesTransmission; }
     public LocalDateTime getDerniereTentative() { return derniereTentative; }
     public String getMessageTransmission() { return messageTransmission; }
+    public boolean isAvecPhoto() { return avecPhoto; }
+    public void setAvecPhoto(boolean avecPhoto) { this.avecPhoto = avecPhoto; }
 
     /** Une tentative d'envoi à l'API distante commence. */
     public void nouvelleTentative(LocalDateTime maintenant) {

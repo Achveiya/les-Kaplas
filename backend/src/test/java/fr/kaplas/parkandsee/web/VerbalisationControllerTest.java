@@ -383,6 +383,49 @@ class VerbalisationControllerTest {
         assertThat(infractionRepository.count()).isZero();
     }
 
+    @Test
+    void lAgentJointUnePhotoDePreuveVisibleDansLHistorique() throws Exception {
+        stationner(vehicule("EF-456-GH", TypeVehicule.UTILITAIRE), "A15", LocalDateTime.now().minusMinutes(20));
+        String reponse = verbaliser("{\"plaque\": \"EF-456-GH\", \"motif\": \"STATIONNEMENT_EXPIRE\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.photo").value(false))
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) com.jayway.jsonpath.JsonPath.read(reponse, "$.id")).longValue();
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F'};
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(
+                                org.springframework.http.HttpMethod.PUT, "/api/infractions/{id}/photo", id)
+                        .file(new org.springframework.mock.web.MockMultipartFile("photo", "preuve.jpg", "image/jpeg", jpeg))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jetonAgent))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/infractions/{id}", id).header(HttpHeaders.AUTHORIZATION, "Bearer " + jetonAgent))
+                .andExpect(jsonPath("$.photo").value(true));
+        mockMvc.perform(get("/api/infractions/{id}/photo", id).header(HttpHeaders.AUTHORIZATION, "Bearer " + jetonAgent))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType("image/jpeg"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(jpeg));
+        // Sans session, la photo ne se lit pas.
+        mockMvc.perform(get("/api/infractions/{id}/photo", id)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refuseUnFichierQuiNEstPasUneImage() throws Exception {
+        stationner(vehicule("EF-456-GH", TypeVehicule.UTILITAIRE), "A15", LocalDateTime.now().minusMinutes(20));
+        String reponse = verbaliser("{\"plaque\": \"EF-456-GH\", \"motif\": \"STATIONNEMENT_EXPIRE\"}")
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) com.jayway.jsonpath.JsonPath.read(reponse, "$.id")).longValue();
+
+        // Annoncé comme une image, mais le contenu est du texte : refusé.
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(
+                                org.springframework.http.HttpMethod.PUT, "/api/infractions/{id}/photo", id)
+                        .file(new org.springframework.mock.web.MockMultipartFile("photo", "x.jpg", "image/jpeg", "pas une image".getBytes()))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jetonAgent))
+                .andExpect(status().isUnsupportedMediaType());
+        mockMvc.perform(get("/api/infractions/{id}/photo", id).header(HttpHeaders.AUTHORIZATION, "Bearer " + jetonAgent))
+                .andExpect(status().isNotFound());
+    }
+
     private ResultActions verbaliser(String corps) throws Exception {
         return mockMvc.perform(post("/api/infractions").contentType(MediaType.APPLICATION_JSON).content(corps)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + jetonAgent));

@@ -76,6 +76,8 @@ export default function App() {
  */
 function Accueil() {
   const session = useSession();
+  // Le gestionnaire arrive sur ses propres outils (occupation), l'agent sur le contrôle.
+  if (session?.utilisateur?.role === "GESTIONNAIRE") return <Navigate to="/gestionnaire/occupation" replace />;
   if (session && peutControler(session.utilisateur)) return <Navigate to="/agent" replace />;
   return session || estInvite() ? <CarteRecherche /> : <Navigate to="/connexion" replace />;
 }

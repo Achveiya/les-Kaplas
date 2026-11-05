@@ -26,6 +26,7 @@ import React, { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, useRetourApresConnexion } from "../components/Compte";
 import { STYLES_STATIONNEMENT } from "../components/Stationnement";
+import { destinationApresConnexion } from "../redirection";
 import {
   EMAIL_AGENT_DEMO,
   EMAIL_COMPTE_DEMO,
@@ -81,14 +82,15 @@ export default function Connexion() {
   }, []);
 
   // Déjà connecté : rien à faire ici.
-  if (session && !envoi) return <Navigate to={retour} replace />;
+  if (session && !envoi) return <Navigate to={destinationApresConnexion(retour, session.utilisateur)} replace />;
 
   function connecter(evenement) {
     evenement.preventDefault();
     setEnvoi(true);
     setErreur(null);
     seConnecter({ email, motDePasse })
-      .then(() => navigate(retour, { replace: true }))
+      // On ne revient sur la page mémorisée que si ce compte a le droit de l'ouvrir.
+      .then((utilisateur) => navigate(destinationApresConnexion(retour, utilisateur), { replace: true }))
       .catch((echec) => {
         setErreur(echec.message);
         setEnvoi(false);
@@ -97,7 +99,7 @@ export default function Connexion() {
 
   function entrerSansCompte() {
     continuerSansCompte();
-    navigate(retour, { replace: true });
+    navigate(destinationApresConnexion(retour, null), { replace: true });
   }
 
   return (

@@ -1,18 +1,20 @@
 # Tableau de bord de l'agent (US11)
 
-Premier écran de l'agent de contrôle après sa connexion (`/agent`, onglet « Accueil »). La barre de navigation de
-l'agent n'a que deux onglets, « Accueil » et « Historique » : le contrôle et la verbalisation se lancent depuis
-l'accueil, et leurs écrans restent rattachés à l'onglet « Accueil ». Il réunit ce dont l'agent a
-besoin en arrivant sur le terrain, et se met à jour tout seul.
+Premier écran de l'agent de contrôle après sa connexion (`/agent`, onglet « Contrôle »). Onglets de l'agent :
+« Contrôle » et « Historique ». Le gestionnaire arrive, lui, sur « Occupation » (US12), puis a « Allocations »,
+« Contrôle » et « Historique ». Le contrôle et la verbalisation restent rattachés à l'onglet « Contrôle ».
+
+L'écran a été simplifié avant la démo du sprint 3 (maquette validée en équipe) : fond blanc, listes à filets plutôt
+que des cartes, une seule couleur d'accent, du rouge seulement pour les infractions, et aucune information répétée.
 
 ## Contenu
 
 | Bloc | Ce qu'il montre | Actions |
 |---|---|---|
-| Contrôler ou verbaliser | Le champ plaque | « Vérifier » ouvre le résultat du contrôle (US10) ; « Verbaliser » ouvre la verbalisation (US13) avec la plaque, ou sans plaque si le champ est vide |
-| Ma journée | Infractions relevées par l'agent depuis minuit et leur montant (hors annulées), infractions de toute l'équipe, envois au service de verbalisation à distance à reprendre (en attente, en échec ou refusés, quelle que soit leur date) | Chaque envoi à reprendre ouvre son résultat, avec « Réessayer maintenant » (US13) |
-| À contrôler | Les véhicules dont le stationnement a expiré et qui ne sont pas encore verbalisés, du plus ancien dépassement au plus récent (20 au plus, avec le total) | « Contrôler » (US10) et « Verbaliser » pour dépassement de temps (US13) |
-| Occupation en temps réel | Pour chaque parking puis chaque zone : taux d'occupation, places libres, réservées, hors service, véhicules à contrôler | — |
+| Contrôler une plaque | Un champ plaque et un bouton | « Contrôler » ouvre le résultat (US10) ; c'est là que « Verbaliser » apparaît, déjà rempli, si le véhicule est en infraction. « Verbaliser sans contrôle » (lien discret) pour un stationnement gênant |
+| Aujourd'hui | Une ligne : « 2 infractions · 70,00 € » (infractions de l'agent depuis minuit, hors annulées), et un rappel s'il reste des envois au service de verbalisation à reprendre | Lien vers l'historique |
+| À contrôler | Les véhicules dont le stationnement a expiré et qui ne sont pas encore verbalisés, du plus ancien dépassement au plus récent (20 au plus) : plaque, lieu, retard (« +38 min »). Le seul badge rouge de l'écran donne le total | « Contrôler » |
+| Occupation | Une ligne par parking : places libres / total, taux et une barre fine | Un clic sur la ligne ouvre le détail par zone |
 
 Un véhicule n'est plus « à contrôler » quand il a été verbalisé pour ce dépassement (une infraction annulée ne compte
 pas), quand son stationnement est terminé, ou quand il a payé un nouveau stationnement encore valide.
@@ -21,8 +23,8 @@ Le taux d'occupation est la part des places en service (hors places hors service
 
 ## Mise à jour
 
-L'écran interroge le serveur toutes les 30 secondes tant que l'onglet est affiché, tout de suite quand l'agent y
-revient, et à la demande (« Actualiser »). L'heure de la dernière mise à jour est affichée. Si le serveur ne répond
+L'écran interroge le serveur toutes les 30 secondes tant que l'onglet est affiché, et tout de suite quand l'agent y
+revient. Si le serveur ne répond
 pas, les derniers chiffres restent affichés avec un message.
 
 ## API

@@ -219,7 +219,7 @@ class HistorisationOccupationTest {
 
         String debut = LocalDateTime.now().plusHours(1).truncatedTo(ChronoUnit.MINUTES).toString();
         ReservationDto reservation = reservationService.reserver(
-                new ReservationRequete(reservee.getId(), debut, 60), conducteur.getId());
+                new ReservationRequete(reservee.getId(), debut, 60, MoyenPaiement.APPLE_PAY, null), conducteur.getId());
         reservationService.annuler(reservation.id(), conducteur.getId());
         paiementService.payer(new PaiementRequete(payee.getId(), null, 60, MoyenPaiement.APPLE_PAY, null), null);
 

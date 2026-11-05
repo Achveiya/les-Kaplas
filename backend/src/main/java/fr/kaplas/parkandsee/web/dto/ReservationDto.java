@@ -11,8 +11,13 @@ import java.time.LocalDateTime;
  * {@code statut} : CONFIRMEE, HONOREE, ANNULEE ou EXPIREE (expirée dès que {@code limitePresentation} est passée).
  * {@code clotureeLe} : heure de l'annulation, de l'expiration ou de la présentation du conducteur ; null tant
  * qu'elle est confirmée. Pour une réservation expirée, c'est la limite de présentation.
- * {@code montantEstime} : tarif horaire x durée du créneau, à titre indicatif. La réservation elle-même est gratuite ;
- * le stationnement se paie à l'arrivée.
+ * {@code montantEstime} : tarif horaire x durée du créneau.
+ * {@code montantPaye} : montant payé à la réservation (le créneau est payé d'avance) ; null pour une réservation
+ * ancienne, faite avant le paiement d'avance.
+ * {@code annulationGratuiteJusqua} : jusqu'à cette heure (30 min avant l'arrivée), l'annulation est remboursée en
+ * entier ; après, ou sans présentation, le montant est conservé.
+ * {@code montantRembourse} / {@code rembourseLe} : remboursement fait à l'annulation, null sinon.
+ * {@code arriveeDes} : à partir de cette heure (15 min avant le début), le conducteur peut signaler son arrivée.
  */
 public record ReservationDto(
         Long id,
@@ -33,5 +38,10 @@ public record ReservationDto(
         BigDecimal montantEstime,
         String immatriculation,
         Long stationnementId,
-        LocalDateTime clotureeLe) {
+        LocalDateTime clotureeLe,
+        BigDecimal montantPaye,
+        LocalDateTime annulationGratuiteJusqua,
+        BigDecimal montantRembourse,
+        LocalDateTime rembourseLe,
+        LocalDateTime arriveeDes) {
 }
