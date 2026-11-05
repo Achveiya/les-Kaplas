@@ -13,6 +13,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Champ, ChampMotDePasse, Retour, STYLES_COMPTE, useRetourApresConnexion } from "../components/Compte";
 import { STYLES_STATIONNEMENT } from "../components/Stationnement";
 import { inscrire, useSession } from "../session";
+import { destinationApresConnexion } from "../redirection";
 
 /** Longueur minimale du mot de passe, la même que côté serveur (AuthService.MOT_DE_PASSE_MIN). */
 export const MOT_DE_PASSE_MIN = 8;
@@ -26,7 +27,7 @@ export default function Inscription() {
   const [erreur, setErreur] = useState(null);
   const [envoi, setEnvoi] = useState(false);
 
-  if (session && !envoi) return <Navigate to={retour} replace />;
+  if (session && !envoi) return <Navigate to={destinationApresConnexion(retour, session.utilisateur)} replace />;
 
   const modifier = (cle) => (e) => setChamps((actuels) => ({ ...actuels, [cle]: e.target.value }));
 
@@ -39,7 +40,8 @@ export default function Inscription() {
     setEnvoi(true);
     setErreur(null);
     inscrire(champs)
-      .then(() => navigate(retour, { replace: true }))
+      // Un compte créé ici est un compte conducteur : jamais renvoyé vers un écran agent.
+      .then(() => navigate(destinationApresConnexion(retour, { role: "CONDUCTEUR" }), { replace: true }))
       .catch((echec) => {
         setErreur(echec.message);
         setEnvoi(false);
