@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>RGPD</title><link rel="stylesheet" href="style.css">
+<style>.cols{display:grid;grid-template-columns:1fr 1fr;gap:64px;margin-top:24px} h2{font-size:22px;margin:0 0 10px} .ok h2{color:var(--vert)} .ko h2{color:#C2410C}
+ul{margin:0;padding:0;list-style:none;font-size:22px;line-height:1.35} li{padding:12px 0;border-bottom:1px solid var(--filet)}</style></head>
+<body><div class="centre apparait">
+  <div class="trait"></div><h1>Données personnelles (RGPD)</h1>
+  <div class="cols">
+    <div class="ok"><h2>En place</h2><ul>
+      <li>Minimisation : nom, e-mail, plaque, rien de plus</li>
+      <li>Accès aux données selon le rôle, vérifié par le serveur</li>
+      <li>Mots de passe (BCrypt) et sessions (empreinte) protégés</li>
+      <li>Données de démonstration fictives</li>
+    </ul></div>
+    <div class="ko"><h2>Limites</h2><ul>
+      <li>Pas encore de suppression de compte par l'utilisateur</li>
+      <li>Pas de durée de conservation automatique</li>
+      <li>Paiement simulé : en production, prestataire certifié PCI-DSS</li>
+    </ul></div>
+  </div>
+</div></body></html>

@@ -1,0 +1,10 @@
+:root { --encre: #12151C; --gris: #667085; --filet: #E5E7EB; --accent: #1D6FE0; --rouge: #B91C1C; --vert: #15803D; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #FFFFFF; color: var(--encre); font-family: "DejaVu Sans", system-ui, sans-serif; }
+.centre { height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 0 12%; }
+.sur { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: var(--gris); margin: 0 0 18px; }
+h1 { font-size: 54px; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+p.phrase { font-size: 26px; color: var(--gris); margin: 0; max-width: 1000px; line-height: 1.4; }
+.trait { width: 64px; height: 4px; background: var(--accent); margin: 0 0 28px; border-radius: 2px; }
+.apparait { animation: apparait .6s ease-out both; }
+@keyframes apparait { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

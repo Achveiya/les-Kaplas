@@ -1,0 +1,187 @@
+1
+00:00:05,320 --> 00:00:10,320
+Trois rôles : conducteur, agent de contrôle, gestionnaire.
+
+2
+00:00:20,826 --> 00:00:26,159
+Camille cherche une place près de la gare.
+
+3
+00:00:26,160 --> 00:00:35,206
+Elle indique le gabarit de son véhicule, comme sur les applis du marché.
+
+4
+00:00:35,206 --> 00:00:44,927
+Le serveur compare chaque place au véhicule : ici, la hauteur est limitée à 2,10 m.
+
+5
+00:00:44,927 --> 00:00:48,428
+Avec une voiture moyenne, la même place convient.
+
+6
+00:00:48,428 --> 00:00:55,945
+Une seule action : réserver, maintenant ou plus tard.
+
+7
+00:00:55,945 --> 00:01:00,945
+Retour des enseignants : une réservation gratuite bloque une place pour rien.
+
+8
+00:01:00,945 --> 00:01:07,838
+On paie donc le créneau en réservant, remboursé si on annule 30 min avant.
+
+9
+00:01:07,838 --> 00:01:14,319
+Réservation confirmée : elle est « à venir », le créneau est payé.
+
+10
+00:01:14,319 --> 00:01:20,762
+Avant d'annuler, le client sait s'il sera remboursé.
+
+11
+00:01:20,762 --> 00:01:34,368
+Annulée plus de 30 min avant l'arrivée : remboursée en entier.
+
+12
+00:01:34,368 --> 00:01:39,367
+Arrivée dans moins de 30 min : l'appli prévient qu'il n'y aura pas de remboursement.
+
+13
+00:01:39,367 --> 00:01:48,167
+Sans présentation dans les 15 min, la place est libérée et rien n'est remboursé.
+
+14
+00:01:48,167 --> 00:01:53,365
+À l'arrivée, le stationnement démarre sans repayer, jusqu'à la fin du créneau.
+
+15
+00:01:53,365 --> 00:01:58,420
+10 min avant la fin, une alerte propose de prolonger en deux clics.
+
+16
+00:01:58,420 --> 00:02:02,920
+Tout est au même endroit : stationnement, réservations, paiements.
+
+17
+00:02:07,385 --> 00:02:12,389
+Les réservations s'ajoutent à l'agenda pro, sans double saisie.
+
+18
+00:02:13,039 --> 00:02:18,039
+Vu dans l'agenda : la réservation, avec le lieu et un rappel 15 min avant.
+
+19
+00:02:18,040 --> 00:02:23,840
+Si elle est annulée, le même événement est mis à jour (même UID) : pas de doublon.
+
+20
+00:02:31,080 --> 00:02:39,652
+Sami voit d'abord les véhicules à contrôler, triés par retard.
+
+21
+00:02:39,652 --> 00:02:47,550
+En règle : le temps restant, rien d'autre à faire.
+
+22
+00:02:47,550 --> 00:02:56,457
+Tolérance de 10 min : un petit retard n'est pas traité comme une fraude.
+
+23
+00:02:56,457 --> 00:03:04,705
+Au-delà, l'infraction est constatée : le dépassement est le chiffre principal.
+
+24
+00:03:04,705 --> 00:03:14,415
+L'agent joint une photo du véhicule comme preuve.
+
+25
+00:03:14,415 --> 00:03:20,208
+Le procès-verbal est transmis au service de verbalisation (5 relances si l'envoi échoue).
+
+26
+00:03:20,208 --> 00:03:25,350
+La photo est jointe au procès-verbal.
+
+27
+00:03:25,350 --> 00:03:32,678
+Pas deux procès-verbaux pour le même dépassement : le motif est bloqué.
+
+28
+00:03:32,679 --> 00:03:37,679
+Dans l'historique, l'heure est fixée par le serveur : le téléphone ne peut pas tricher.
+
+29
+00:03:44,715 --> 00:03:49,215
+Nathalie arrive directement sur le suivi de l'occupation.
+
+30
+00:03:49,215 --> 00:03:56,644
+Un relevé tous les quarts d'heure, gardé pour anticiper la demande.
+
+31
+00:03:56,644 --> 00:04:05,692
+Filtre par parking et par période.
+
+32
+00:04:05,692 --> 00:04:18,702
+Règles par zone : type de véhicule, plage horaire (ici 08:00–11:00), liste blanche.
+
+33
+00:04:18,702 --> 00:04:29,119
+La règle s'applique tout de suite, sur l'heure du créneau réservé : rien n'est payé.
+
+34
+00:04:29,119 --> 00:04:34,119
+Une place attribuée à un employé disparaît de l'offre publique.
+
+35
+00:04:44,337 --> 00:04:53,872
+Trois blocs : l'écran affiche, le serveur décide, la base garde la trace.
+
+36
+00:04:53,872 --> 00:05:04,593
+Chaque route de l'API vérifie le rôle avant de lire la moindre donnée.
+
+37
+00:05:04,593 --> 00:05:13,851
+La base de données : une table par notion du métier.
+
+38
+00:05:13,851 --> 00:05:22,389
+Chaque action laisse une trace datée par le serveur : ici, les réservations de Camille.
+
+39
+00:05:22,389 --> 00:05:31,106
+Mots de passe hachés avec BCrypt ($2a$10$…), un sel différent par compte.
+
+40
+00:05:31,106 --> 00:05:41,105
+La base garde l'empreinte du jeton de session, pas le jeton : une fuite n'ouvre aucun compte.
+
+41
+00:05:41,105 --> 00:05:47,207
+Paiements : montant, moyen, statut, référence. Aucune colonne pour le numéro de carte.
+
+42
+00:05:54,281 --> 00:06:12,154
+Cacher un bouton ne suffit pas : le serveur refuse (403 mauvais rôle, 401 sans session).
+
+43
+00:06:12,154 --> 00:06:17,657
+Même réponse dans les deux cas : on ne révèle pas quels comptes existent.
+
+44
+00:06:18,293 --> 00:06:24,793
+Le numéro de carte n'est jamais écrit : ni en base, ni dans les logs, ni dans les erreurs.
+
+45
+00:06:29,564 --> 00:06:34,597
+RGPD : l'utilisateur voit et corrige ses données (nom, e-mail).
+
+46
+00:06:34,597 --> 00:06:41,596
+On préfère montrer nos limites que les cacher.
+
+47
+00:06:42,239 --> 00:06:47,240
+250 tests automatisés, tous verts.

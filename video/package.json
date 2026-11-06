@@ -1,0 +1,13 @@
+{
+  "name": "park-and-see-video",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Fabrication automatique de la vidéo de démo (soutenance du 17/11) : parcours filmés avec Playwright, montage ffmpeg.",
+  "scripts": {
+    "video": "PLAYWRIGHT_BROWSERS_PATH=./sortie/navigateurs node fabriquer.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.48.2"
+  }
+}
