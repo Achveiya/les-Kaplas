@@ -510,6 +510,23 @@ class AllocationControllerTest {
     }
 
     @Test
+    void laPlaceNEstBloqueeQuePendantLaPeriodeDeLAllocation() throws Exception {
+        vehiculeDeTest();
+        String jeton = connecter("camille.alloc@example.com");
+        // Allocation terminée il y a 1 h : la place est de nouveau visible, réservable et payable.
+        enregistrer(placeA01, agent, dans(-3 * 60), dans(-60));
+        mockMvc.perform(get("/api/zones/{id}/places", placeA01.getZone().getId()).param("statut", "LIBRE"))
+                .andExpect(jsonPath("$[?(@.numero == 'A01')]").isNotEmpty());
+        reserver(jeton, placeA01.getId(), dans(60), 60).andExpect(status().isCreated());
+
+        // Allocation en cours sur une autre place : invisible, ni réservable ni payable…
+        enregistrer(placeA02, agent, dans(-30), dans(2 * 60));
+        mockMvc.perform(get("/api/zones/{id}/places", placeA02.getZone().getId()).param("statut", "LIBRE"))
+                .andExpect(jsonPath("$[?(@.numero == 'A02')]").isEmpty());
+        payer(placeA02.getId(), 30).andExpect(status().isConflict());
+    }
+
+    @Test
     void laRevocationRendLaPlaceDisponible() throws Exception {
         Long id = idDe(allouer(jetonGestionnaire, placeA01.getId(), agent.getId(), dans(0), dans(24 * 60)));
         mockMvc.perform(get("/api/parkings/{id}", gare.getId())).andExpect(jsonPath("$.nbPlacesLibres").value(1));

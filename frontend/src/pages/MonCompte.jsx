@@ -130,7 +130,7 @@ export default function MonCompte() {
   if (vue === "paiements") {
     return (
       <Rubrique titre="Mes paiements">
-        <MesPaiements paiements={paiements} reservations={reservations} erreur={erreurPaiements} />
+        <MesPaiements paiements={paiements} reservations={reservations} amendes={amendes} erreur={erreurPaiements} />
       </Rubrique>
     );
   }
@@ -233,7 +233,7 @@ export default function MonCompte() {
         </span>
         <span>
           <strong>Mes paiements</strong>
-          <small>{resumePaiements(paiements, erreurPaiements, reservations)}</small>
+          <small>{resumePaiements(paiements, erreurPaiements, reservations, amendes)}</small>
         </span>
         <Chevron />
       </Link>
@@ -308,10 +308,10 @@ function stationnementEnCours(paiements, maintenant = Date.now()) {
     .sort((a, b) => new Date(b.datePaiement) - new Date(a.datePaiement))[0];
 }
 
-function resumePaiements(paiements, erreur, reservations) {
+function resumePaiements(paiements, erreur, reservations, amendes) {
   if (erreur) return "Liste indisponible pour le moment";
   if (!paiements) return "Chargement...";
-  const { total } = totalDepense(paiements, reservations ?? []);
+  const { total } = totalDepense(paiements, reservations ?? [], amendes ?? []);
   if (paiements.length === 0 && total === 0) return "Aucun paiement pour le moment";
   return `${paiements.length} paiement${paiements.length > 1 ? "s" : ""} · ${formatEuros(total)} au total`;
 }
@@ -451,8 +451,8 @@ function Chevron() {
 const formatDatePaiement = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Les paiements rattachés au compte, du plus récent au plus ancien ; chacun ouvre son reçu. */
-function MesPaiements({ paiements, reservations, erreur }) {
-  const depenses = paiements ? totalDepense(paiements, reservations ?? []) : null;
+function MesPaiements({ paiements, reservations, amendes, erreur }) {
+  const depenses = paiements ? totalDepense(paiements, reservations ?? [], amendes ?? []) : null;
   return (
     <section className="sta-carte" aria-label="Mes paiements">
       {depenses && (
@@ -466,6 +466,11 @@ function MesPaiements({ paiements, reservations, erreur }) {
           {depenses.reservationsNonUtilisees > 0 && (
             <div className="sta-ligne">
               Réservations non utilisées <strong>{formatEuros(depenses.reservationsNonUtilisees)}</strong>
+            </div>
+          )}
+          {depenses.amendes > 0 && (
+            <div className="sta-ligne">
+              Amendes payées <strong>{formatEuros(depenses.amendes)}</strong>
             </div>
           )}
           {depenses.rembourse > 0 && (

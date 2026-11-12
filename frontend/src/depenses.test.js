@@ -26,3 +26,9 @@ test("une réservation annulée tard ou expirée compte, une annulation rembours
 test("pas d'erreur d'arrondi sur les centimes", () => {
   assert.equal(totalDepense([{ montant: 0.1 }, { montant: 0.2 }]).total, 0.3);
 });
+
+test("les amendes payées comptent, pas celles à payer", () => {
+  const r = totalDepense([{ montant: 2.4 }], [], [{ montant: 35, statut: "PAYEE" }, { montant: 35, statut: "EMISE" }]);
+  assert.equal(r.amendes, 35);
+  assert.equal(r.total, 37.4);
+});
