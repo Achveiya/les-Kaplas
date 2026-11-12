@@ -2,3 +2,7 @@ target/
 *.iml
 .idea/
 .vscode/
+
+# Secrets locaux (clé Stripe de test...) : jamais versionnés
+.env
+.env.local
