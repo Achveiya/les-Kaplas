@@ -122,7 +122,8 @@ public class PaiementService {
                         "Le véhicule de test est absent de la base."));
 
         BigDecimal montant = calculerMontant(place.getZone().getParking().getTarifHoraire(), requete.dureeMinutes());
-        String reference = simulateurPaiement.autoriser(requete.moyen(), requete.numeroCarte());
+        String reference = simulateurPaiement.autoriser(requete.moyen(), requete.numeroCarte(), montant,
+                "Park & See · stationnement");
 
         LocalDateTime fin = maintenant.plusMinutes(requete.dureeMinutes());
         Stationnement stationnement = stationnementRepository.save(new Stationnement(vehicule, place,
@@ -176,7 +177,8 @@ public class PaiementService {
 
         Parking parking = stationnement.getPlace().getZone().getParking();
         BigDecimal montant = calculerMontant(parking.getTarifHoraire(), requete.dureeMinutes());
-        String reference = simulateurPaiement.autoriser(requete.moyen(), requete.numeroCarte());
+        String reference = simulateurPaiement.autoriser(requete.moyen(), requete.numeroCarte(), montant,
+                "Park & See · stationnement");
 
         LocalDateTime ancienneFin = stationnement.getFinPrevue();
         LocalDateTime nouvelleFin = ancienneFin.plusMinutes(requete.dureeMinutes());

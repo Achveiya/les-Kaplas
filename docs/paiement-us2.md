@@ -73,3 +73,18 @@ ou un message d'erreur. Seule une référence de transaction simulée (`SIMU-…
   pour le véhicule de test (`AB-123-CD`), y compris ceux d'un conducteur connecté.
 - **Paiement refusé** : il n'est pas enregistré, car un paiement est rattaché à un stationnement et
   aucun stationnement n'est créé dans ce cas.
+
+## Stripe en mode test
+
+Avec une clé Stripe **de test**, chaque paiement accepté passe aussi par Stripe (aucun débit réel) et apparaît dans
+le tableau de bord Stripe ; une réservation annulée assez tôt y est **vraiment remboursée**.
+
+1. Créer un compte Stripe (gratuit), copier la clé secrète de test (`sk_test_…`).
+2. La mettre dans `backend/.env.local` (ignoré par git) : `STRIPE_SECRET_KEY=sk_test_…`
+3. Lancer le backend normalement : la clé est lue au démarrage (`spring.config.import`).
+
+- Les règles ne changent pas : 4242 acceptée, 0002 refusée, 0119 erreur technique.
+- Le numéro de carte n'est jamais envoyé à Stripe : le serveur utilise le moyen de paiement de test officiel
+  `pm_card_visa`. La référence du paiement devient l'identifiant Stripe (`pi_…`).
+- Sans clé (tests, CI GitHub Actions), tout reste simulé : aucun test n'appelle Stripe.
+- Code : `SimulateurPaiement` (`encaisserAvecStripe`, `rembourser`).

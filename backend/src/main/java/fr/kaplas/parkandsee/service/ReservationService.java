@@ -153,7 +153,8 @@ public class ReservationService {
                     "Choisissez un moyen de paiement : le créneau se paie à la réservation.");
         }
         BigDecimal montant = PaiementService.calculerMontant(place.getZone().getParking().getTarifHoraire(), duree);
-        String referenceTransaction = simulateurPaiement.autoriser(requete.moyen(), requete.numeroCarte());
+        String referenceTransaction = simulateurPaiement.autoriser(requete.moyen(), requete.numeroCarte(), montant,
+                "Park & See · réservation place " + place.getNumero());
 
         Reservation reservation = new Reservation(nouvelleReference(), place, utilisateur,
                 vehicule, debut, debut.plusMinutes(duree), debut.plusMinutes(DELAI_PRESENTATION_MINUTES),
@@ -207,6 +208,7 @@ public class ReservationService {
         reservation.annuler(maintenant.truncatedTo(ChronoUnit.SECONDS));
         // Remboursement intégral si l'annulation arrive assez tôt ; sinon le montant est conservé.
         if (reservation.getMontantPaye() != null && !maintenant.isAfter(annulationGratuiteJusqua(reservation))) {
+            simulateurPaiement.rembourser(reservation.getReferenceTransaction());
             reservation.rembourser(maintenant.truncatedTo(ChronoUnit.SECONDS));
         }
         liberer(reservation.getPlace(), maintenant);
