@@ -17,6 +17,13 @@
 | `maquette-01-connexion.png` à `maquette-11-plan-parking.png` | Maquettes des 11 écrans, au format téléphone |
 | [prototype-plan-parking.jpeg](ux-ui/prototype-plan-parking.jpeg) | Capture du prototype du plan de parking (voir `demo/plan-parking/`) |
 
+## Roadmap
+
+| Document | Contenu |
+|---|---|
+| [roadmap.md](roadmap.md) | Phases 1 à 3 : ce qui est livré (sprints 1 à 3), la voirie, la généralisation |
+| [zone-pilote.md](zone-pilote.md) | Préparation de la zone pilote de la phase 2 et extension des règles locales |
+
 ## Documentation technique
 
 | Document | Contenu |

@@ -17,7 +17,7 @@ Développé en équipe selon la méthode **Agile/Scrum** dans le cadre de la **C
 - Interface usager pour le paiement et le suivi.
 - Interface fixe et mobile pour les contrôleurs (agents de la mairie & police municipale).
 
-> La Phase 2 (stationnement sur voirie) n'est pas dans le périmètre de développement de ce projet - mentionnée uniquement pour la roadmap d'évolution.
+> La Phase 2 (stationnement sur voirie) n'est pas dans le périmètre de développement de ce projet : elle est préparée dans la [roadmap](docs/roadmap.md) et le plan de [zone pilote](docs/zone-pilote.md).
 
 ##  Fonctionnalités clés
 
