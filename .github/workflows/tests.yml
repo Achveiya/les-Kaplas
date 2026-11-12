@@ -1,0 +1,76 @@
+# Tests de Park & See : à chaque push et pull request sur develop et main, et à la demande
+# (onglet « Actions » → « Tests » → « Run workflow »).
+name: Tests
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+jobs:
+  backend:
+    name: Backend (JUnit, MockMvc, couverture)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Tests
+        working-directory: backend
+        run: ./mvnw -B test
+      - name: Résumé dans la page du workflow
+        if: always()
+        working-directory: backend
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ET
+          total = echecs = erreurs = ignores = 0
+          for f in glob.glob("target/surefire-reports/TEST-*.xml"):
+              r = ET.parse(f).getroot()
+              total += int(r.get("tests")); echecs += int(r.get("failures"))
+              erreurs += int(r.get("errors")); ignores += int(r.get("skipped"))
+          print("## Tests backend\n")
+          print(f"| Tests | Réussis | Échecs | Erreurs | Ignorés |\n|---|---|---|---|---|")
+          print(f"| {total} | {total - echecs - erreurs - ignores} | {echecs} | {erreurs} | {ignores} |\n")
+          try:
+              import csv
+              lignes = list(csv.DictReader(open("target/site/jacoco/jacoco.csv")))
+              couvert = sum(int(l["LINE_COVERED"]) for l in lignes)
+              manque = sum(int(l["LINE_MISSED"]) for l in lignes)
+              print(f"**Couverture des lignes : {100 * couvert / (couvert + manque):.1f} %** (rapport complet dans les artefacts)")
+          except FileNotFoundError:
+              pass
+          PY
+      - name: Rapports des tests et de la couverture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-backend
+          path: |
+            backend/target/surefire-reports/
+            backend/target/site/jacoco/
+
+  frontend:
+    name: Frontend (tests et build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Installation
+        working-directory: frontend
+        run: npm ci
+      - name: Tests
+        working-directory: frontend
+        run: npm test
+      - name: Build
+        working-directory: frontend
+        run: npm run build
