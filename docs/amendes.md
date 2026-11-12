@@ -20,3 +20,12 @@ Démo : Camille (`camille.martin@example.com`) a une amende de 35 € à payer s
 
 Tests : `AmendeControllerTest` (liste et paiement, double paiement refusé, carte refusée sans effet, autre conducteur
 et sans session refusés, amende annulée non payable).
+
+## Voir les vrais e-mails (Mailpit)
+
+```bash
+./scripts/mailpit.sh          # boîte mail locale (podman ou docker) : http://localhost:8025
+```
+Puis ajouter dans `backend/.env.local` : `spring.mail.host=localhost` et `spring.mail.port=1025`, et relancer le
+backend. La confirmation de réservation et l'avis d'amende arrivent alors dans la boîte, adressés au conducteur.
+Sans ces lignes, les e-mails sont seulement écrits dans les logs (tests et CI inchangés).

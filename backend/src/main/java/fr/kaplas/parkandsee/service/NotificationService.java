@@ -73,6 +73,7 @@ public class NotificationService {
             // 2. Envoi réel par e-mail si JavaMailSender est configuré
             if (mailSender != null) {
                 SimpleMailMessage mail = new SimpleMailMessage();
+                mail.setFrom("Park & See <noreply@parkandsee.local>");
                 mail.setTo(mailDestinataire);
                 mail.setSubject(sujet);
                 mail.setText(messageTxt);
@@ -101,6 +102,7 @@ public class NotificationService {
             log.info("[NOTIFICATION AMENDE] Envoi mail à <{}> | Ref: {}\n{}", email, reference, message);
             if (mailSender != null) {
                 SimpleMailMessage mail = new SimpleMailMessage();
+                mail.setFrom("Park & See <noreply@parkandsee.local>");
                 mail.setTo(email);
                 mail.setSubject(sujet);
                 mail.setText(message);
