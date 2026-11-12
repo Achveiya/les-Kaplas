@@ -29,6 +29,7 @@
 | [verbalisation-us13.md](verbalisation-us13.md) | Verbalisation d'un véhicule et envoi à l'API de verbalisation à distance simulée (US13) |
 | [infractions-us14.md](infractions-us14.md) | Historique des infractions par zone : table, API, écran de l'agent (US14) |
 | [reservation-us5.md](reservation-us5.md) | Réservation d'une place à l'avance (US5) |
+| [tests-acceptation.md](tests-acceptation.md) | Tests d'acceptation Cucumber : critères des user stories en Gherkin français, exécutés à chaque build |
 | [amendes.md](amendes.md) | Paiement des amendes par le conducteur (avis, paiement en ligne, Stripe en mode test) |
 | [allocation-places.md](allocation-places.md) | Allocation des places aux employés par le gestionnaire : API, notification, écran (Jira SCRUM-26) |
 | [occupation-us12.md](occupation-us12.md) | Suivi de l'occupation dans le temps (gestionnaire) : historisation, API, graphique d'évolution (US12) |

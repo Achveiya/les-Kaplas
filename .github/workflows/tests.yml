@@ -37,6 +37,9 @@ jobs:
           print("## Tests backend\n")
           print(f"| Tests | Réussis | Échecs | Erreurs | Ignorés |\n|---|---|---|---|---|")
           print(f"| {total} | {total - echecs - erreurs - ignores} | {echecs} | {erreurs} | {ignores} |\n")
+          import os
+          if os.path.exists("target/cucumber.html"):
+              print("Tests d'acceptation Cucumber (critères des user stories) : rapport `cucumber.html` dans les artefacts.\n")
           try:
               import csv
               lignes = list(csv.DictReader(open("target/site/jacoco/jacoco.csv")))
@@ -54,6 +57,7 @@ jobs:
           path: |
             backend/target/surefire-reports/
             backend/target/site/jacoco/
+            backend/target/cucumber.html
 
   frontend:
     name: Frontend (tests et build)
