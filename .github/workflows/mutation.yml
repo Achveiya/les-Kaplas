@@ -1,0 +1,37 @@
+# Mutation testing (PIT) à la demande : onglet « Actions » → « Mutation testing » → « Run workflow ».
+# Plus long que les tests habituels (quelques minutes) : il n'est pas lancé à chaque push.
+name: Mutation testing
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pit:
+    name: PIT sur les règles métier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Mutation testing
+        working-directory: backend
+        run: ./mvnw -B -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage
+      - name: Score dans la page du workflow
+        if: always()
+        working-directory: backend
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          m = list(ET.parse("target/pit-reports/mutations.xml").getroot())
+          tues = sum(1 for x in m if x.get("status") in ("KILLED", "TIMED_OUT"))
+          couverts = sum(1 for x in m if x.get("status") != "NO_COVERAGE")
+          print(f"## Mutation testing\n\n**{tues}/{len(m)} mutants tués ({100*tues//len(m)} %)** · force de test {100*tues//couverts} %")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapport-mutation
+          path: backend/target/pit-reports/

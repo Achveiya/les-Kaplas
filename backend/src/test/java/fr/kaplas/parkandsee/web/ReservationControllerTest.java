@@ -96,6 +96,10 @@ class ReservationControllerTest {
     @MockBean
     private NotificationService notificationService;
 
+    /** Le prestataire de paiement réel, observé : le remboursement doit lui être demandé (pas seulement noté). */
+    @org.springframework.boot.test.mock.mockito.SpyBean
+    private fr.kaplas.parkandsee.service.SimulateurPaiement prestataire;
+
     private Parking parking;
     private Zone zone;
     private Place placeLibre;
@@ -333,6 +337,25 @@ class ReservationControllerTest {
                 .andExpect(jsonPath("$.statut").value("ANNULEE"))
                 .andExpect(jsonPath("$.montantRembourse").value(2.40))
                 .andExpect(jsonPath("$.rembourseLe").isNotEmpty());
+    }
+
+    @Test
+    void leRemboursementEstDemandeAuPrestataireSeulementSiLAnnulationEstAssezTot() throws Exception {
+        Long tot = idDe(reserver(jetonInes, placeLibre.getId(), dans(120), 60));
+        mockMvc.perform(avecJeton(delete("/api/reservations/{id}", tot), jetonInes)).andExpect(status().isOk());
+        verify(prestataire, org.mockito.Mockito.times(1)).rembourser(org.mockito.ArgumentMatchers.anyString());
+
+        Long tard = idDe(reserver(jetonNoa, autrePlaceLibre.getId(), dans(20), 60));
+        mockMvc.perform(avecJeton(delete("/api/reservations/{id}", tard), jetonNoa)).andExpect(status().isOk());
+        verify(prestataire, org.mockito.Mockito.times(1)).rembourser(org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void laDureeVaDe30MinutesA24HeuresBornesComprises() throws Exception {
+        reserver(jetonInes, placeLibre.getId(), dans(60), 29).andExpect(status().isBadRequest());
+        reserver(jetonInes, placeLibre.getId(), dans(60), 1441).andExpect(status().isBadRequest());
+        reserver(jetonInes, placeLibre.getId(), dans(60), 30).andExpect(status().isCreated());
+        reserver(jetonNoa, autrePlaceLibre.getId(), dans(60), 1440).andExpect(status().isCreated());
     }
 
     @Test

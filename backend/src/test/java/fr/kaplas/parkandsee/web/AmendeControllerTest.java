@@ -78,6 +78,20 @@ class AmendeControllerTest {
     }
 
     @Test
+    void cEstLAmendeDemandeeQuiEstPayee() throws Exception {
+        Infraction autre = new Infraction("QR-111-ST", amende.getVehicule(), amende.getZone(), null, null, amende.getAgent(),
+                MotifInfraction.STATIONNEMENT_GENANT, LocalDateTime.now().minusHours(1));
+        autre.setMontant(new BigDecimal("35.00"));
+        autre = infractionRepository.save(autre);
+
+        mockMvc.perform(post("/api/amendes/{id}/paiement", autre.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + jetonInes)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"moyen\": \"CB\", \"numeroCarte\": \"4242 4242 4242 4242\"}"))
+                .andExpect(status().isOk());
+        assertThat(infractionRepository.findById(autre.getId()).orElseThrow().getStatut()).isEqualTo(StatutInfraction.PAYEE);
+        assertThat(infractionRepository.findById(amende.getId()).orElseThrow().getStatut()).isEqualTo(StatutInfraction.EMISE);
+    }
+
+    @Test
     void uneCarteRefuseeNeChangeRien() throws Exception {
         payer(jetonInes, "4000 0000 0000 0002")
                 .andExpect(status().isPaymentRequired())
