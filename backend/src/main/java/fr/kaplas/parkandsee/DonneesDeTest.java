@@ -146,6 +146,10 @@ public class DonneesDeTest implements CommandLineRunner {
         // US14 - Historique des infractions relevées par l'agent : toutes les zones, tous les motifs et statuts,
         // sur les 40 derniers jours. Les plaques absentes de la table vehicule n'ont pas de véhicule rattaché.
         // EF-456-GH (stationnement expiré) n'est pas encore verbalisé : c'est le véhicule de la démo de l'US13.
+        // Amende à payer pour Camille (son véhicule AB-123-CD) : elle la voit et la paie dans « Mon compte ».
+        infraction("AB-123-CD", vehicule, mairieA, place(mairieA, "A12"), null, agent,
+                MotifInfraction.STATIONNEMENT_EXPIRE, maintenant.minusDays(2), "35.00", StatutInfraction.EMISE,
+                "Ticket expiré depuis 25 min.");
         infraction("PQ-234-RS", null, descartesA, place(descartesA, "A12"), null, agent,
                 MotifInfraction.STATIONNEMENT_GENANT, maintenant.minusMinutes(40), "35.00", StatutInfraction.EMISE,
                 "Véhicule garé dans l'allée de circulation.");

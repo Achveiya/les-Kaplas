@@ -36,5 +36,6 @@ public record InfractionDto(
         String referenceExterne,
         String messageTransmission,
         int tentativesTransmission,
-        boolean photo) {
+        boolean photo,
+        LocalDateTime payeLe) {
 }

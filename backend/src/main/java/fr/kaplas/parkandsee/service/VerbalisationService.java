@@ -47,10 +47,13 @@ public class VerbalisationService {
     private final PlaceRepository placeRepository;
     private final ZoneRepository zoneRepository;
     private final UtilisateurRepository utilisateurRepository;
+    private final NotificationService notificationService;
 
     public VerbalisationService(InfractionRepository infractionRepository, VehiculeRepository vehiculeRepository,
                                 StationnementRepository stationnementRepository, PlaceRepository placeRepository,
-                                ZoneRepository zoneRepository, UtilisateurRepository utilisateurRepository) {
+                                ZoneRepository zoneRepository, UtilisateurRepository utilisateurRepository,
+                                NotificationService notificationService) {
+        this.notificationService = notificationService;
         this.infractionRepository = infractionRepository;
         this.vehiculeRepository = vehiculeRepository;
         this.stationnementRepository = stationnementRepository;
@@ -120,7 +123,9 @@ public class VerbalisationService {
                 maintenant.truncatedTo(ChronoUnit.SECONDS));
         infraction.setMontant(BaremeAmendes.montant(motif));
         infraction.setCommentaire(commentaire);
-        return infractionRepository.save(infraction).getId();
+        Infraction enregistree = infractionRepository.save(infraction);
+        prevenirConducteur(enregistree);
+        return enregistree.getId();
     }
 
     /** Le montant de l'amende de chaque motif. */
@@ -180,5 +185,17 @@ public class VerbalisationService {
         return stationnements.stream()
                 .filter(s -> StationnementService.statutEffectif(s, maintenant) == statut)
                 .max(Comparator.comparing(Stationnement::getFinPrevue));
+    }
+
+    /** Avis d'amende au conducteur connu (propriétaire du véhicule, sinon payeur du stationnement). */
+    private void prevenirConducteur(Infraction infraction) {
+        Utilisateur conducteur = infraction.getVehicule() != null ? infraction.getVehicule().getProprietaire() : null;
+        if (conducteur == null && infraction.getStationnement() != null) conducteur = infraction.getStationnement().getUtilisateur();
+        if (conducteur == null) return;
+        notificationService.envoyerAvisAmende(conducteur.getEmail(), conducteur.getPrenom(),
+                "PS-" + String.format("%06d", infraction.getId()), infraction.getImmatriculation(),
+                infraction.getMotif().name(), infraction.getMontant().toPlainString(),
+                infraction.getZone().getParking().getNom() + " · zone " + infraction.getZone().getCode(),
+                infraction.getDateInfraction().toString().replace('T', ' '));
     }
 }

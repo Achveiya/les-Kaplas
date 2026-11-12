@@ -35,6 +35,8 @@ import { peutControler } from "../controle";
 import { fetchMesReservations, reservationEnCours } from "../reservations";
 import { changerMotDePasse, fetchMesPaiements, modifierProfil, seDeconnecter, useSession, verifierSession } from "../session";
 import { totalDepense } from "../depenses";
+import { aPayer, fetchMesAmendes } from "../amendes";
+import MesAmendes from "../components/MesAmendes";
 import { theme } from "../theme";
 import { MOT_DE_PASSE_MIN } from "./Inscription";
 
@@ -54,6 +56,10 @@ export default function MonCompte() {
   /** Les réservations du compte (US5) : null pendant le chargement ; un compte agent n'en a pas. */
   const [reservations, setReservations] = useState(null);
   const [erreurReservations, setErreurReservations] = useState(null);
+  /** Amendes du conducteur (null pendant le chargement). */
+  const [amendes, setAmendes] = useState(null);
+  const [erreurAmendes, setErreurAmendes] = useState(null);
+  const [essaiAmendes, setEssaiAmendes] = useState(0);
   const connecte = session != null;
   const conducteur = connecte && !peutControler(session.utilisateur);
 
@@ -71,6 +77,17 @@ export default function MonCompte() {
       annule = true;
     };
   }, [conducteur]);
+
+  useEffect(() => {
+    if (!conducteur) return undefined;
+    let annule = false;
+    fetchMesAmendes()
+      .then((liste) => !annule && setAmendes(liste))
+      .catch((e) => !annule && setErreurAmendes(e.message));
+    return () => {
+      annule = true;
+    };
+  }, [conducteur, essaiAmendes]);
 
   useEffect(() => {
     if (!connecte) return undefined;
@@ -100,6 +117,13 @@ export default function MonCompte() {
       <Rubrique titre="Mes réservations">
         <AvisExpiration reservations={reservations} />
         <MesReservations reservations={reservations} erreur={erreurReservations} />
+      </Rubrique>
+    );
+  }
+  if (vue === "amendes" && conducteur) {
+    return (
+      <Rubrique titre="Mes amendes">
+        <MesAmendes amendes={amendes} erreur={erreurAmendes} onPayee={() => setEssaiAmendes((n) => n + 1)} />
       </Rubrique>
     );
   }
@@ -155,6 +179,18 @@ export default function MonCompte() {
       {conducteur && <AvisExpiration reservations={reservations} />}
       <StationnementEnCours paiements={paiements} />
       {conducteur && <ReservationEnCours reservations={reservations} />}
+      {conducteur && aPayer(amendes).length > 0 && (
+        <Link to={`${ACCUEIL}?vue=amendes`} className="acc-ligne" style={{ borderBottomColor: "#FECACA" }}>
+          <span>
+            <strong style={{ color: "#B91C1C" }}>
+              {aPayer(amendes).length} amende{aPayer(amendes).length > 1 ? "s" : ""} à payer ·{" "}
+              {formatEuros(aPayer(amendes).reduce((s, a) => s + Number(a.montant), 0))}
+            </strong>
+            <small>Payez en ligne pour éviter une majoration</small>
+          </span>
+          <Chevron />
+        </Link>
+      )}
 
       <Link to="/" className="acc-principal">
         <span className="acc-icone" aria-hidden="true">
