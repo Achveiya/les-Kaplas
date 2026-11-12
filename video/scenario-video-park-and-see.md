@@ -44,12 +44,15 @@ Carton : « Le conducteur » · « Trouver une place adaptée, la payer d'avance
 | 1.10 | Nouvelle réservation « Maintenant » : avertissement orange | « Arrivée dans moins de 30 min : l'appli prévient qu'il n'y aura pas de remboursement. » puis « Sans présentation dans les 15 min, la place est libérée et rien n'est remboursé. » |
 | 1.11 | « Payer et réserver », puis « Je suis arrivé » | « À l'arrivée, le stationnement démarre sans repayer, jusqu'à la fin du créneau. » |
 | 1.12 | Stationnement de démo qui se termine : alerte et « Prolonger » | « 10 min avant la fin, une alerte propose de prolonger en deux clics. » |
-| 1.13 | Accueil « Mon compte » | « Tout est au même endroit : stationnement, réservations, paiements. » |
+| 1.13 | Accueil « Mon compte » | « Tout est au même endroit : stationnement, réservations, paiements, amendes. » |
+| 1.14 | « 1 amende à payer » → Mes amendes | « L'amende relevée par l'agent est arrivée dans son compte, avec le montant et le motif. » |
+| 1.15 | « Payer 35,00 € » → « Payée le … » | « Elle la paie en ligne : l'amende passe à « payée » et ne peut plus être payée deux fois. » |
+| 1.16 | Mes paiements : total dépensé | « Son historique fait le total de ce qu'elle a dépensé, remboursements déduits. » |
 
 *Changement par rapport au premier jet : l'annulation est vraiment faite (on voit le remboursement), puis une
 seconde réservation « maintenant » montre l'autre cas de la règle et l'arrivée sans repayer.*
 
-## 2. Calendrier pro
+## 2. Calendrier pro, e-mails et paiements réels
 
 | Plan | À l'écran | Légende |
 |---|---|---|
@@ -57,7 +60,12 @@ seconde réservation « maintenant » montre l'autre cas de la règle et l'arriv
 | 2.2 | Le flux réellement lu par l'agenda : les événements et l'extrait iCalendar (UID, STATUS) | « Vu dans l'agenda : la réservation, avec le lieu et un rappel 15 min avant. » |
 | 2.3 | Même écran : la réservation annulée en STATUS:CANCELLED | « Si elle est annulée, le même événement est mis à jour (même UID) : pas de doublon. » |
 
-*Thunderbird ou GNOME Agenda ne se filment pas avec le script : on montre le flux qu'ils lisent.*
+| 2.4 | Boîte Mailpit : confirmations de réservation et avis d'amende | « Les e-mails partent vraiment : confirmation de réservation, avis d'amende (boîte de test Mailpit). » |
+| 2.5 | L'avis d'amende ouvert | « L'avis d'amende : référence, motif, lieu, montant, et comment payer en ligne. » |
+| 2.6 | Paiements et remboursements de la démo, lus dans Stripe | « Paiements et remboursements réels chez Stripe, en mode test : c'est le vrai circuit de paiement. » |
+
+*Thunderbird ou GNOME Agenda ne se filment pas avec le script : on montre le flux qu'ils lisent. Les plans 2.4 à 2.6
+n'apparaissent que si Mailpit tourne et que la clé Stripe de test est dans `backend/.env.local`.*
 
 ## 3. Agent de contrôle
 
@@ -70,7 +78,7 @@ Carton : « L'agent de contrôle » · « Contrôler une plaque, verbaliser seul
 | 3.3 | GH-221-KL : Dépassement léger | « Tolérance de 10 min : un petit retard n'est pas traité comme une fraude. » |
 | 3.4 | EF-456-GH : En infraction | « Au-delà, l'infraction est constatée : le dépassement est le chiffre principal. » |
 | 3.5 | « Verbaliser » : motif pré-rempli, photo jointe | « L'agent joint une photo du véhicule comme preuve. » |
-| 3.6 | Infraction transmise, avec la photo | « Le procès-verbal est transmis au service de verbalisation (5 relances si l'envoi échoue). » puis « La photo est jointe au procès-verbal. » |
+| 3.6 | Infraction transmise, avec la photo (EF-456-GH appartient à Camille : elle reçoit l'avis par e-mail) | « Le procès-verbal est transmis au service de verbalisation (5 relances si l'envoi échoue). » puis « La photo est jointe au procès-verbal. » |
 | 3.7 | Nouvelle verbalisation de EF-456-GH : motif bloqué | « Pas deux procès-verbaux pour le même dépassement : le motif est bloqué. » |
 | 3.8 | Historique, « Voir la photo » | « Dans l'historique, l'heure est fixée par le serveur : le téléphone ne peut pas tricher. » |
 

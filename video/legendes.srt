@@ -1,187 +1,215 @@
 1
-00:00:05,320 --> 00:00:10,320
+00:00:05,280 --> 00:00:10,280
 Trois rôles : conducteur, agent de contrôle, gestionnaire.
 
 2
-00:00:20,826 --> 00:00:26,159
+00:00:21,621 --> 00:00:26,946
 Camille cherche une place près de la gare.
 
 3
-00:00:26,160 --> 00:00:35,206
+00:00:26,946 --> 00:00:36,134
 Elle indique le gabarit de son véhicule, comme sur les applis du marché.
 
 4
-00:00:35,206 --> 00:00:44,927
+00:00:36,134 --> 00:00:45,834
 Le serveur compare chaque place au véhicule : ici, la hauteur est limitée à 2,10 m.
 
 5
-00:00:44,927 --> 00:00:48,428
+00:00:45,834 --> 00:00:49,334
 Avec une voiture moyenne, la même place convient.
 
 6
-00:00:48,428 --> 00:00:55,945
+00:00:49,334 --> 00:00:56,899
 Une seule action : réserver, maintenant ou plus tard.
 
 7
-00:00:55,945 --> 00:01:00,945
+00:00:56,899 --> 00:01:01,900
 Retour des enseignants : une réservation gratuite bloque une place pour rien.
 
 8
-00:01:00,945 --> 00:01:07,838
+00:01:01,900 --> 00:01:08,794
 On paie donc le créneau en réservant, remboursé si on annule 30 min avant.
 
 9
-00:01:07,838 --> 00:01:14,319
+00:01:08,794 --> 00:01:15,294
 Réservation confirmée : elle est « à venir », le créneau est payé.
 
 10
-00:01:14,319 --> 00:01:20,762
+00:01:15,294 --> 00:01:21,902
 Avant d'annuler, le client sait s'il sera remboursé.
 
 11
-00:01:20,762 --> 00:01:34,368
+00:01:21,902 --> 00:01:35,561
 Annulée plus de 30 min avant l'arrivée : remboursée en entier.
 
 12
-00:01:34,368 --> 00:01:39,367
+00:01:35,561 --> 00:01:40,562
 Arrivée dans moins de 30 min : l'appli prévient qu'il n'y aura pas de remboursement.
 
 13
-00:01:39,367 --> 00:01:48,167
+00:01:40,562 --> 00:01:49,359
 Sans présentation dans les 15 min, la place est libérée et rien n'est remboursé.
 
 14
-00:01:48,167 --> 00:01:53,365
+00:01:49,359 --> 00:01:54,538
 À l'arrivée, le stationnement démarre sans repayer, jusqu'à la fin du créneau.
 
 15
-00:01:53,365 --> 00:01:58,420
+00:01:54,538 --> 00:01:59,630
 10 min avant la fin, une alerte propose de prolonger en deux clics.
 
 16
-00:01:58,420 --> 00:02:02,920
-Tout est au même endroit : stationnement, réservations, paiements.
+00:01:59,630 --> 00:02:05,978
+Tout est au même endroit : stationnement, réservations, paiements, amendes.
 
 17
-00:02:07,385 --> 00:02:12,389
-Les réservations s'ajoutent à l'agenda pro, sans double saisie.
+00:02:05,978 --> 00:02:13,573
+L'amende relevée par l'agent est arrivée dans son compte, avec le montant et le motif.
 
 18
-00:02:13,039 --> 00:02:18,039
-Vu dans l'agenda : la réservation, avec le lieu et un rappel 15 min avant.
+00:02:13,573 --> 00:02:18,620
+Elle la paie en ligne : l'amende passe à « payée » et ne peut plus être payée deux fois.
 
 19
-00:02:18,040 --> 00:02:23,840
-Si elle est annulée, le même événement est mis à jour (même UID) : pas de doublon.
+00:02:18,620 --> 00:02:23,120
+Son historique fait le total de ce qu'elle a dépensé, remboursements déduits.
 
 20
-00:02:31,080 --> 00:02:39,652
-Sami voit d'abord les véhicules à contrôler, triés par retard.
+00:02:27,840 --> 00:02:32,849
+Les réservations s'ajoutent à l'agenda pro, sans double saisie.
 
 21
-00:02:39,652 --> 00:02:47,550
-En règle : le temps restant, rien d'autre à faire.
+00:02:33,502 --> 00:02:38,502
+Vu dans l'agenda : la réservation, avec le lieu et un rappel 15 min avant.
 
 22
-00:02:47,550 --> 00:02:56,457
-Tolérance de 10 min : un petit retard n'est pas traité comme une fraude.
+00:02:38,502 --> 00:02:45,694
+Si elle est annulée, le même événement est mis à jour (même UID) : pas de doublon.
 
 23
-00:02:56,457 --> 00:03:04,705
-Au-delà, l'infraction est constatée : le dépassement est le chiffre principal.
+00:02:45,694 --> 00:02:52,878
+Les e-mails partent vraiment : confirmation de réservation, avis d'amende (boîte de test Mailpit).
 
 24
-00:03:04,705 --> 00:03:14,415
-L'agent joint une photo du véhicule comme preuve.
+00:02:52,878 --> 00:02:59,532
+L'avis d'amende : référence, motif, lieu, montant, et comment payer en ligne.
 
 25
-00:03:14,415 --> 00:03:20,208
-Le procès-verbal est transmis au service de verbalisation (5 relances si l'envoi échoue).
+00:03:00,179 --> 00:03:06,480
+Paiements et remboursements réels chez Stripe, en mode test : c'est le vrai circuit de paiement.
 
 26
-00:03:20,208 --> 00:03:25,350
-La photo est jointe au procès-verbal.
+00:03:13,715 --> 00:03:22,307
+Sami voit d'abord les véhicules à contrôler, triés par retard.
 
 27
-00:03:25,350 --> 00:03:32,678
-Pas deux procès-verbaux pour le même dépassement : le motif est bloqué.
+00:03:22,307 --> 00:03:30,235
+En règle : le temps restant, rien d'autre à faire.
 
 28
-00:03:32,679 --> 00:03:37,679
-Dans l'historique, l'heure est fixée par le serveur : le téléphone ne peut pas tricher.
+00:03:30,235 --> 00:03:39,171
+Tolérance de 10 min : un petit retard n'est pas traité comme une fraude.
 
 29
-00:03:44,715 --> 00:03:49,215
-Nathalie arrive directement sur le suivi de l'occupation.
+00:03:39,171 --> 00:03:47,443
+Au-delà, l'infraction est constatée : le dépassement est le chiffre principal.
 
 30
-00:03:49,215 --> 00:03:56,644
-Un relevé tous les quarts d'heure, gardé pour anticiper la demande.
+00:03:47,443 --> 00:03:57,173
+L'agent joint une photo du véhicule comme preuve.
 
 31
-00:03:56,644 --> 00:04:05,692
-Filtre par parking et par période.
+00:03:57,173 --> 00:04:02,173
+Le procès-verbal est transmis au service de verbalisation (5 relances si l'envoi échoue).
 
 32
-00:04:05,692 --> 00:04:18,702
-Règles par zone : type de véhicule, plage horaire (ici 08:00–11:00), liste blanche.
+00:04:02,173 --> 00:04:06,963
+Le conducteur est prévenu tout de suite par e-mail, et peut payer en ligne.
 
 33
-00:04:18,702 --> 00:04:29,119
-La règle s'applique tout de suite, sur l'heure du créneau réservé : rien n'est payé.
+00:04:06,963 --> 00:04:12,107
+La photo est jointe au procès-verbal.
 
 34
-00:04:29,119 --> 00:04:34,119
-Une place attribuée à un employé disparaît de l'offre publique.
+00:04:12,107 --> 00:04:19,399
+Pas deux procès-verbaux pour le même dépassement : le motif est bloqué.
 
 35
-00:04:44,337 --> 00:04:53,872
-Trois blocs : l'écran affiche, le serveur décide, la base garde la trace.
+00:04:19,399 --> 00:04:24,400
+Dans l'historique, l'heure est fixée par le serveur : le téléphone ne peut pas tricher.
 
 36
-00:04:53,872 --> 00:05:04,593
-Chaque route de l'API vérifie le rôle avant de lire la moindre donnée.
+00:04:31,630 --> 00:04:36,131
+Nathalie arrive directement sur le suivi de l'occupation.
 
 37
-00:05:04,593 --> 00:05:13,851
-La base de données : une table par notion du métier.
+00:04:36,131 --> 00:04:43,555
+Un relevé tous les quarts d'heure, gardé pour anticiper la demande.
 
 38
-00:05:13,851 --> 00:05:22,389
-Chaque action laisse une trace datée par le serveur : ici, les réservations de Camille.
+00:04:43,555 --> 00:04:52,552
+Filtre par parking et par période.
 
 39
-00:05:22,389 --> 00:05:31,106
-Mots de passe hachés avec BCrypt ($2a$10$…), un sel différent par compte.
+00:04:52,552 --> 00:05:05,508
+Règles par zone : type de véhicule, plage horaire (ici 10:00–13:00), liste blanche.
 
 40
-00:05:31,106 --> 00:05:41,105
-La base garde l'empreinte du jeton de session, pas le jeton : une fuite n'ouvre aucun compte.
+00:05:05,508 --> 00:05:15,999
+La règle s'applique tout de suite, sur l'heure du créneau réservé : rien n'est payé.
 
 41
-00:05:41,105 --> 00:05:47,207
-Paiements : montant, moyen, statut, référence. Aucune colonne pour le numéro de carte.
+00:05:15,999 --> 00:05:20,999
+Une place attribuée à un employé disparaît de l'offre publique.
 
 42
-00:05:54,281 --> 00:06:12,154
-Cacher un bouton ne suffit pas : le serveur refuse (403 mauvais rôle, 401 sans session).
+00:05:30,962 --> 00:05:40,494
+Trois blocs : l'écran affiche, le serveur décide, la base garde la trace.
 
 43
-00:06:12,154 --> 00:06:17,657
-Même réponse dans les deux cas : on ne révèle pas quels comptes existent.
+00:05:40,494 --> 00:05:51,209
+Chaque route de l'API vérifie le rôle avant de lire la moindre donnée.
 
 44
-00:06:18,293 --> 00:06:24,793
-Le numéro de carte n'est jamais écrit : ni en base, ni dans les logs, ni dans les erreurs.
+00:05:51,209 --> 00:06:00,448
+La base de données : une table par notion du métier.
 
 45
-00:06:29,564 --> 00:06:34,597
-RGPD : l'utilisateur voit et corrige ses données (nom, e-mail).
+00:06:00,448 --> 00:06:09,011
+Chaque action laisse une trace datée par le serveur : ici, les réservations de Camille.
 
 46
-00:06:34,597 --> 00:06:41,596
-On préfère montrer nos limites que les cacher.
+00:06:09,011 --> 00:06:17,729
+Mots de passe hachés avec BCrypt ($2a$10$…), un sel différent par compte.
 
 47
-00:06:42,239 --> 00:06:47,240
-250 tests automatisés, tous verts.
+00:06:17,729 --> 00:06:27,783
+La base garde l'empreinte du jeton de session, pas le jeton : une fuite n'ouvre aucun compte.
+
+48
+00:06:27,783 --> 00:06:33,881
+Paiements : montant, moyen, statut, référence. Aucune colonne pour le numéro de carte.
+
+49
+00:06:40,971 --> 00:06:58,905
+Cacher un bouton ne suffit pas : le serveur refuse (403 mauvais rôle, 401 sans session).
+
+50
+00:06:58,905 --> 00:07:04,406
+Même réponse dans les deux cas : on ne révèle pas quels comptes existent.
+
+51
+00:07:05,051 --> 00:07:11,551
+Le numéro de carte n'est jamais écrit : ni en base, ni dans les logs, ni dans les erreurs.
+
+52
+00:07:16,371 --> 00:07:21,421
+RGPD : l'utilisateur voit et corrige ses données (nom, e-mail).
+
+53
+00:07:21,421 --> 00:07:28,421
+On préfère montrer nos limites que les cacher.
+
+54
+00:07:29,080 --> 00:07:34,080
+271 tests automatisés, tous verts.

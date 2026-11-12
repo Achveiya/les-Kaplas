@@ -18,6 +18,7 @@ import {
   nouvellePartie,
   ouvrirNavigateur,
   relancerServeur,
+  viderMailpit,
   verifierFrontend,
 } from "./lib.js";
 import ouverture from "./parties/p0-ouverture.js";
@@ -106,6 +107,8 @@ async function principal() {
 
   const donnees = choix.length ? { nombreTests: 0, sortieTests: "(tests non relancés en tournage partiel)" } : lancerTests();
   console.log(`▶ Serveur sur une base de démo neuve…`);
+  await viderMailpit();
+  donnees.debutTournage = Date.now();
   await relancerServeur();
   const navigateur = await ouvrirNavigateur();
   donnees.photo = await fabriquerPhoto(navigateur);

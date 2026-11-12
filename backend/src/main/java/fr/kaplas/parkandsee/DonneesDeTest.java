@@ -134,7 +134,7 @@ public class DonneesDeTest implements CommandLineRunner {
         Vehicule enRegle = vehiculeRepository.save(new Vehicule("GH-789-JK", TypeVehicule.VOITURE, null));
         stationnementRepository.save(new Stationnement(enRegle, occupeeDescartesB, null,
                 maintenant.minusMinutes(30), maintenant.plusHours(4)));
-        Vehicule expire = vehiculeRepository.save(new Vehicule("EF-456-GH", TypeVehicule.UTILITAIRE, null));
+        Vehicule expire = vehiculeRepository.save(new Vehicule("EF-456-GH", TypeVehicule.UTILITAIRE, conducteur));
         stationnementRepository.save(new Stationnement(expire, occupeeDescartesA, null,
                 maintenant.minusMinutes(85), maintenant.minusMinutes(25)));
         Vehicule sansStationnement = vehiculeRepository.save(new Vehicule("JK-012-LM", TypeVehicule.MOTO, null));

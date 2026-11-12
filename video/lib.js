@@ -84,6 +84,32 @@ export async function jeton(email) {
   return r.json();
 }
 
+// ---------- services externes de la démo ----------
+
+/** Vide la boîte Mailpit avant le tournage (si elle tourne). */
+export async function viderMailpit() {
+  await fetch("http://localhost:8025/api/v1/messages", { method: "DELETE" }).catch(() => {});
+}
+
+/**
+ * Les paiements et remboursements Stripe créés depuis `depuis` (ms), lus avec la clé de test de backend/.env.local.
+ * La clé n'est jamais affichée ; null sans clé.
+ */
+export async function paiementsStripe(depuis) {
+  const fichier = join(PROJET, "backend", ".env.local");
+  if (!existsSync(fichier)) return null;
+  const cle = (readFileSync(fichier, "utf8").match(/^STRIPE_SECRET_KEY=(sk_test_\S+)/m) || [])[1];
+  if (!cle) return null;
+  const creeDepuis = Math.floor((depuis ?? Date.now() - 3_600_000) / 1000);
+  const lire = async (ressource) => {
+    const r = await fetch(`https://api.stripe.com/v1/${ressource}?limit=10&created[gte]=${creeDepuis}`, {
+      headers: { Authorization: `Bearer ${cle}` },
+    });
+    return r.ok ? (await r.json()).data : [];
+  };
+  return { paiements: await lire("payment_intents"), remboursements: await lire("refunds") };
+}
+
 // ---------- navigateur ----------
 
 let navigateur = null;

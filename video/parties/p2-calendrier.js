@@ -1,6 +1,6 @@
-import { APP, COMPTES, pause } from "../lib.js";
+import { APP, COMPTES, paiementsStripe, pause } from "../lib.js";
 
-export default async function calendrier(partie) {
+export default async function calendrier(partie, donnees) {
   const { page } = partie;
   await partie.connecter(COMPTES.conductrice);
   await page.goto(`${APP}/mon-compte?vue=calendrier`);
@@ -32,5 +32,30 @@ export default async function calendrier(partie) {
   }, chemin);
   await partie.legende("Vu dans l'agenda : la réservation, avec le lieu et un rappel 15 min avant.", 5000);
   await partie.legende("Si elle est annulée, le même événement est mis à jour (même UID) : pas de doublon.", 5500);
+
+  // Les vrais e-mails reçus dans la boîte locale Mailpit
+  const mailpit = await fetch("http://localhost:8025/api/v1/messages").then((r) => r.ok).catch(() => false);
+  if (mailpit) {
+    await page.goto("http://localhost:8025/");
+    await pause(1500);
+    await partie.legende("Les e-mails partent vraiment : confirmation de réservation, avis d'amende (boîte de test Mailpit).", 5000);
+    const avis = page.getByText(/Avis d'amende/).first();
+    if (await avis.count()) {
+      await partie.cliquer(avis, { attendre: 1500 });
+      await partie.legende("L'avis d'amende : référence, motif, lieu, montant, et comment payer en ligne.", 5000);
+    }
+  }
+
+  // Les vrais paiements de cette démo, lus dans Stripe (mode test, aucun débit)
+  const stripe = await paiementsStripe(donnees.debutTournage);
+  if (stripe) {
+    await partie.panneau(
+      "Dans Stripe : les paiements de cette démo",
+      `<p class="sous">Lus à l'instant dans le compte Stripe en mode test (aucun débit réel). Le numéro de carte n'est jamais passé par notre serveur.</p>
+       ${stripe.paiements.map((p) => `<div class="req fait"><code>${p.id.slice(0, 14)}…</code><span>${p.description ?? ""}</span><span class="st o">${(p.amount / 100).toFixed(2).replace(".", ",")} € · ${p.status === "succeeded" ? "réussi" : p.status}</span></div>`).join("")}
+       ${stripe.remboursements.map((r) => `<div class="req fait"><code>${r.id.slice(0, 14)}…</code><span>Remboursement de ${r.payment_intent?.slice(0, 14)}…</span><span class="st k">− ${(r.amount / 100).toFixed(2).replace(".", ",")} €</span></div>`).join("")}`
+    );
+    await partie.legende("Paiements et remboursements réels chez Stripe, en mode test : c'est le vrai circuit de paiement.", 6000);
+  }
   await pause(300);
 }

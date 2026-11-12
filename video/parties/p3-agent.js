@@ -39,6 +39,7 @@ export default async function agent(partie, { photo }) {
   await partie.cliquer(page.getByRole("button", { name: "Vérifier la verbalisation" }), { attendre: 1000 });
   await partie.cliquer(page.getByRole("button", { name: "Valider et transmettre" }), { attendre: 2500 });
   await partie.legende("Le procès-verbal est transmis au service de verbalisation (5 relances si l'envoi échoue).", 5000);
+  await partie.legende("Le conducteur est prévenu tout de suite par e-mail, et peut payer en ligne.", 4000);
   await partie.defiler(500);
   await partie.legende("La photo est jointe au procès-verbal.", 3500);
 

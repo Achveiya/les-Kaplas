@@ -75,5 +75,13 @@ export default async function conducteur(partie) {
   }
 
   await page.goto(`${APP}/mon-compte`);
-  await partie.legende("Tout est au même endroit : stationnement, réservations, paiements.", 4500);
+  await partie.legende("Tout est au même endroit : stationnement, réservations, paiements, amendes.", 4500);
+
+  // L'amende relevée par l'agent sur son utilitaire EF-456-GH : prévenue, elle la paie en ligne
+  await partie.cliquer(page.getByText(/amende.* à payer/), { attendre: 1200 });
+  await partie.legende("L'amende relevée par l'agent est arrivée dans son compte, avec le montant et le motif.", 4500);
+  await partie.cliquer(page.getByRole("button", { name: /^Payer 35,00/ }).first(), { attendre: 2500 });
+  await partie.legende("Elle la paie en ligne : l'amende passe à « payée » et ne peut plus être payée deux fois.", 5000);
+  await page.goto(`${APP}/mon-compte?vue=paiements`);
+  await partie.legende("Son historique fait le total de ce qu'elle a dépensé, remboursements déduits.", 4500);
 }
