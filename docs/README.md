@@ -29,6 +29,7 @@
 | [verbalisation-us13.md](verbalisation-us13.md) | Verbalisation d'un véhicule et envoi à l'API de verbalisation à distance simulée (US13) |
 | [infractions-us14.md](infractions-us14.md) | Historique des infractions par zone : table, API, écran de l'agent (US14) |
 | [reservation-us5.md](reservation-us5.md) | Réservation d'une place à l'avance (US5) |
+| [tests-bout-en-bout.md](tests-bout-en-bout.md) | Tests de bout en bout Playwright : parcours dans un vrai navigateur, dans la CI |
 | [mutation-testing.md](mutation-testing.md) | Mutation testing (PIT) : score avant/après et bugs que les tests laissaient passer |
 | [tests-acceptation.md](tests-acceptation.md) | Tests d'acceptation Cucumber : critères des user stories en Gherkin français, exécutés à chaque build |
 | [amendes.md](amendes.md) | Paiement des amendes par le conducteur (avis, paiement en ligne, Stripe en mode test) |

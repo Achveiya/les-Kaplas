@@ -78,3 +78,42 @@ jobs:
       - name: Build
         working-directory: frontend
         run: npm run build
+
+  e2e:
+    name: Bout en bout (Playwright, vrai navigateur)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Installation
+        run: |
+          (cd frontend && npm ci)
+          (cd e2e && npm ci && npx playwright install --with-deps chromium)
+      - name: Lancer le backend et le site
+        run: |
+          (cd backend && ./mvnw -B -q spring-boot:run > ../backend.log 2>&1 &)
+          (cd frontend && npm run dev > ../frontend.log 2>&1 &)
+          for i in $(seq 1 120); do
+            curl -sf http://localhost:8080/api/gabarits > /dev/null && curl -sf http://localhost:3000/ > /dev/null && exit 0
+            sleep 2
+          done
+          cat backend.log; exit 1
+      - name: Parcours de bout en bout
+        working-directory: e2e
+        run: npx playwright test
+      - name: Rapport (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-e2e
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+            backend.log

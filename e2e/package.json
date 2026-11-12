@@ -1,0 +1,12 @@
+{
+  "name": "park-and-see-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Tests de bout en bout : un vrai navigateur sur l'application (frontend + backend lancés).",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.2"
+  }
+}
