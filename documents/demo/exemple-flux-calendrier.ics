@@ -1,0 +1,63 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Les Kaplas//Park & See//FR
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Park & See · mes places
+X-WR-TIMEZONE:Europe/Paris
+REFRESH-INTERVAL;VALUE=DURATION:PT15M
+X-PUBLISHED-TTL:PT15M
+BEGIN:VEVENT
+UID:reservation-3@parkandsee.kaplas.fr
+DTSTAMP:20261112T084653Z
+LAST-MODIFIED:20261112T084652Z
+SEQUENCE:0
+DTSTART:20261112T100000Z
+DTEND:20261112T110000Z
+SUMMARY:Place A04 réservée · Parking Gare Centrale
+LOCATION:Parking Gare Centrale\, 1 place de la Gare\, Noisy-le-Grand
+GEO:48.8407;2.5528
+DESCRIPTION:Réservation RES-S93XARQ4\nPlace A04\, zone A\, niveau 0\nVéhi
+ cule AB-123-CD\nPrésentez-vous avant 11:15 : la place est libérée ensui
+ te.\nLe stationnement se paie à l'arrivée dans l'application Park & See.
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT15M
+DESCRIPTION:Votre place A04 vous attend à Parking Gare Centrale
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:reservation-1@parkandsee.kaplas.fr
+DTSTAMP:20261112T084653Z
+LAST-MODIFIED:20261111T163000Z
+SEQUENCE:1
+DTSTART:20261111T173000Z
+DTEND:20261111T193000Z
+SUMMARY:Annulée · Place A08 réservée · Parking Gare Centrale
+LOCATION:Parking Gare Centrale\, 1 place de la Gare\, Noisy-le-Grand
+GEO:48.8407;2.5528
+DESCRIPTION:Réservation RES-DEMQ7K2A\nPlace A08\, zone A\, niveau 0\nVéhi
+ cule AB-123-CD\nPrésentez-vous avant 18:45 : la place est libérée ensui
+ te.\nLe stationnement se paie à l'arrivée dans l'application Park & See.
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:reservation-2@parkandsee.kaplas.fr
+DTSTAMP:20261112T084653Z
+LAST-MODIFIED:20261109T081500Z
+SEQUENCE:1
+DTSTART:20261109T080000Z
+DTEND:20261109T090000Z
+SUMMARY:Expirée · Place A10 réservée · Parking Hôtel de Ville
+LOCATION:Parking Hôtel de Ville\, 12 rue de la Mairie\, Noisy-le-Grand
+GEO:48.8487;2.5523
+DESCRIPTION:Réservation RES-DEMX4P9B\nPlace A10\, zone A\, niveau 0\nVéhi
+ cule AB-123-CD\nPrésentez-vous avant 09:15 : la place est libérée ensui
+ te.\nLe stationnement se paie à l'arrivée dans l'application Park & See.
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+END:VCALENDAR

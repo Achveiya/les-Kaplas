@@ -34,6 +34,9 @@ import { EcranStationnement, EnTeteEcran, formatEuros } from "../components/Stat
 import { peutControler } from "../controle";
 import { fetchMesReservations, reservationEnCours } from "../reservations";
 import { changerMotDePasse, fetchMesPaiements, modifierProfil, seDeconnecter, useSession, verifierSession } from "../session";
+import { totalDepense } from "../depenses";
+import { aPayer, fetchMesAmendes } from "../amendes";
+import MesAmendes from "../components/MesAmendes";
 import { theme } from "../theme";
 import { MOT_DE_PASSE_MIN } from "./Inscription";
 
@@ -53,6 +56,10 @@ export default function MonCompte() {
   /** Les réservations du compte (US5) : null pendant le chargement ; un compte agent n'en a pas. */
   const [reservations, setReservations] = useState(null);
   const [erreurReservations, setErreurReservations] = useState(null);
+  /** Amendes du conducteur (null pendant le chargement). */
+  const [amendes, setAmendes] = useState(null);
+  const [erreurAmendes, setErreurAmendes] = useState(null);
+  const [essaiAmendes, setEssaiAmendes] = useState(0);
   const connecte = session != null;
   const conducteur = connecte && !peutControler(session.utilisateur);
 
@@ -70,6 +77,17 @@ export default function MonCompte() {
       annule = true;
     };
   }, [conducteur]);
+
+  useEffect(() => {
+    if (!conducteur) return undefined;
+    let annule = false;
+    fetchMesAmendes()
+      .then((liste) => !annule && setAmendes(liste))
+      .catch((e) => !annule && setErreurAmendes(e.message));
+    return () => {
+      annule = true;
+    };
+  }, [conducteur, essaiAmendes]);
 
   useEffect(() => {
     if (!connecte) return undefined;
@@ -102,10 +120,17 @@ export default function MonCompte() {
       </Rubrique>
     );
   }
+  if (vue === "amendes" && conducteur) {
+    return (
+      <Rubrique titre="Mes amendes">
+        <MesAmendes amendes={amendes} erreur={erreurAmendes} onPayee={() => setEssaiAmendes((n) => n + 1)} />
+      </Rubrique>
+    );
+  }
   if (vue === "paiements") {
     return (
       <Rubrique titre="Mes paiements">
-        <MesPaiements paiements={paiements} erreur={erreurPaiements} />
+        <MesPaiements paiements={paiements} reservations={reservations} amendes={amendes} erreur={erreurPaiements} />
       </Rubrique>
     );
   }
@@ -154,6 +179,18 @@ export default function MonCompte() {
       {conducteur && <AvisExpiration reservations={reservations} />}
       <StationnementEnCours paiements={paiements} />
       {conducteur && <ReservationEnCours reservations={reservations} />}
+      {conducteur && aPayer(amendes).length > 0 && (
+        <Link to={`${ACCUEIL}?vue=amendes`} className="acc-ligne" style={{ borderBottomColor: "#FECACA" }}>
+          <span>
+            <strong style={{ color: "#B91C1C" }}>
+              {aPayer(amendes).length} amende{aPayer(amendes).length > 1 ? "s" : ""} à payer ·{" "}
+              {formatEuros(aPayer(amendes).reduce((s, a) => s + Number(a.montant), 0))}
+            </strong>
+            <small>Payez en ligne pour éviter une majoration</small>
+          </span>
+          <Chevron />
+        </Link>
+      )}
 
       <Link to="/" className="acc-principal">
         <span className="acc-icone" aria-hidden="true">
@@ -196,7 +233,7 @@ export default function MonCompte() {
         </span>
         <span>
           <strong>Mes paiements</strong>
-          <small>{resumePaiements(paiements, erreurPaiements)}</small>
+          <small>{resumePaiements(paiements, erreurPaiements, reservations, amendes)}</small>
         </span>
         <Chevron />
       </Link>
@@ -271,11 +308,12 @@ function stationnementEnCours(paiements, maintenant = Date.now()) {
     .sort((a, b) => new Date(b.datePaiement) - new Date(a.datePaiement))[0];
 }
 
-function resumePaiements(paiements, erreur) {
+function resumePaiements(paiements, erreur, reservations, amendes) {
   if (erreur) return "Liste indisponible pour le moment";
   if (!paiements) return "Chargement...";
-  if (paiements.length === 0) return "Aucun paiement pour le moment";
-  return paiements.length === 1 ? "1 paiement · voir le reçu" : `${paiements.length} paiements · voir les reçus`;
+  const { total } = totalDepense(paiements, reservations ?? [], amendes ?? []);
+  if (paiements.length === 0 && total === 0) return "Aucun paiement pour le moment";
+  return `${paiements.length} paiement${paiements.length > 1 ? "s" : ""} · ${formatEuros(total)} au total`;
 }
 
 /** "10 min", "1 h 05" */
@@ -413,9 +451,35 @@ function Chevron() {
 const formatDatePaiement = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Les paiements rattachés au compte, du plus récent au plus ancien ; chacun ouvre son reçu. */
-function MesPaiements({ paiements, erreur }) {
+function MesPaiements({ paiements, reservations, amendes, erreur }) {
+  const depenses = paiements ? totalDepense(paiements, reservations ?? [], amendes ?? []) : null;
   return (
     <section className="sta-carte" aria-label="Mes paiements">
+      {depenses && (
+        <div className="sta-lignes" aria-label="Total dépensé">
+          <div className="sta-ligne">
+            Total dépensé <strong style={{ fontSize: 20 }}>{formatEuros(depenses.total)}</strong>
+          </div>
+          <div className="sta-ligne">
+            Stationnements <strong>{formatEuros(depenses.stationnements)}</strong>
+          </div>
+          {depenses.reservationsNonUtilisees > 0 && (
+            <div className="sta-ligne">
+              Réservations non utilisées <strong>{formatEuros(depenses.reservationsNonUtilisees)}</strong>
+            </div>
+          )}
+          {depenses.amendes > 0 && (
+            <div className="sta-ligne">
+              Amendes payées <strong>{formatEuros(depenses.amendes)}</strong>
+            </div>
+          )}
+          {depenses.rembourse > 0 && (
+            <div className="sta-ligne">
+              Remboursé (déjà déduit) <strong>{formatEuros(depenses.rembourse)}</strong>
+            </div>
+          )}
+        </div>
+      )}
       {erreur && <Retour erreur={`Vos paiements n'ont pas pu être chargés. ${erreur}`} />}
       {!erreur && !paiements && <div role="status" aria-label="Chargement des paiements" className="sta-squelette" style={{ height: 64, borderRadius: 12 }} />}
       {paiements?.length === 0 && (

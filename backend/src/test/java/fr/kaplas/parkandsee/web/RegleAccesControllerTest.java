@@ -123,6 +123,33 @@ class RegleAccesControllerTest {
         assertThat(regleAccesRepository.count()).isZero();
     }
 
+    @Test
+    void lHistoriqueTraceQuiAFaitQuoiEtQuand() throws Exception {
+        long id = idCree(zoneA.getId());
+        mockMvc.perform(avecJeton(delete("/api/zones/" + zoneA.getId() + "/regles/" + id), jetonGestionnaire))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(avecJeton(get("/api/zones/" + zoneA.getId() + "/regles/historique"), jetonGestionnaire))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                // Du plus récent au plus ancien, avec l'auteur et la date du serveur.
+                .andExpect(jsonPath("$[0].action").value("DESACTIVATION"))
+                .andExpect(jsonPath("$[1].action").value("CREATION"))
+                .andExpect(jsonPath("$[1].description").value(org.hamcrest.Matchers.containsString("réservé MOTO")))
+                .andExpect(jsonPath("$[0].auteur").value("Règles T."))
+                .andExpect(jsonPath("$[0].faitLe").isNotEmpty());
+        // L'historique d'une autre zone reste vide.
+        mockMvc.perform(avecJeton(get("/api/zones/" + zoneB.getId() + "/regles/historique"), jetonGestionnaire))
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void lHistoriqueEstReserveAuGestionnaire() throws Exception {
+        mockMvc.perform(avecJeton(get("/api/zones/" + zoneA.getId() + "/regles/historique"), jetonConducteur))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/zones/" + zoneA.getId() + "/regles/historique")).andExpect(status().isUnauthorized());
+    }
+
     private long idCree(Long zoneId) throws Exception {
         String reponse = creer(jetonGestionnaire, zoneId, "{\"typeVehiculeAutorise\": \"MOTO\"}")
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();

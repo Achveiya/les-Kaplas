@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Carton</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="centre apparait"><div class="trait"></div><h1 id="t"></h1><p class="phrase" id="p"></p></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById('t').textContent = q.get('titre') || '';
+  document.getElementById('p').textContent = q.get('phrase') || '';
+</script></body></html>

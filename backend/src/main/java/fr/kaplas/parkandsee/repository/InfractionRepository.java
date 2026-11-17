@@ -98,4 +98,13 @@ public interface InfractionRepository extends JpaRepository<Infraction, Long>, J
             """)
     List<Infraction> releveesPendant(@Param("debut") LocalDateTime debut, @Param("fin") LocalDateTime fin,
                                      @Param("parkingId") Long parkingId, @Param("annulee") StatutInfraction annulee);
+
+    /** Les amendes d'un conducteur : sur un véhicule qui lui appartient, ou sur un de ses stationnements. */
+    @EntityGraph(attributePaths = {"zone", "zone.parking", "place", "agent", "vehicule"})
+    @Query("""
+            select i from Infraction i left join i.vehicule v left join i.stationnement s
+            where v.proprietaire.id = :utilisateurId or s.utilisateur.id = :utilisateurId
+            order by i.dateInfraction desc, i.id desc
+            """)
+    List<Infraction> amendesDe(@Param("utilisateurId") Long utilisateurId);
 }

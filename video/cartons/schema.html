@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Les 3 blocs</title><link rel="stylesheet" href="style.css">
+<style>
+  .scene{position:relative;height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 8%}
+  .blocs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:110px;position:relative;margin-top:30px}
+  .bloc{border:2px solid var(--encre);border-radius:18px;padding:30px 26px;background:#fff;min-height:250px;position:relative;z-index:1}
+  .bloc h3{margin:0 0 6px;font-size:28px}
+  .bloc .tech{color:var(--accent);font-weight:700;font-size:17px;margin-bottom:16px}
+  .bloc p{margin:0;color:var(--gris);font-size:19px;line-height:1.45}
+  .fleche{position:absolute;top:50%;height:3px;background:var(--filet);z-index:0}
+  .f1{left:calc(33.3% - 110px + 10px);width:90px}.f2{left:calc(66.6% - 110px + 30px);width:90px}
+  .point{position:absolute;top:calc(50% - 10px);width:20px;height:20px;border-radius:50%;background:var(--accent);z-index:2;opacity:0;box-shadow:0 0 0 6px rgba(29,111,224,.18)}
+  .bloc.actif{border-color:var(--accent);box-shadow:0 0 0 5px rgba(29,111,224,.15)}
+  .bloc.refus{border-color:var(--rouge);box-shadow:0 0 0 5px rgba(185,28,28,.15)}
+  .etiquette{position:absolute;top:-16px;left:22px;background:var(--accent);color:#fff;font-size:15px;font-weight:700;padding:4px 12px;border-radius:999px;opacity:0;transition:opacity .3s}
+  .refus .etiquette{background:var(--rouge)}
+  .etat{margin-top:44px;font-size:24px;min-height:34px;color:var(--encre)}
+  .etat b{color:var(--accent)} .etat b.rouge{color:var(--rouge)}
+</style></head>
+<body><div class="scene">
+  <div class="trait"></div><h1 id="titre" style="font-size:44px">Comment l'application est construite</h1>
+  <div class="blocs" id="blocs">
+    <div class="bloc" id="b1"><span class="etiquette" id="e1"></span><h3>Navigateur</h3><div class="tech">React 18 · Vite · port 3000</div><p>Affiche les écrans. Ne décide de rien : il envoie des demandes à l'API.</p></div>
+    <div class="bloc" id="b2"><span class="etiquette" id="e2"></span><h3>API</h3><div class="tech">Spring Boot · Java 17 · port 8080</div><p>Vérifie la session et le rôle, applique les règles métier, fixe l'heure.</p></div>
+    <div class="bloc" id="b3"><span class="etiquette" id="e3"></span><h3>Base de données</h3><div class="tech">PostgreSQL (H2 pour la démo)</div><p>Garde la trace de chaque action : réservations, paiements, infractions.</p></div>
+    <div class="point" id="pt"></div>
+  </div>
+  <div class="etat" id="etat"></div>
+</div>
+<script>
+  const mode = new URLSearchParams(location.search).get('mode') || 'ok';
+  const $ = (id) => document.getElementById(id);
+  const pos = (b) => { const r = $(b).getBoundingClientRect(), p = $('blocs').getBoundingClientRect(); return r.left - p.left + r.width / 2 - 10; };
+  const pt = $('pt');
+  function aller(b, ms) { pt.style.transition = `left ${ms}ms ease-in-out, opacity .2s`; pt.style.opacity = 1; pt.style.left = pos(b) + 'px'; return new Promise(r => setTimeout(r, ms + 150)); }
+  const attendre = (ms) => new Promise(r => setTimeout(r, ms));
+  function marquer(b, e, texte, classe = 'actif') { $(b).classList.add(classe); $(e).textContent = texte; $(e).style.opacity = 1; }
+  async function jouer() {
+    pt.style.left = pos('b1') + 'px';
+    await attendre(700);
+    if (mode === 'ok') {
+      marquer('b1', 'e1', 'clic « Réserver »'); $('etat').innerHTML = 'Le navigateur envoie <b>POST /api/reservations</b> avec le jeton de session';
+      await attendre(1400); await aller('b2', 1100);
+      marquer('b2', 'e2', 'session ✓ rôle ✓ créneau ✓'); $('etat').innerHTML = "L'API vérifie tout, puis calcule le montant et <b>fixe l'heure</b>";
+      await attendre(1700); await aller('b3', 1100);
+      marquer('b3', 'e3', 'INSERT reservation'); $('etat').innerHTML = 'La base enregistre la réservation, <b>datée par le serveur</b>';
+      await attendre(1600); await aller('b1', 1500);
+      $('etat').innerHTML = "Le navigateur affiche la confirmation : <b>201 Created</b>";
+    } else {
+      $('titre').textContent = 'Chaque route vérifie le rôle';
+      marquer('b1', 'e1', 'compte conducteur'); $('etat').innerHTML = 'Un conducteur appelle une route du gestionnaire : <b>GET /api/gestionnaire/occupation</b>';
+      await attendre(1500); await aller('b2', 1100);
+      marquer('b2', 'e2', 'rôle ✗', 'refus'); $('etat').innerHTML = "L'API contrôle le rôle <b class=\"rouge\">avant</b> de lire la moindre donnée";
+      await attendre(1500); pt.style.background = 'var(--rouge)'; await aller('b1', 1100);
+      $('etat').innerHTML = 'Réponse <b class="rouge">403 Accès refusé</b> : la base n\'est jamais interrogée';
+    }
+  }
+  window.addEventListener('load', jouer);
+</script></body></html>

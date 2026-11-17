@@ -16,6 +16,19 @@ export default function GestionReglesModal({ zoneId, zoneCode, onClose, jetonAut
   const [heureFin, setHeureFin] = useState('');
   const [listeBlancheText, setListeBlancheText] = useState('');
   const [erreur, setErreur] = useState(null);
+  // SCRUM-73 : historique des modifications, enregistré et daté par le serveur (partagé entre gestionnaires).
+  const [historique, setHistorique] = useState([]);
+
+  const chargerHistorique = async () => {
+    try {
+      const res = await fetch(`/api/zones/${zoneId}/regles/historique`, {
+        headers: { Authorization: `Bearer ${jetonAuth}` }
+      });
+      if (res.ok) setHistorique(await res.json());
+    } catch (err) {
+      console.error("Erreur lors du chargement de l'historique", err);
+    }
+  };
 
   const chargerRegles = async () => {
     try {
@@ -32,7 +45,10 @@ export default function GestionReglesModal({ zoneId, zoneCode, onClose, jetonAut
   };
 
   useEffect(() => {
-    if (zoneId) chargerRegles();
+    if (zoneId) {
+      chargerRegles();
+      chargerHistorique();
+    }
   }, [zoneId]);
 
   const handleCreer = async (e) => {
@@ -74,6 +90,7 @@ export default function GestionReglesModal({ zoneId, zoneCode, onClose, jetonAut
         setHeureFin('');
         setListeBlancheText('');
         chargerRegles();
+        chargerHistorique();
       } else {
         const errData = await res.json().catch(() => ({}));
         setErreur(errData.message || `Erreur ${res.status} lors de la création de la règle.`);
@@ -91,6 +108,7 @@ export default function GestionReglesModal({ zoneId, zoneCode, onClose, jetonAut
       });
       if (res.ok) {
         chargerRegles();
+        chargerHistorique();
       }
     } catch (err) {
       console.error("Erreur lors de la suppression", err);
@@ -162,6 +180,21 @@ export default function GestionReglesModal({ zoneId, zoneCode, onClose, jetonAut
                 <button onClick={() => handleSupprimer(r.id)} style={styles.btnDanger}>
                   Supprimer
                 </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* SCRUM-73 : historique des modifications (Achveiya : interface ; données enregistrées par le serveur) */}
+        <h3 style={{ margin: '20px 0 10px 0', fontSize: '16px' }}>Historique des modifications</h3>
+        {historique.length === 0 ? (
+          <p style={{ color: '#666', fontSize: '14px' }}>Aucune modification enregistrée pour cette zone.</p>
+        ) : (
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px' }}>
+            {historique.map((h) => (
+              <li key={h.id} style={{ padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
+                <strong>{new Date(h.faitLe).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</strong>{' '}
+                · {h.auteur} · {h.description}
               </li>
             ))}
           </ul>

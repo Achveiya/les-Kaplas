@@ -17,6 +17,13 @@
 | `maquette-01-connexion.png` à `maquette-11-plan-parking.png` | Maquettes des 11 écrans, au format téléphone |
 | [prototype-plan-parking.jpeg](ux-ui/prototype-plan-parking.jpeg) | Capture du prototype du plan de parking (voir `demo/plan-parking/`) |
 
+## Roadmap
+
+| Document | Contenu |
+|---|---|
+| [roadmap.md](roadmap.md) | Phases 1 à 3 : ce qui est livré (sprints 1 à 3), la voirie, la généralisation |
+| [zone-pilote.md](zone-pilote.md) | Préparation de la zone pilote de la phase 2 et extension des règles locales |
+
 ## Documentation technique
 
 | Document | Contenu |
@@ -30,6 +37,10 @@
 | [infractions-us14.md](infractions-us14.md) | Historique des infractions par zone : table, API, écran de l'agent (US14) |
 | [reservation-us5.md](reservation-us5.md) | Réservation d'une place à l'avance (US5) |
 | [tableau-de-bord-analytique.md](tableau-de-bord-analytique.md) | Tableau de bord analytique du gestionnaire : occupation moyenne, pics d'affluence, taux d'infractions par période (US13 du Jira) |
+| [tests-bout-en-bout.md](tests-bout-en-bout.md) | Tests de bout en bout Playwright : parcours dans un vrai navigateur, dans la CI |
+| [mutation-testing.md](mutation-testing.md) | Mutation testing (PIT) : score avant/après et bugs que les tests laissaient passer |
+| [tests-acceptation.md](tests-acceptation.md) | Tests d'acceptation Cucumber : critères des user stories en Gherkin français, exécutés à chaque build |
+| [amendes.md](amendes.md) | Paiement des amendes par le conducteur (avis, paiement en ligne, Stripe en mode test) |
 | [allocation-places.md](allocation-places.md) | Allocation des places aux employés par le gestionnaire : API, notification, écran (Jira SCRUM-26) |
 | [occupation-us12.md](occupation-us12.md) | Suivi de l'occupation dans le temps (gestionnaire) : historisation, API, graphique d'évolution (US12) |
 | [sso-us15.md](sso-us15.md) | Connexion par le compte professionnel (SSO OpenID Connect) : parcours, configuration, sécurité, API (US15, Jira SCRUM-30) |

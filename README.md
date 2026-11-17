@@ -1,5 +1,7 @@
 # les-Kaplas
 
+[![Tests](https://github.com/Achveiya/les-Kaplas/actions/workflows/tests.yml/badge.svg?branch=develop)](https://github.com/Achveiya/les-Kaplas/actions/workflows/tests.yml)
+
 
 Park & See est une plateforme de gestion du stationnement urbain développée pour moderniser la gestion des parkings publics d'une agglomération française : suivi en temps réel de l'occupation, identification des véhicules, contrôle du paiement, et interfaces dédiées aux usagers comme aux agents de contrôle.
 
@@ -15,7 +17,7 @@ Développé en équipe selon la méthode **Agile/Scrum** dans le cadre de la **C
 - Interface usager pour le paiement et le suivi.
 - Interface fixe et mobile pour les contrôleurs (agents de la mairie & police municipale).
 
-> La Phase 2 (stationnement sur voirie) n'est pas dans le périmètre de développement de ce projet - mentionnée uniquement pour la roadmap d'évolution.
+> La Phase 2 (stationnement sur voirie) n'est pas dans le périmètre de développement de ce projet : elle est préparée dans la [roadmap](docs/roadmap.md) et le plan de [zone pilote](docs/zone-pilote.md).
 
 ##  Fonctionnalités clés
 
@@ -63,7 +65,7 @@ Livré en plus au Sprint 1 :
 | Sécurité | Mots de passe hachés avec BCrypt ; sessions par jeton (`Authorization: Bearer`) ; contrôle réservé au rôle agent |
 | Tests | JUnit 5 et MockMvc (248 tests backend) |
 | Gestion de version | Git, GitHub |
-| CI/CD | GitHub Actions (prévu, pas encore en place) |
+| CI/CD | GitHub Actions : tests backend et frontend à chaque push et pull request, et à la demande (« Run workflow ») ; couverture JaCoCo |
 | Gestion de projet | Jira (Scrum/Agile) |
 | Communication | Teams |
 

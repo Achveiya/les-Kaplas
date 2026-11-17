@@ -70,6 +70,36 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Tests d'acceptation : critères des user stories en Gherkin français (src/test/resources/features). -->
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-java</artifactId>
+            <version>7.18.1</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-spring</artifactId>
+            <version>7.18.1</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-junit-platform-engine</artifactId>
+            <version>7.18.1</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-suite</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Paiements réels en mode test (cartes de test Stripe, aucun débit) quand STRIPE_SECRET_KEY est fournie. -->
+        <dependency>
+            <groupId>com.stripe</groupId>
+            <artifactId>stripe-java</artifactId>
+            <version>26.0.0</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
@@ -82,6 +112,80 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!-- Couverture des tests : rapport HTML dans target/site/jacoco après ./mvnw test (publié par la CI). -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.12</version>
+                <executions>
+                    <execution>
+                        <goals><goal>prepare-agent</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>rapport</id>
+                        <phase>test</phase>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
+
+    <!--
+      Mutation testing (PIT) : ./mvnw -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage
+      PIT modifie le code des règles métier (inverse une condition, change une borne...) et vérifie qu'au moins un
+      test échoue : un « mutant survivant » est un bug que les tests ne verraient pas. Rapport : target/pit-reports.
+    -->
+    <profiles>
+        <profile>
+            <id>mutation</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <version>1.16.1</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest-junit5-plugin</artifactId>
+                                <version>1.2.1</version>
+                            </dependency>
+                        </dependencies>
+                        <configuration>
+                            <targetClasses>
+                                <param>fr.kaplas.parkandsee.service.ReservationService</param>
+                                <param>fr.kaplas.parkandsee.service.RegleAccesService</param>
+                                <param>fr.kaplas.parkandsee.service.AmendeService</param>
+                                <param>fr.kaplas.parkandsee.service.GenerateurIcs</param>
+                                <param>fr.kaplas.parkandsee.domain.CompatibilitePlace</param>
+                                <param>fr.kaplas.parkandsee.domain.BaremeAmendes</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>fr.kaplas.parkandsee.web.ReservationControllerTest</param>
+                                <param>fr.kaplas.parkandsee.web.RegleAccesControllerTest</param>
+                                <param>fr.kaplas.parkandsee.web.AmendeControllerTest</param>
+                                <param>fr.kaplas.parkandsee.web.DisponibiliteControllerTest</param>
+                                <param>fr.kaplas.parkandsee.web.VerbalisationControllerTest</param>
+                                <param>fr.kaplas.parkandsee.service.GenerateurIcsTest</param>
+                                <param>fr.kaplas.parkandsee.web.CalendrierControllerTest</param>
+                            </targetTests>
+                            <excludedMethods>
+                                <param>toString</param>
+                            </excludedMethods>
+                            <avoidCallsTo>
+                                <avoidCallsTo>org.slf4j</avoidCallsTo>
+                            </avoidCallsTo>
+                            <threads>4</threads>
+                            <timestampedReports>false</timestampedReports>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

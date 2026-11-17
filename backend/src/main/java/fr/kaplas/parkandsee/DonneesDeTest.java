@@ -134,7 +134,7 @@ public class DonneesDeTest implements CommandLineRunner {
         Vehicule enRegle = vehiculeRepository.save(new Vehicule("GH-789-JK", TypeVehicule.VOITURE, null));
         stationnementRepository.save(new Stationnement(enRegle, occupeeDescartesB, null,
                 maintenant.minusMinutes(30), maintenant.plusHours(4)));
-        Vehicule expire = vehiculeRepository.save(new Vehicule("EF-456-GH", TypeVehicule.UTILITAIRE, null));
+        Vehicule expire = vehiculeRepository.save(new Vehicule("EF-456-GH", TypeVehicule.UTILITAIRE, conducteur));
         stationnementRepository.save(new Stationnement(expire, occupeeDescartesA, null,
                 maintenant.minusMinutes(85), maintenant.minusMinutes(25)));
         Vehicule sansStationnement = vehiculeRepository.save(new Vehicule("JK-012-LM", TypeVehicule.MOTO, null));
@@ -146,6 +146,10 @@ public class DonneesDeTest implements CommandLineRunner {
         // US14 - Historique des infractions relevées par l'agent : toutes les zones, tous les motifs et statuts,
         // sur les 40 derniers jours. Les plaques absentes de la table vehicule n'ont pas de véhicule rattaché.
         // EF-456-GH (stationnement expiré) n'est pas encore verbalisé : c'est le véhicule de la démo de l'US13.
+        // Amende à payer pour Camille (son véhicule AB-123-CD) : elle la voit et la paie dans « Mon compte ».
+        infraction("AB-123-CD", vehicule, mairieA, place(mairieA, "A12"), null, agent,
+                MotifInfraction.STATIONNEMENT_EXPIRE, maintenant.minusDays(2), "35.00", StatutInfraction.EMISE,
+                "Ticket expiré depuis 25 min.");
         infraction("PQ-234-RS", null, descartesA, place(descartesA, "A12"), null, agent,
                 MotifInfraction.STATIONNEMENT_GENANT, maintenant.minusMinutes(40), "35.00", StatutInfraction.EMISE,
                 "Véhicule garé dans l'allée de circulation.");

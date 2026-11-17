@@ -119,6 +119,13 @@ public class Infraction {
     @Column(name = "avec_photo", nullable = false)
     private boolean avecPhoto;
 
+    /** Paiement de l'amende par le conducteur (statut PAYEE) : date et référence du paiement (Stripe ou simulé). */
+    @Column(name = "paye_le")
+    private LocalDateTime payeLe;
+
+    @Column(name = "reference_paiement", length = 60)
+    private String referencePaiement;
+
     protected Infraction() {
     }
 
@@ -155,6 +162,15 @@ public class Infraction {
     public LocalDateTime getDerniereTentative() { return derniereTentative; }
     public String getMessageTransmission() { return messageTransmission; }
     public boolean isAvecPhoto() { return avecPhoto; }
+    public LocalDateTime getPayeLe() { return payeLe; }
+    public String getReferencePaiement() { return referencePaiement; }
+
+    /** Le conducteur a payé l'amende. */
+    public void payer(String reference, LocalDateTime maintenant) {
+        this.statut = StatutInfraction.PAYEE;
+        this.referencePaiement = reference;
+        this.payeLe = maintenant;
+    }
     public void setAvecPhoto(boolean avecPhoto) { this.avecPhoto = avecPhoto; }
 
     /** Une tentative d'envoi à l'API distante commence. */
